@@ -294,7 +294,11 @@ def publish_release(repo: str, tag: str, title: str, notes_path: Path,
         command([
             "gh", "release", "create", tag, "--repo", repo, "--title", title,
             "--notes-file", str(notes_path), "--prerelease",
-            "--target", commit_sha or "main",
+            # Target the current default branch, not the older forecast commit.
+            # GitHub's release API rejects GITHUB_TOKEN when target_commitish
+            # differs from default branch because the target commit changes
+            # .github/workflows; the source forecast SHA remains in manifest.workflow.commit.
+            "--target", "main",
         ])
     else:
         keep = {path.name for path in asset_paths}
