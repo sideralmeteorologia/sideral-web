@@ -25,7 +25,11 @@ def main() -> None:
         meta = json.loads(metadata_path.read_text(encoding="utf-8"))
         if int(meta.get("resolutionKm",-1)) != 4: raise SystemExit("Segmento " + str(index) + ": resolucao diferente de 4 km")
         domain = meta.get("domain") or {}
-        if (int(domain.get("e_we",-1)), int(domain.get("e_sn",-1))) != (271,335): raise SystemExit("Segmento " + str(index) + ": grade incorreta: " + repr(domain))
+        if (int(domain.get("e_we",-1)), int(domain.get("e_sn",-1))) != (271,335): raise SystemExit("Segmento " + str(index) + ": grade escalonada incorreta: " + repr(domain))
+        mass_grid = domain.get("massGrid") or {}
+        staggered_grid = domain.get("staggeredGrid") or {}
+        if (int(mass_grid.get("west_east",-1)), int(mass_grid.get("south_north",-1))) != (270,334): raise SystemExit("Segmento " + str(index) + ": grade de massa incorreta: " + repr(mass_grid))
+        if (int(staggered_grid.get("west_east_stag",-1)), int(staggered_grid.get("south_north_stag",-1))) != (271,335): raise SystemExit("Segmento " + str(index) + ": grade escalonada incorreta: " + repr(staggered_grid))
         frames = meta.get("frames")
         if not isinstance(frames,list) or not frames: raise SystemExit("Segmento " + str(index) + ": frames ausentes")
         for frame in frames:
@@ -34,7 +38,11 @@ def main() -> None:
             if not stamp or not name: raise SystemExit("Frame malformado no segmento " + str(index) + ": " + repr(frame))
             source = data_dir / name
             if not source.is_file() or source.stat().st_size == 0: raise SystemExit("NPZ ausente/vazio: " + str(source))
-            if list(frame.get("shape") or []) != [335,271]: raise SystemExit("Frame " + stamp + ": shape invalido: " + repr(frame.get("shape")))
+            if list(frame.get("shape") or []) != [334,270]: raise SystemExit("Frame " + stamp + ": grade de massa invalida; esperado [334,270], recebido " + repr(frame.get("shape")))
+            frame_grid = frame.get("grid") or {}
+            if (int(frame_grid.get("mass_nx",-1)), int(frame_grid.get("mass_ny",-1))) != (270,334): raise SystemExit("Frame " + stamp + ": dimensoes da grade de massa invalidas: " + repr(frame_grid))
+            if (int(frame_grid.get("staggered_nx",-1)), int(frame_grid.get("staggered_ny",-1))) != (271,335): raise SystemExit("Frame " + stamp + ": dimensoes escalonadas invalidas: " + repr(frame_grid))
+            if (int(frame_grid.get("dx_m",-1)), int(frame_grid.get("dy_m",-1))) != (4000,4000): raise SystemExit("Frame " + stamp + ": resolucao fisica invalida: " + repr(frame_grid))
             if stamp in seen: continue
             seen.add(stamp)
             target = merged_dir / source.name
@@ -47,8 +55,8 @@ def main() -> None:
         products.update(meta.get("products") or {})
     if len(frames_out) < 5: raise SystemExit("Poucos frames publicados: " + str(len(frames_out)))
     frames_out.sort(key=lambda item: str(item["time"]))
-    data = {"model":"WRF SIDERAL SUL 4 KM","modelKey":"sideral_wrf_4km_sul","resolutionKm":4,"sourceModel":"GFS","projection":"WRF Lambert","nativeReflectivity":"REFL_10CM","reflectivitySource":"REFL_10CM","nativeGrid":True,"temporalResolutionMinutes":60,"forecastHours":6,"frameCount":len(frames_out),"frames":frames_out,"segments":summaries,"domain":{"e_we":271,"e_sn":335,"dx_m":4000,"dy_m":4000,"approxLon":[-59,-48],"approxLat":[-34,-22],"centerLat":-28,"centerLon":-53.5},"products":products}
+    data = {"model":"WRF SIDERAL SUL 4 KM","modelKey":"sideral_wrf_4km_sul","resolutionKm":4,"sourceModel":"GFS","projection":"WRF Lambert","nativeReflectivity":"REFL_10CM","reflectivitySource":"REFL_10CM","nativeGrid":True,"temporalResolutionMinutes":60,"forecastHours":6,"frameCount":len(frames_out),"frames":frames_out,"segments":summaries,"domain":{"e_we":271,"e_sn":335,"dx_m":4000,"dy_m":4000,"massGrid":{"west_east":270,"south_north":334},"staggeredGrid":{"west_east_stag":271,"south_north_stag":335},"approxLon":[-59,-48],"approxLat":[-34,-22],"centerLat":-28,"centerLon":-53.5},"products":products}
     (root / "metadata.json").write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    print("JSON consolidado: " + str(len(frames_out)) + " frames, grade 271x335, DX/DY=4000 m")
+    print("JSON consolidado: " + str(len(frames_out)) + " frames, grade de massa 270x334, escalonada 271x335, DX/DY=4000 m")
 
 if __name__ == "__main__": main()

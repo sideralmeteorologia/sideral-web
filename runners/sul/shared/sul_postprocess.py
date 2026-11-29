@@ -71,14 +71,19 @@ def main():
                 raise RuntimeError(f"{path}: variaveis WRF obrigatorias ausentes: {missing}")
             lat = read2d(ds, "XLAT")
             lon = read2d(ds, "XLONG")
+            from sul_grid import validate_wrf_grid
             expected_nx = int(os.environ.get("WRF_E_WE", "271"))
             expected_ny = int(os.environ.get("WRF_E_SN", "335"))
-            if lat is None or lon is None or tuple(lat.shape) != (expected_ny, expected_nx) or tuple(lon.shape) != (expected_ny, expected_nx):
-                raise RuntimeError(f"{path}: grade invalida; esperado {expected_nx}x{expected_ny}, lat={None if lat is None else lat.shape}, lon={None if lon is None else lon.shape}")
-            dx = int(round(float(getattr(ds, "DX", 0))))
-            dy = int(round(float(getattr(ds, "DY", 0))))
-            if (dx, dy) != (4000, 4000):
-                raise RuntimeError(f"{path}: DX/DY invalidos, esperado 4000/4000 m, recebido {dx}/{dy}")
+            grid = validate_wrf_grid(
+                ds,
+                lat,
+                lon,
+                expected_e_we=expected_nx,
+                expected_e_sn=expected_ny,
+                expected_dx_m=4000,
+                expected_dy_m=4000,
+                context=str(path),
+            )
             t2 = read2d(ds, "T2")
             q2 = read2d(ds, "Q2")
             psfc = read2d(ds, "PSFC")
@@ -141,6 +146,7 @@ def main():
                 "time": stamp,
                 "product": output.name,
                 "shape": list(lat.shape) if lat is not None else None,
+                "grid": grid,
                 "variables": sorted(variables.keys()),
                 "nwpDiagnostics": ([key for _, key, _ in [["WSPD10MAX","wind10m_max_ms","máxima do vento a 10 m no intervalo de histórico; proxy de pico/rajada, não rajada instantânea"],["UP_HELI_MAX","updraft_helicity_max_m2s2","helicidade máxima da corrente ascendente"],["W_UP_MAX","updraft_velocity_max_ms","velocidade vertical máxima da corrente ascendente"],["W_DN_MAX","downdraft_velocity_max_ms","velocidade vertical máxima da corrente descendente"],["W_COLMEAN","column_mean_vertical_velocity_ms","velocidade vertical média na coluna"],["W_MEAN","interval_mean_vertical_velocity_ms","velocidade vertical média no intervalo de diagnóstico"],["GRPL_MAX","graupel_column_max_kgm2","máximo de graupel integrado na coluna"],["GRPL_COLINT","graupel_column_integral_kgm2","graupel integrado na coluna"],["HAIL_MAXK1","hail_diameter_lowest_level_max_m","diâmetro máximo de granizo no nível inferior"],["HAIL_MAX2D","hail_diameter_column_max_m","diâmetro máximo de granizo na coluna"],["REFD_MAX","reflectivity_column_max_dbz","refletividade máxima derivada na coluna"]] if key in variables] + (["wind_gust_10m_ms"] if "wind_gust_10m_ms" in variables else [])),
             })
@@ -152,7 +158,16 @@ def main():
         "nativeReflectivity": "REFL_10CM",
         "sourceModel": os.environ.get("SOURCE_MODEL", "icon").upper(),
         "projection": "WRF Lambert",
-        "domain": {"e_we": 271, "e_sn": 335, "approxLon": [-59.0, -48.0], "approxLat": [-34.0, -22.0]},
+        "domain": {
+            "e_we": 271,
+            "e_sn": 335,
+            "dx_m": 4000,
+            "dy_m": 4000,
+            "massGrid": {"west_east": 270, "south_north": 334},
+            "staggeredGrid": {"west_east_stag": 271, "south_north_stag": 335},
+            "approxLon": [-59.0, -48.0],
+            "approxLat": [-34.0, -22.0],
+        },
         "frames": index,
         "products": {
             "reflectivity_native_dbz": "native REFL_10CM, lowest model level",

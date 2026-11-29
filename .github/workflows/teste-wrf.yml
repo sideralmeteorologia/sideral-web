@@ -61,7 +61,8 @@ jobs:
           bash -n runners/sul/shared/run_sul_wrf_with_source.sh
           bash -n runners/sul/shared/run_sul_restart_segment.sh
           bash -n runners/sul/gfs/run_sul_gfs_wrf.sh
-          python3 -m py_compile runners/sul/gfs/fetch_gfs_land_support.py runners/sul/shared/sul_postprocess.py runners/sul/shared/merge_sul_products.py
+          python3 -m py_compile runners/sul/gfs/fetch_gfs_land_support.py runners/sul/shared/sul_grid.py runners/sul/shared/test_sul_grid.py runners/sul/shared/sul_postprocess.py runners/sul/shared/merge_sul_products.py
+          python3 -m unittest discover -s runners/sul/shared -p 'test_*.py'
       - name: Pull pinned WRF 4.3 image
         run: docker pull "$SIDERAL_WRF_IMAGE"
       - name: Ensure ecCodes tools

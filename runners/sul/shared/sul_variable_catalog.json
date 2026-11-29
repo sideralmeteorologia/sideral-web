@@ -20,7 +20,16 @@
     "standLon": -53.5,
     "projection": "Lambert",
     "truelat1": -25,
-    "truelat2": -35
+    "truelat2": -35,
+    "massGrid": {
+      "west_east": 270,
+      "south_north": 334
+    },
+    "staggeredGrid": {
+      "west_east_stag": 271,
+      "south_north_stag": 335
+    },
+    "dimensionNote": "e_we/e_sn representam as dimensoes escalonadas; XLAT/XLONG e os campos na grade de massa possuem uma linha e uma coluna a menos."
   },
   "forecast": {
     "pilotHours": 6,
