@@ -13,7 +13,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: teste-wrf-sul-4km-${{ github.ref }}
+  group: teste-wrf-sul-4km-${{ github.sha }}
   cancel-in-progress: false
 
 env:
