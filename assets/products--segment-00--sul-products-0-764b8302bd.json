@@ -1,0 +1,293 @@
+{
+  "model": "WRF SIDERAL SUL 4 KM",
+  "resolutionKm": 4,
+  "nativeReflectivity": "REFL_10CM",
+  "sourceModel": "GFS",
+  "projection": "WRF Lambert",
+  "domain": {
+    "e_we": 271,
+    "e_sn": 335,
+    "dx_m": 4000,
+    "dy_m": 4000,
+    "massGrid": {
+      "west_east": 270,
+      "south_north": 334
+    },
+    "staggeredGrid": {
+      "west_east_stag": 271,
+      "south_north_stag": 335
+    },
+    "approxLon": [
+      -59.0,
+      -48.0
+    ],
+    "approxLat": [
+      -34.0,
+      -22.0
+    ]
+  },
+  "frames": [
+    {
+      "file": "wrfout_d01_2026-11-29_18:00:00",
+      "time": "2026-11-29_18:00:00",
+      "product": "20261129_180000.npz",
+      "shape": [
+        334,
+        270
+      ],
+      "grid": {
+        "mass_nx": 270,
+        "mass_ny": 334,
+        "staggered_nx": 271,
+        "staggered_ny": 335,
+        "dx_m": 4000,
+        "dy_m": 4000
+      },
+      "variables": [
+        "cloud_fraction",
+        "downdraft_velocity_max_ms",
+        "graupel_column_max_kgm2",
+        "graupelnc_mm",
+        "hail_diameter_column_max_m",
+        "hail_diameter_lowest_level_max_m",
+        "hailnc_mm",
+        "interval_mean_vertical_velocity_ms",
+        "lat",
+        "lon",
+        "psfc_hpa",
+        "q2_kgkg",
+        "rain_total_mm",
+        "rainc_mm",
+        "rainnc_mm",
+        "rainsh_mm",
+        "reflectivity_column_max_dbz",
+        "reflectivity_composite_dbz",
+        "reflectivity_native_dbz",
+        "rh2_pct",
+        "snownc_mm",
+        "t2_c",
+        "td2_c",
+        "u10_ms",
+        "updraft_helicity_max_m2s2",
+        "updraft_velocity_max_ms",
+        "v10_ms",
+        "wind10_dir_deg",
+        "wind10_ms",
+        "wind10m_max_ms"
+      ],
+      "nwpDiagnostics": [
+        "wind10m_max_ms",
+        "updraft_helicity_max_m2s2",
+        "updraft_velocity_max_ms",
+        "downdraft_velocity_max_ms",
+        "interval_mean_vertical_velocity_ms",
+        "graupel_column_max_kgm2",
+        "hail_diameter_lowest_level_max_m",
+        "hail_diameter_column_max_m",
+        "reflectivity_column_max_dbz"
+      ]
+    },
+    {
+      "file": "wrfout_d01_2026-11-29_19:00:00",
+      "time": "2026-11-29_19:00:00",
+      "product": "20261129_190000.npz",
+      "shape": [
+        334,
+        270
+      ],
+      "grid": {
+        "mass_nx": 270,
+        "mass_ny": 334,
+        "staggered_nx": 271,
+        "staggered_ny": 335,
+        "dx_m": 4000,
+        "dy_m": 4000
+      },
+      "variables": [
+        "cloud_fraction",
+        "downdraft_velocity_max_ms",
+        "graupel_column_max_kgm2",
+        "graupelnc_mm",
+        "hail_diameter_column_max_m",
+        "hail_diameter_lowest_level_max_m",
+        "hailnc_mm",
+        "interval_mean_vertical_velocity_ms",
+        "lat",
+        "lon",
+        "psfc_hpa",
+        "q2_kgkg",
+        "rain_total_mm",
+        "rainc_mm",
+        "rainnc_mm",
+        "rainsh_mm",
+        "reflectivity_column_max_dbz",
+        "reflectivity_composite_dbz",
+        "reflectivity_native_dbz",
+        "rh2_pct",
+        "snownc_mm",
+        "t2_c",
+        "td2_c",
+        "u10_ms",
+        "updraft_helicity_max_m2s2",
+        "updraft_velocity_max_ms",
+        "v10_ms",
+        "wind10_dir_deg",
+        "wind10_ms",
+        "wind10m_max_ms"
+      ],
+      "nwpDiagnostics": [
+        "wind10m_max_ms",
+        "updraft_helicity_max_m2s2",
+        "updraft_velocity_max_ms",
+        "downdraft_velocity_max_ms",
+        "interval_mean_vertical_velocity_ms",
+        "graupel_column_max_kgm2",
+        "hail_diameter_lowest_level_max_m",
+        "hail_diameter_column_max_m",
+        "reflectivity_column_max_dbz"
+      ]
+    },
+    {
+      "file": "wrfout_d01_2026-11-29_20:00:00",
+      "time": "2026-11-29_20:00:00",
+      "product": "20261129_200000.npz",
+      "shape": [
+        334,
+        270
+      ],
+      "grid": {
+        "mass_nx": 270,
+        "mass_ny": 334,
+        "staggered_nx": 271,
+        "staggered_ny": 335,
+        "dx_m": 4000,
+        "dy_m": 4000
+      },
+      "variables": [
+        "cloud_fraction",
+        "downdraft_velocity_max_ms",
+        "graupel_column_max_kgm2",
+        "graupelnc_mm",
+        "hail_diameter_column_max_m",
+        "hail_diameter_lowest_level_max_m",
+        "hailnc_mm",
+        "interval_mean_vertical_velocity_ms",
+        "lat",
+        "lon",
+        "psfc_hpa",
+        "q2_kgkg",
+        "rain_total_mm",
+        "rainc_mm",
+        "rainnc_mm",
+        "rainsh_mm",
+        "reflectivity_column_max_dbz",
+        "reflectivity_composite_dbz",
+        "reflectivity_native_dbz",
+        "rh2_pct",
+        "snownc_mm",
+        "t2_c",
+        "td2_c",
+        "u10_ms",
+        "updraft_helicity_max_m2s2",
+        "updraft_velocity_max_ms",
+        "v10_ms",
+        "wind10_dir_deg",
+        "wind10_ms",
+        "wind10m_max_ms"
+      ],
+      "nwpDiagnostics": [
+        "wind10m_max_ms",
+        "updraft_helicity_max_m2s2",
+        "updraft_velocity_max_ms",
+        "downdraft_velocity_max_ms",
+        "interval_mean_vertical_velocity_ms",
+        "graupel_column_max_kgm2",
+        "hail_diameter_lowest_level_max_m",
+        "hail_diameter_column_max_m",
+        "reflectivity_column_max_dbz"
+      ]
+    },
+    {
+      "file": "wrfout_d01_2026-11-29_21:00:00",
+      "time": "2026-11-29_21:00:00",
+      "product": "20261129_210000.npz",
+      "shape": [
+        334,
+        270
+      ],
+      "grid": {
+        "mass_nx": 270,
+        "mass_ny": 334,
+        "staggered_nx": 271,
+        "staggered_ny": 335,
+        "dx_m": 4000,
+        "dy_m": 4000
+      },
+      "variables": [
+        "cloud_fraction",
+        "downdraft_velocity_max_ms",
+        "graupel_column_max_kgm2",
+        "graupelnc_mm",
+        "hail_diameter_column_max_m",
+        "hail_diameter_lowest_level_max_m",
+        "hailnc_mm",
+        "interval_mean_vertical_velocity_ms",
+        "lat",
+        "lon",
+        "psfc_hpa",
+        "q2_kgkg",
+        "rain_total_mm",
+        "rainc_mm",
+        "rainnc_mm",
+        "rainsh_mm",
+        "reflectivity_column_max_dbz",
+        "reflectivity_composite_dbz",
+        "reflectivity_native_dbz",
+        "rh2_pct",
+        "snownc_mm",
+        "t2_c",
+        "td2_c",
+        "u10_ms",
+        "updraft_helicity_max_m2s2",
+        "updraft_velocity_max_ms",
+        "v10_ms",
+        "wind10_dir_deg",
+        "wind10_ms",
+        "wind10m_max_ms"
+      ],
+      "nwpDiagnostics": [
+        "wind10m_max_ms",
+        "updraft_helicity_max_m2s2",
+        "updraft_velocity_max_ms",
+        "downdraft_velocity_max_ms",
+        "interval_mean_vertical_velocity_ms",
+        "graupel_column_max_kgm2",
+        "hail_diameter_lowest_level_max_m",
+        "hail_diameter_column_max_m",
+        "reflectivity_column_max_dbz"
+      ]
+    }
+  ],
+  "products": {
+    "reflectivity_native_dbz": "native REFL_10CM, lowest model level",
+    "reflectivity_composite_dbz": "maximum native REFL_10CM through the column",
+    "wind10_ms": "derived from U10/V10",
+    "wind10_dir_deg": "derived from U10/V10; frontend draws barbs",
+    "td2_c": "derived from T2/Q2/PSFC",
+    "rh2_pct": "derived from T2/Q2/PSFC",
+    "rain_total_mm": "RAINC + RAINNC",
+    "wind10m_max_ms": "máxima do vento a 10 m no intervalo de histórico; proxy de pico/rajada, não rajada instantânea (WSPD10MAX)",
+    "updraft_helicity_max_m2s2": "helicidade máxima da corrente ascendente (UP_HELI_MAX)",
+    "updraft_velocity_max_ms": "velocidade vertical máxima da corrente ascendente (W_UP_MAX)",
+    "downdraft_velocity_max_ms": "velocidade vertical máxima da corrente descendente (W_DN_MAX)",
+    "column_mean_vertical_velocity_ms": "velocidade vertical média na coluna (W_COLMEAN)",
+    "interval_mean_vertical_velocity_ms": "velocidade vertical média no intervalo de diagnóstico (W_MEAN)",
+    "graupel_column_max_kgm2": "máximo de graupel integrado na coluna (GRPL_MAX)",
+    "graupel_column_integral_kgm2": "graupel integrado na coluna (GRPL_COLINT)",
+    "hail_diameter_lowest_level_max_m": "diâmetro máximo de granizo no nível inferior (HAIL_MAXK1)",
+    "hail_diameter_column_max_m": "diâmetro máximo de granizo na coluna (HAIL_MAX2D)",
+    "reflectivity_column_max_dbz": "refletividade máxima derivada na coluna (REFD_MAX)",
+    "windGust10m": "GUST/WINDGUST: rajada de superfície quando emitida pelo WRF.",
+    "wind10mMaxNote": "WSPD10MAX é máximo no intervalo de histórico do WRF; não é rajada instantânea observada."
+  }
+}
