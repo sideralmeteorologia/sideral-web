@@ -50,7 +50,17 @@ if [[ "$COLD_START" == "0" ]]; then
   cp -f "$INPUT/namelist.input" "$INPUT/normalized/namelist.input"
   export WRF_RESTART_DIR="$INPUT/normalized"
 else
-  if [[ "$SOURCE_MODEL" == gfs ]]; then
+  if [[ "$SOURCE_MODEL" == icon && "$MODEL_VARIANT" == wrf2 && "$WRF2_TOMORROW" == "1" ]]; then
+    read -r RUN_DATE RUN_CYCLE < <(python3 - <<'PY'
+import datetime as dt
+now=dt.datetime.now(dt.timezone.utc)
+target=now.replace(hour=(now.hour//6)*6,minute=0,second=0,microsecond=0)+dt.timedelta(hours=24)
+print(target.strftime("%Y%m%d"),target.strftime("%H"))
+PY
+    )
+    export RUN_DATE RUN_CYCLE FORCE_RUN_DATE="$RUN_DATE" FORCE_RUN_CYCLE="$RUN_CYCLE"
+    echo "METBR WRF2: integracao iniciada para o segundo dia: $RUN_DATE $RUN_CYCLE Z"
+  elif [[ "$SOURCE_MODEL" == gfs ]]; then
     RUN_DATE=""; RUN_CYCLE=""
     while read -r DATE CYCLE; do
       URL="https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.$DATE/$CYCLE/atmos/gfs.t${CYCLE}z.pgrb2.0p25.f042"
@@ -84,7 +94,10 @@ fi
 [[ "${RUN_DATE:-}" =~ ^[0-9]{8}$ ]] || { echo "RUN_DATE inválido após o runner: ${RUN_DATE:-}" >&2; exit 26; }
 [[ "${RUN_CYCLE:-}" =~ ^(00|06|12|18)$ ]] || { echo "RUN_CYCLE inválido após o runner: ${RUN_CYCLE:-}" >&2; exit 27; }
 export RUN_DATE RUN_CYCLE
-printf 'RUN_DATE=%s\nRUN_CYCLE=%s\nSOURCE_MODEL=%s\nMODEL_VARIANT=%s\nWRF2_TOMORROW=%s\n' "$RUN_DATE" "$RUN_CYCLE" "$SOURCE_MODEL" "$MODEL_VARIANT" "$WRF2_TOMORROW" > metbr-run.env
+ICON_SOURCE_DATE="${ICON_SOURCE_DATE:-$RUN_DATE}"
+ICON_SOURCE_CYCLE="${ICON_SOURCE_CYCLE:-$RUN_CYCLE}"
+ICON_OFFSET_HOURS="${ICON_OFFSET_HOURS:-0}"
+printf 'RUN_DATE=%s\nRUN_CYCLE=%s\nSOURCE_MODEL=%s\nMODEL_VARIANT=%s\nWRF2_TOMORROW=%s\nICON_SOURCE_DATE=%s\nICON_SOURCE_CYCLE=%s\nICON_OFFSET_HOURS=%s\n' "$RUN_DATE" "$RUN_CYCLE" "$SOURCE_MODEL" "$MODEL_VARIANT" "$WRF2_TOMORROW" "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET_HOURS" > metbr-run.env
 
 OUTPUT_DIR="$ROOT/wrf_work/run"
 if [[ "$SOURCE_MODEL" != gfs && "$COLD_START" == "0" ]]; then

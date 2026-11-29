@@ -97,7 +97,8 @@ jobs:
         run: |
           set -euo pipefail
           bash -n wrf/run_metbr_checkpoint_segment.sh wrf/run_metbr_source_wrf.sh wrf/run_metbr_gfs_segment.sh wrf/run_wrf_restart_segment.sh wrf/run_wrf_with_source.sh wrf/run_icon_wrf.sh wrf/run_ecmwf_wrf.sh
-          python3 -m py_compile wrf/prepare_restart_segment.py wrf/fetch_icon_wrf_step.py wrf/fetch_ecmwf_wrf_input.py wrf/fetch_gfs_land_support.py wrf/metbr_extract_json.py wrf/extract_wrf_severe_core.py
+          python3 -m py_compile wrf/prepare_restart_segment.py wrf/fetch_icon_wrf_step.py wrf/select_metbr_icon_run.py wrf/fetch_ecmwf_wrf_input.py wrf/fetch_gfs_land_support.py wrf/metbr_extract_json.py wrf/extract_wrf_severe_core.py
+          PYTHONPATH=runners/metbr/icon python3 -m unittest runners/metbr/shared/test_metbr_icon_run.py
           test -s wrf/Vtable.ICONp && test -s wrf/Vtable.ECMWF_OPEN && test -s wrf/Vtable.GFS_SOIL
       - name: Cachear runtime científico METBR (somente código)
         uses: actions/cache@v4
