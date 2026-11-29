@@ -11,8 +11,8 @@ on:
         description: "Ciclo da fonte selecionada (ICON 00/06/12/18; ECMWF 00/12)"
         required: false
         type: string
-  schedule:
-    - cron: '25 5 * * *'
+  # # schedule:
+  #   - cron: '25 5 * * *'
 
 permissions:
   contents: write

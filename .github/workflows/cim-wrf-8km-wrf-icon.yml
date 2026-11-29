@@ -10,8 +10,8 @@ on:
         default: all
         type: string
 
-  schedule:
-    - cron: '37 8 * * *'
+  # # schedule:
+  #   - cron: '37 8 * * *'
 
 permissions:
   contents: write

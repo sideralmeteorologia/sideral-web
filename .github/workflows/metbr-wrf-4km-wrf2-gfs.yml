@@ -2,8 +2,8 @@ name: SIDERAL | METBR WRF 4 km | GFS | WRF2
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '30 11 * * *'
+  # # schedule:
+  #   - cron: '30 11 * * *'
 
 permissions:
   contents: write

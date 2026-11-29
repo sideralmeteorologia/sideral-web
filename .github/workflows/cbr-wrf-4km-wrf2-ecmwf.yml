@@ -2,8 +2,8 @@ name: SIDERAL | CBR WRF 4 km | ECMWF | WRF2
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '25 11 * * *'
+  # # schedule:
+  #   - cron: '25 11 * * *'
 
   workflow_call:
     inputs:

@@ -2,8 +2,8 @@ name: SIDERAL | WRF Sudeste 5 km | ICON | WRF2
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 19 * * *'
+  # # schedule:
+  #   - cron: '0 19 * * *'
 
 permissions:
   contents: write

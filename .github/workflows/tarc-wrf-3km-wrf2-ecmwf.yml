@@ -2,8 +2,8 @@ name: SIDERAL | TARC WRF 3 km | ECMWF | WRF2
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '45 11 * * *'
+  # # schedule:
+  #   - cron: '45 11 * * *'
 
 permissions:
   contents: write

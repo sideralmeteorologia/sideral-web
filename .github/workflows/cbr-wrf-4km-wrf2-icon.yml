@@ -2,8 +2,8 @@ name: SIDERAL | CBR WRF 4 km | ICON | WRF2
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '15 11 * * *'
+  # # schedule:
+  #   - cron: '15 11 * * *'
 
   workflow_call:
     inputs:

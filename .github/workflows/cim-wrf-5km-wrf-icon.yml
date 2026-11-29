@@ -8,8 +8,8 @@ on:
         required: false
         default: ''
         type: string
-  schedule:
-    - cron: '37 10 * * *'
+  # # schedule:
+  #   - cron: '37 10 * * *'
 
 permissions:
   contents: write
