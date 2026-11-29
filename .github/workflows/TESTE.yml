@@ -151,7 +151,6 @@ jobs:
               }, {name for _, name in selected}
 
           print("Model release publisher validation passed for WRF, Global NWP and Multimodel final artifacts.")
-          PY
 
       - name: Validate automatic schedules are disabled (except TESTE.yml)
         shell: bash
