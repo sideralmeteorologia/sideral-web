@@ -89,6 +89,8 @@ def main():
             if lat is not None: variables["lat"] = lat
             if lon is not None: variables["lon"] = lon
             ref = native_reflectivity(ds)
+            if ref is None:
+                raise RuntimeError(f"{path}: REFL_10CM existe, mas sua estrutura nao gerou a composicao nativa 2D")
             if ref is not None:
                 variables["reflectivity_native_dbz"] = ref[0]
                 variables["reflectivity_composite_dbz"] = ref[1]
