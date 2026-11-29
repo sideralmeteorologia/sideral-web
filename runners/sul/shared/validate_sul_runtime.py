@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-REQUIRED = ("shared/ensure_eccodes_tools.sh","shared/ensure_wrf_runtime.sh","shared/run_sul_checkpoint_segment.sh","shared/run_sul_restart_segment.sh","shared/run_sul_wrf_with_source.sh","shared/sul_grid.py","shared/test_sul_grid.py","shared/sul_postprocess.py","shared/sul_variable_catalog.json","shared/merge_sul_products.py","gfs/run_sul_gfs_wrf.sh","gfs/fetch_gfs_land_support.py","gfs/Vtable.GFS_SOIL")
+REQUIRED = ("shared/ensure_eccodes_tools.sh","shared/ensure_wrf_runtime.sh","shared/run_sul_checkpoint_segment.sh","shared/run_sul_restart_segment.sh","shared/run_sul_wrf_with_source.sh","shared/sul_grid.py","shared/test_sul_grid.py","shared/sul_artifact_bundle.py","shared/test_sul_artifact_bundle.py","shared/sul_postprocess.py","shared/sul_variable_catalog.json","shared/merge_sul_products.py","gfs/run_sul_gfs_wrf.sh","gfs/fetch_gfs_land_support.py","gfs/Vtable.GFS_SOIL")
 
 def main() -> None:
     base = ROOT / "runners" / "sul"
@@ -27,6 +27,11 @@ def main() -> None:
     if "WRF_DX_METERS=4000" not in cp or "WRF_E_WE=271" not in cp or "WRF_E_SN=335" not in cp: raise SystemExit("Orquestrador nao fixa a grade 4 km")
     if "SUCCESS COMPLETE WRF" not in rs or ".expected_next_restart" not in rs: raise SystemExit("Restart sem validacao de conclusao/saida")
     if "from sul_grid import validate_wrf_grid" not in (base / "shared/sul_postprocess.py").read_text(encoding="utf-8"): raise SystemExit("Pos-processador nao usa o validador de grade WRF")
+    bundle = (base / "shared/sul_artifact_bundle.py").read_text(encoding="utf-8")
+    if "sul-checkpoint-f003.tar" not in bundle or "sul-diagnostics-failure.tar" not in bundle: raise SystemExit("Empacotador de artefatos WRF incompleto")
+    workflow = (ROOT / ".github/workflows/teste-wrf.yml").read_text(encoding="utf-8")
+    if "path: sul-checkpoint-f003.tar" not in workflow or "extract-checkpoint" not in workflow: raise SystemExit("Checkpoint nao usa TAR portavel com restauracao")
+    if "path: sul-diagnostics-failure.tar" not in workflow: raise SystemExit("Diagnosticos nao usam TAR portavel")
     if "/bin/bash /ensure_runtime.sh /work/run" not in wr: raise SystemExit("Runtime nao provisionado no cold start")
     if "WRF_BOUNDARY_ONLY" not in wr: raise SystemExit("Modo de preparacao de contorno ausente")
     print("PREFLIGHT OK: Teste Wrf | Sul | 4 km | 271x335 | GFS | restart segmentado | JSON Release")

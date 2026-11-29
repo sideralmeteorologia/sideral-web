@@ -61,7 +61,7 @@ jobs:
           bash -n runners/sul/shared/run_sul_wrf_with_source.sh
           bash -n runners/sul/shared/run_sul_restart_segment.sh
           bash -n runners/sul/gfs/run_sul_gfs_wrf.sh
-          python3 -m py_compile runners/sul/gfs/fetch_gfs_land_support.py runners/sul/shared/sul_grid.py runners/sul/shared/test_sul_grid.py runners/sul/shared/sul_postprocess.py runners/sul/shared/merge_sul_products.py
+          python3 -m py_compile runners/sul/gfs/fetch_gfs_land_support.py runners/sul/shared/sul_grid.py runners/sul/shared/test_sul_grid.py runners/sul/shared/sul_artifact_bundle.py runners/sul/shared/test_sul_artifact_bundle.py runners/sul/shared/sul_postprocess.py runners/sul/shared/merge_sul_products.py
           python3 -m unittest discover -s runners/sul/shared -p 'test_*.py'
       - name: Pull pinned WRF 4.3 image
         run: docker pull "$SIDERAL_WRF_IMAGE"
@@ -77,15 +77,14 @@ jobs:
           WRF_NO_FALLBACK: '1'
         shell: bash
         run: bash runners/sul/shared/run_sul_checkpoint_segment.sh 0 3 0 1
+      - name: Build portable F003 checkpoint archive
+        shell: bash
+        run: python3 runners/sul/shared/sul_artifact_bundle.py checkpoint --root "$GITHUB_WORKSPACE"
       - name: Upload exact F003 restart checkpoint
         uses: actions/upload-artifact@v4
         with:
           name: teste-wrf-checkpoint-${{ github.run_id }}
-          path: |
-            sul-restart-3-*
-            sul-namelist.input
-            sul-boundary-4km-wrfbdy_d01
-            sul-run.env
+          path: sul-checkpoint-f003.tar
           if-no-files-found: error
           retention-days: 2
       - name: Upload segment 00 JSON and grids
@@ -97,15 +96,16 @@ jobs:
             sul_products_0/
           if-no-files-found: error
           retention-days: 2
+      - name: Package diagnostics if failed
+        if: failure()
+        shell: bash
+        run: python3 runners/sul/shared/sul_artifact_bundle.py diagnostics --root "$GITHUB_WORKSPACE"
       - name: Keep diagnostics if failed
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: teste-wrf-diagnostics-00-${{ github.run_id }}
-          path: |
-            sul_diagnostics/
-            wrf_work/
-            sul_segment_output/
+          path: sul-diagnostics-failure.tar
           if-no-files-found: ignore
           retention-days: 3
 
@@ -124,6 +124,9 @@ jobs:
         with:
           name: teste-wrf-checkpoint-${{ github.run_id }}
           path: ${{ github.workspace }}/sul_restart_input
+      - name: Extract F003 checkpoint with native WRF filenames
+        shell: bash
+        run: python3 runners/sul/shared/sul_artifact_bundle.py extract-checkpoint --root "$GITHUB_WORKSPACE/sul_restart_input"
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -162,15 +165,16 @@ jobs:
             sul_products_1/
           if-no-files-found: error
           retention-days: 2
+      - name: Package diagnostics if failed
+        if: failure()
+        shell: bash
+        run: python3 runners/sul/shared/sul_artifact_bundle.py diagnostics --root "$GITHUB_WORKSPACE"
       - name: Keep diagnostics if failed
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: teste-wrf-diagnostics-01-${{ github.run_id }}
-          path: |
-            sul_diagnostics/
-            sul_restart_work/
-            sul_segment_output/
+          path: sul-diagnostics-failure.tar
           if-no-files-found: ignore
           retention-days: 3
 
