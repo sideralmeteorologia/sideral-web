@@ -1,0 +1,1059 @@
+{
+  "schema": "sideral-wrf-configuration-inventory-v1",
+  "snapshot": {
+    "repository": "sideralmeteorologia/sideral-web",
+    "branch": "main",
+    "commit": "67c4fba069b4098eb643aa5d651b90dce7424ad7",
+    "tree": "ffad93b2baa4d4accb9b72f633a6bf165214f23f",
+    "createdAt": "2026-11-29",
+    "sourceScope": "Todos os workflows de WRF presentes em .github/workflows e perfis/catálogos versionados em runners/"
+  },
+  "policy": {
+    "requestedOperationalMode": "Somente fonte ICON + variante WRF2",
+    "wrf2Start": "WRF2_TOMORROW=1; os scripts suportados deslocam RUN_DATE/RUN_CYCLE em +24 h antes da integração",
+    "selectedWorkflows": [
+      ".github/workflows/cbr-wrf-4km-wrf2-icon.yml",
+      ".github/workflows/cim-wrf-5km-wrf2-icon.yml",
+      ".github/workflows/metbr-wrf-4km-wrf2-icon.yml",
+      ".github/workflows/sudeste-wrf-4km-wrf2-icon.yml",
+      ".github/workflows/sudeste-wrf-5km-wrf2-icon.yml",
+      ".github/workflows/tarc-wrf-3km-wrf2-icon.yml"
+    ],
+    "workflowsToArchiveAndRetire": [
+      ".github/workflows/brasil-wrf-21km-wrf-ecmwf.yml",
+      ".github/workflows/brasil-wrf-21km-wrf-icon.yml",
+      ".github/workflows/cbr-wrf-4km-wrf-ecmwf.yml",
+      ".github/workflows/cbr-wrf-4km-wrf-gfs.yml",
+      ".github/workflows/cbr-wrf-4km-wrf-icon.yml",
+      ".github/workflows/cbr-wrf-4km-wrf2-ecmwf.yml",
+      ".github/workflows/cbr-wrf-4km-wrf2-gfs.yml",
+      ".github/workflows/cbr-wrf.yml",
+      ".github/workflows/cim-wrf-5km-wrf-ecmwf.yml",
+      ".github/workflows/cim-wrf-5km-wrf-gfs.yml",
+      ".github/workflows/cim-wrf-5km-wrf-icon.yml",
+      ".github/workflows/cim-wrf-5km-wrf2-ecmwf.yml",
+      ".github/workflows/cim-wrf-5km-wrf2-gfs.yml",
+      ".github/workflows/cim-wrf-5km.yml",
+      ".github/workflows/cim-wrf-8km-wrf-ecmwf.yml",
+      ".github/workflows/cim-wrf-8km-wrf-gfs.yml",
+      ".github/workflows/cim-wrf-8km-wrf-icon.yml",
+      ".github/workflows/cim-wrf-8km.yml",
+      ".github/workflows/metbr-wrf-4km-wrf-ecmwf.yml",
+      ".github/workflows/metbr-wrf-4km-wrf-gfs.yml",
+      ".github/workflows/metbr-wrf-4km-wrf-icon.yml",
+      ".github/workflows/metbr-wrf-4km-wrf2-ecmwf.yml",
+      ".github/workflows/metbr-wrf-4km-wrf2-gfs.yml",
+      ".github/workflows/metbr-wrf.yml",
+      ".github/workflows/sideral-brasil-wrf.yml",
+      ".github/workflows/sudeste-wrf-4km-wrf-ecmwf.yml",
+      ".github/workflows/sudeste-wrf-4km-wrf-gfs.yml",
+      ".github/workflows/sudeste-wrf-4km-wrf-icon.yml",
+      ".github/workflows/sudeste-wrf-4km-wrf2-ecmwf.yml",
+      ".github/workflows/sudeste-wrf-4km-wrf2-gfs.yml",
+      ".github/workflows/sudeste-wrf-5km-wrf-ecmwf.yml",
+      ".github/workflows/sudeste-wrf-5km-wrf-gfs.yml",
+      ".github/workflows/sudeste-wrf-5km-wrf-icon.yml",
+      ".github/workflows/sudeste-wrf-5km-wrf2-ecmwf.yml",
+      ".github/workflows/sudeste-wrf-5km-wrf2-gfs.yml",
+      ".github/workflows/tarc-wrf-3km-wrf-ecmwf.yml",
+      ".github/workflows/tarc-wrf-3km-wrf-gfs.yml",
+      ".github/workflows/tarc-wrf-3km-wrf-icon.yml",
+      ".github/workflows/tarc-wrf-3km-wrf2-ecmwf.yml",
+      ".github/workflows/tarc-wrf-3km-wrf2-gfs.yml",
+      ".github/workflows/tarc-wrf.yml",
+      ".github/workflows/teste-wrf.yml",
+      ".github/workflows/validate-wrf-runner-clones.yml",
+      ".github/workflows/wrf-launchpad.yml",
+      ".github/workflows/wrf-maestro.yml",
+      ".github/workflows/wrf-watchdog.yml"
+    ]
+  },
+  "gridConvention": {
+    "eWeESnNote": "e_we/e_sn são índices escalonados; o tamanho da grade de massa normalmente é uma unidade menor em cada eixo. Não reconstruir dimensão a partir do nome do arquivo: validar com west_east/south_north, dimensões staggered, XLAT/XLONG e DX/DY do wrfout.",
+    "geometryRule": "Os limites aproximados existentes não substituem os arrays nativos XLAT/XLONG nem o geo_em.d01.nc; quando não há perímetro registrado, a área fica explicitamente como não especificada."
+  },
+  "profiles": [
+    {
+      "id": "brasil-21km",
+      "label": "Brasil 21 km",
+      "file": "runners/parameters/brasil.env",
+      "resolutionKm": 21,
+      "dxM": 21000,
+      "dyM": 21000,
+      "eWe": 216,
+      "eSn": 216,
+      "gridX": 215,
+      "gridY": 215,
+      "timeStepSeconds": 45,
+      "historyMinutes": 60,
+      "forecastHours": 48,
+      "refLat": -13.5,
+      "refLon": -54,
+      "standLon": -54,
+      "projection": "Lambert (from runner namelist)",
+      "areaBounds": null,
+      "areaNote": "No explicit bounds found in the saved parameter profile; runtime XLAT/XLONG grid is the authoritative area."
+    },
+    {
+      "id": "cbr-4km",
+      "label": "CBR 4 km",
+      "file": "runners/parameters/cbr.env",
+      "resolutionKm": 4,
+      "dxM": 4000,
+      "dyM": 4000,
+      "eWe": 401,
+      "eSn": 501,
+      "timeStepSeconds": 20,
+      "historyMinutes": 60,
+      "mpiProcs": 8,
+      "refLat": -10.5,
+      "refLon": -40,
+      "standLon": -40,
+      "projection": "Lambert",
+      "areaBounds": {
+        "approxLongitude": [
+          -50.1,
+          -29.9
+        ],
+        "approxLatitude": [
+          -21.2,
+          0.9
+        ],
+        "requestedCoreBox": "-48W..-32W, -19S..-2S"
+      },
+      "catalog": "runners/cbr/shared/cbr_variable_catalog.json"
+    },
+    {
+      "id": "cim-5km",
+      "label": "CIM 5 km",
+      "file": "runners/parameters/cim5.env",
+      "resolutionKm": 5,
+      "dxM": 5000,
+      "dyM": 5000,
+      "eWe": 447,
+      "eSn": 375,
+      "timeStepSeconds": 25,
+      "historyMinutes": 60,
+      "mpiProcs": 8,
+      "refLat": -27.5,
+      "refLon": -52.75,
+      "standLon": -52.75,
+      "projection": "Lambert Conformal",
+      "areaBounds": {
+        "display": {
+          "west": -63.6,
+          "east": -41.8,
+          "south": -35.6,
+          "north": -19.4
+        },
+        "source": {
+          "west": -67,
+          "east": -39,
+          "south": -39,
+          "north": -17
+        }
+      },
+      "forecastHours": 40,
+      "integrationHours": 42,
+      "catalog": "runners/cim5/shared/cim4_variable_catalog.json",
+      "wrf2Catalog": "runners/cim5/wrf2/cim4_wrf2_variable_catalog.json"
+    },
+    {
+      "id": "cim-8km",
+      "label": "CIM 8 km",
+      "file": "runners/parameters/cim8.env",
+      "resolutionKm": 8,
+      "dxM": 8000,
+      "dyM": 8000,
+      "eWe": 280,
+      "eSn": 235,
+      "gridX": 279,
+      "gridY": 234,
+      "timeStepSeconds": 30,
+      "historyMinutes": 60,
+      "forecastHours": 42,
+      "outputIntervalHours": 1,
+      "domainVersion": "cim-sigma-area-v1-8km",
+      "refLat": -27.5,
+      "refLon": -52.75,
+      "standLon": -52.75,
+      "projection": "Lambert (from shared WRF namelist template)",
+      "areaBounds": null,
+      "areaNote": "Domain identity is cim-sigma-area-v1-8km; no numerical perimeter was present in the parameter profile."
+    },
+    {
+      "id": "metbr-4km",
+      "label": "METBR 4 km",
+      "file": "runners/parameters/metbr.env",
+      "resolutionKm": 4,
+      "dxM": 4000,
+      "dyM": 4000,
+      "eWe": 300,
+      "eSn": 360,
+      "timeStepSeconds": 20,
+      "historyMinutes": 60,
+      "mpiProcs": 8,
+      "refLat": -28.1,
+      "refLon": -53.45,
+      "standLon": -53.45,
+      "projection": "Lambert (from shared WRF namelist template)",
+      "areaBounds": null,
+      "areaNote": "No explicit geographic perimeter found in the stored profile/catalog; preserve the generated XLAT/XLONG arrays as definitive."
+    },
+    {
+      "id": "sudeste-4km",
+      "label": "Sudeste 4 km",
+      "file": "runners/parameters/sudeste-4km.env",
+      "resolutionKm": 4,
+      "dxM": 4000,
+      "dyM": 4000,
+      "eWe": 337,
+      "eSn": 501,
+      "timeStepSeconds": 20,
+      "historyMinutes": 60,
+      "mpiProcs": 4,
+      "refLat": -23,
+      "refLon": -45.5,
+      "standLon": -45.5,
+      "projection": "Lambert",
+      "areaBounds": {
+        "approxLon": [
+          -52.95,
+          -38.05
+        ],
+        "approxLat": [
+          -31.75,
+          -13.17
+        ],
+        "legacyBoxLon": [
+          -59,
+          -48
+        ],
+        "legacyBoxLat": [
+          -34,
+          -22
+        ]
+      },
+      "catalog": "runners/sudeste/shared/sideral_wrf_4km_sudeste_variable_catalog.json",
+      "wrf2Catalog": "runners/sudeste/shared/sideral_wrf_4km_2_sudeste_variable_catalog.json"
+    },
+    {
+      "id": "sudeste-5km",
+      "label": "Sudeste 5 km",
+      "file": "runners/parameters/sudeste-5km.env",
+      "resolutionKm": 5,
+      "dxM": 5000,
+      "dyM": 5000,
+      "eWe": 269,
+      "eSn": 401,
+      "timeStepSeconds": 24,
+      "historyMinutes": 60,
+      "mpiProcs": 4,
+      "refLat": -23,
+      "refLon": -45.5,
+      "standLon": -45.5,
+      "projection": "Lambert",
+      "areaBounds": {
+        "approxLon": [
+          -52.95,
+          -38.05
+        ],
+        "approxLat": [
+          -31.75,
+          -13.17
+        ],
+        "legacyBoxLon": [
+          -59,
+          -48
+        ],
+        "legacyBoxLat": [
+          -34,
+          -22
+        ]
+      },
+      "catalog": "runners/sudeste/shared/sideral_wrf_5km_sudeste_variable_catalog.json",
+      "wrf2Catalog": "runners/sudeste/shared/sideral_wrf_5km_2_sudeste_variable_catalog.json"
+    },
+    {
+      "id": "tarc-3km",
+      "label": "TARC 3 km",
+      "file": "runners/parameters/tarc.env",
+      "resolutionKm": 3,
+      "dxM": 3000,
+      "dyM": 3000,
+      "eWe": 361,
+      "eSn": 445,
+      "timeStepSeconds": 18,
+      "historyMinutes": 60,
+      "mpiProcs": 4,
+      "refLat": -28,
+      "refLon": -53.5,
+      "standLon": -53.5,
+      "projection": "Lambert",
+      "areaBounds": {
+        "legacyBoxLon": [
+          -59,
+          -48
+        ],
+        "legacyBoxLat": [
+          -34,
+          -22
+        ]
+      },
+      "catalog": "runners/tarc/shared/tarc_variable_catalog.json",
+      "wrf2Catalog": "runners/tarc/wrf2/tarc_variable_catalog_wrf2.json"
+    },
+    {
+      "id": "sul-pilot-4km",
+      "label": "Sul 4 km (piloto de teste)",
+      "file": "runners/sul/shared/sul_variable_catalog.json",
+      "resolutionKm": 4,
+      "dxM": 4000,
+      "dyM": 4000,
+      "eWe": 271,
+      "eSn": 335,
+      "massGrid": {
+        "nx": 270,
+        "ny": 334
+      },
+      "staggeredGrid": {
+        "nx": 271,
+        "ny": 335
+      },
+      "timeStepSeconds": 24,
+      "historyMinutes": 60,
+      "pilotHours": 6,
+      "refLat": -28,
+      "refLon": -53.5,
+      "standLon": -53.5,
+      "projection": "Lambert",
+      "areaBounds": {
+        "approxLon": [
+          -59,
+          -48
+        ],
+        "approxLat": [
+          -34,
+          -22
+        ]
+      },
+      "sourceModel": "GFS (test only)",
+      "note": "This successful pilot is not one of the desired operational ICON/WRF2 runners."
+    }
+  ],
+  "sourceFiles": {
+    "parameterProfiles": [
+      {
+        "path": "runners/parameters/brasil.env",
+        "blobSha": "e7610be356e067ac3b5732a7bf2f0c0429dc253d"
+      },
+      {
+        "path": "runners/parameters/cbr.env",
+        "blobSha": "96a7122d36514f322c4afe10935957046206007d"
+      },
+      {
+        "path": "runners/parameters/cim5.env",
+        "blobSha": "ba6dc318728fc91af0f1f426b5dcb7634ae04668"
+      },
+      {
+        "path": "runners/parameters/cim8.env",
+        "blobSha": "632eb5d571dd6fe2037324eda395fc4210d9c80e"
+      },
+      {
+        "path": "runners/parameters/metbr.env",
+        "blobSha": "ceef443452ccf480d0e622a7f6410ec3c579f416"
+      },
+      {
+        "path": "runners/parameters/sudeste-4km.env",
+        "blobSha": "c5678c73a93b32bc70db611df5e873d857843a80"
+      },
+      {
+        "path": "runners/parameters/sudeste-5km.env",
+        "blobSha": "7f1d6afaa67c9463656bea0a5e4470b0932ae2d7"
+      },
+      {
+        "path": "runners/parameters/tarc.env",
+        "blobSha": "d6d1ffbb3fed663cf8c16fb5904c6deda1726245"
+      }
+    ],
+    "variableCatalogs": [
+      {
+        "path": "runners/cbr/shared/cbr_variable_catalog.json",
+        "blobSha": "51415af2a3c289467944e15110261b73af347302"
+      },
+      {
+        "path": "runners/cim5/shared/cim4_variable_catalog.json",
+        "blobSha": "2123745c727864c31000109585cfcf47d59f8f38"
+      },
+      {
+        "path": "runners/cim5/wrf2/cim4_wrf2_variable_catalog.json",
+        "blobSha": "19b75c4445158e07580f0305a5ca3df9ff88fe70"
+      },
+      {
+        "path": "runners/sudeste/shared/sideral_wrf_4km_sudeste_variable_catalog.json",
+        "blobSha": "0eec99cbc73a43d76fd0c3035be3c0934dae0fd5"
+      },
+      {
+        "path": "runners/sudeste/shared/sideral_wrf_4km_2_sudeste_variable_catalog.json",
+        "blobSha": "3361b28f0f5f891222f1a3a67d93da314d1a3fb9"
+      },
+      {
+        "path": "runners/sudeste/shared/sideral_wrf_5km_sudeste_variable_catalog.json",
+        "blobSha": "91a403685edc06cb701ccb5f4e91c326f86997f9"
+      },
+      {
+        "path": "runners/sudeste/shared/sideral_wrf_5km_2_sudeste_variable_catalog.json",
+        "blobSha": "feabaecb5ac777f2bf6568981f6226704a6afdf5"
+      },
+      {
+        "path": "runners/sudeste/shared/tarc_variable_catalog.json",
+        "blobSha": "3b1e926a4fba2a6d43ce841002d6d26384b76361"
+      },
+      {
+        "path": "runners/tarc/shared/tarc_variable_catalog.json",
+        "blobSha": "3b1e926a4fba2a6d43ce841002d6d26384b76361"
+      },
+      {
+        "path": "runners/tarc/wrf2/tarc_variable_catalog_wrf2.json",
+        "blobSha": "5e8bececa49ee02edc061a6fff65ae3db50e22e6"
+      },
+      {
+        "path": "runners/sul/shared/sul_variable_catalog.json",
+        "blobSha": "d898f032e54b1b07dc5f348f14a34e282451aef4"
+      }
+    ]
+  },
+  "workflows": [
+    {
+      "path": ".github/workflows/brasil-wrf-21km-wrf-ecmwf.yml",
+      "blobSha": "6521de1cc9259669d99c45eaa49c741d02d849e1",
+      "kind": "model",
+      "domain": "Brasil",
+      "resolutionKm": 21,
+      "variant": "wrf",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/brasil-wrf-21km-wrf-icon.yml",
+      "blobSha": "f6dc16213d2da4eb87bb810a7f785018b061c1bc",
+      "kind": "model",
+      "domain": "Brasil",
+      "resolutionKm": 21,
+      "variant": "wrf",
+      "source": "ICON",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cbr-wrf-4km-wrf-ecmwf.yml",
+      "blobSha": "efe5a4658a87d5f28d56d82f9196955c305f7eb8",
+      "kind": "model",
+      "domain": "CBR",
+      "resolutionKm": 4,
+      "variant": "wrf",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cbr-wrf-4km-wrf-gfs.yml",
+      "blobSha": "cd350b78f36860240783fc92a8297c40e4747030",
+      "kind": "model",
+      "domain": "CBR",
+      "resolutionKm": 4,
+      "variant": "wrf",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cbr-wrf-4km-wrf-icon.yml",
+      "blobSha": "70ea806425838d313a2678c5db74e773c777c23e",
+      "kind": "model",
+      "domain": "CBR",
+      "resolutionKm": 4,
+      "variant": "wrf",
+      "source": "ICON",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cbr-wrf-4km-wrf2-ecmwf.yml",
+      "blobSha": "8aa7e3007966961006865ff01165565cab8a01a3",
+      "kind": "model",
+      "domain": "CBR",
+      "resolutionKm": 4,
+      "variant": "wrf2",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cbr-wrf-4km-wrf2-gfs.yml",
+      "blobSha": "0807d094b8b5353d52f8361eb2f1b84482afdde6",
+      "kind": "model",
+      "domain": "CBR",
+      "resolutionKm": 4,
+      "variant": "wrf2",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cbr-wrf-4km-wrf2-icon.yml",
+      "blobSha": "2cb17b803ced93f56c2163279cd6eddec50926fc",
+      "kind": "model",
+      "domain": "CBR",
+      "resolutionKm": 4,
+      "variant": "wrf2",
+      "source": "ICON",
+      "decision": "KEEP_ACTIVE_ICON_WRF2",
+      "wrf2Tomorrow": true
+    },
+    {
+      "path": ".github/workflows/cbr-wrf.yml",
+      "blobSha": "88e8c6be9c111de7cb9366adf77c0202e0532bb0",
+      "kind": "model",
+      "domain": "CBR",
+      "resolutionKm": 4,
+      "variant": "wrf (legacy base)",
+      "source": null,
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cim-wrf-5km-wrf-ecmwf.yml",
+      "blobSha": "0e3c53d76cfc07a69e4131600494a4d52abfd13d",
+      "kind": "model",
+      "domain": "CIM",
+      "resolutionKm": 5,
+      "variant": "wrf",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cim-wrf-5km-wrf-gfs.yml",
+      "blobSha": "bfad70d315abab0dd83c1064dcb5802609e636f2",
+      "kind": "model",
+      "domain": "CIM",
+      "resolutionKm": 5,
+      "variant": "wrf",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cim-wrf-5km-wrf-icon.yml",
+      "blobSha": "6100fdc15cba972803f09a862f882345289e4056",
+      "kind": "model",
+      "domain": "CIM",
+      "resolutionKm": 5,
+      "variant": "wrf",
+      "source": "ICON",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cim-wrf-5km-wrf2-ecmwf.yml",
+      "blobSha": "6206efc51c904c366f2419d98f93c0e41314eaba",
+      "kind": "model",
+      "domain": "CIM",
+      "resolutionKm": 5,
+      "variant": "wrf2",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cim-wrf-5km-wrf2-gfs.yml",
+      "blobSha": "1d3526a48182da32f5b0af68f5f71d25d77a2bad",
+      "kind": "model",
+      "domain": "CIM",
+      "resolutionKm": 5,
+      "variant": "wrf2",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cim-wrf-5km-wrf2-icon.yml",
+      "blobSha": "98b4066bd8699ffafc7b516185612fbc7905aad1",
+      "kind": "model",
+      "domain": "CIM",
+      "resolutionKm": 5,
+      "variant": "wrf2",
+      "source": "ICON",
+      "decision": "KEEP_ACTIVE_ICON_WRF2",
+      "wrf2Tomorrow": true
+    },
+    {
+      "path": ".github/workflows/cim-wrf-5km.yml",
+      "blobSha": "6b4bffb19f2f80c4265e7eecdb033889de3903fe",
+      "kind": "model",
+      "domain": "CIM",
+      "resolutionKm": 5,
+      "variant": "wrf",
+      "source": null,
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cim-wrf-8km-wrf-ecmwf.yml",
+      "blobSha": "098479378b0062ab43ee7932b359bcd8a18daf5c",
+      "kind": "model",
+      "domain": "CIM",
+      "resolutionKm": 8,
+      "variant": "wrf",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cim-wrf-8km-wrf-gfs.yml",
+      "blobSha": "e19b13b0a88719dd9b8e49a52028e19aab16bea0",
+      "kind": "model",
+      "domain": "CIM",
+      "resolutionKm": 8,
+      "variant": "wrf",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cim-wrf-8km-wrf-icon.yml",
+      "blobSha": "f4e368fabb9cbc1f6363d1262c5cd12e42cc6ca2",
+      "kind": "model",
+      "domain": "CIM",
+      "resolutionKm": 8,
+      "variant": "wrf",
+      "source": "ICON",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/cim-wrf-8km.yml",
+      "blobSha": "7a3c045e63bc9a3094744082e90947be45de96ce",
+      "kind": "model",
+      "domain": "CIM",
+      "resolutionKm": 8,
+      "variant": "wrf",
+      "source": null,
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/metbr-wrf-4km-wrf-ecmwf.yml",
+      "blobSha": "a155a17139b10dd22f23d42874696a31ccedd78d",
+      "kind": "model",
+      "domain": "METBR",
+      "resolutionKm": 4,
+      "variant": "wrf",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/metbr-wrf-4km-wrf-gfs.yml",
+      "blobSha": "bf4c28a1648622827f3fc5567cb7aeca95550cf6",
+      "kind": "model",
+      "domain": "METBR",
+      "resolutionKm": 4,
+      "variant": "wrf",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/metbr-wrf-4km-wrf-icon.yml",
+      "blobSha": "9a81a4af02d5460de72fce5c9ed790211225fb39",
+      "kind": "model",
+      "domain": "METBR",
+      "resolutionKm": 4,
+      "variant": "wrf",
+      "source": "ICON",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/metbr-wrf-4km-wrf2-ecmwf.yml",
+      "blobSha": "8139b0bc2314659fafc0968a816dade1a9bd76fa",
+      "kind": "model",
+      "domain": "METBR",
+      "resolutionKm": 4,
+      "variant": "wrf2",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/metbr-wrf-4km-wrf2-gfs.yml",
+      "blobSha": "4a34f2979067ee104b09a3c91b1d1b86a2861589",
+      "kind": "model",
+      "domain": "METBR",
+      "resolutionKm": 4,
+      "variant": "wrf2",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/metbr-wrf-4km-wrf2-icon.yml",
+      "blobSha": "79acd7ef3ec3a3decd936ad9e5a8d6ae47aa3d76",
+      "kind": "model",
+      "domain": "METBR",
+      "resolutionKm": 4,
+      "variant": "wrf2",
+      "source": "ICON",
+      "decision": "KEEP_ACTIVE_ICON_WRF2",
+      "wrf2Tomorrow": true
+    },
+    {
+      "path": ".github/workflows/metbr-wrf.yml",
+      "blobSha": "77dda49fbb20db6ea833b68aa1fda7880fda62a8",
+      "kind": "model",
+      "domain": "METBR",
+      "resolutionKm": 4,
+      "variant": "wrf (legacy base)",
+      "source": null,
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/sideral-brasil-wrf.yml",
+      "blobSha": "a17edb70bfb589b11d68a46f6853b9e3aa5e78a3",
+      "kind": "model",
+      "domain": "Brasil",
+      "resolutionKm": 21,
+      "variant": "wrf",
+      "source": "input/schedule selectable",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/sudeste-wrf-4km-wrf-ecmwf.yml",
+      "blobSha": "e93cdc4e95b6d1c12517f31cbf65d77f457c0d29",
+      "kind": "model",
+      "domain": "Sudeste",
+      "resolutionKm": 4,
+      "variant": "wrf",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/sudeste-wrf-4km-wrf-gfs.yml",
+      "blobSha": "5a5f1f31655bf5ca4897556fdf1cc4c0bfffe033",
+      "kind": "model",
+      "domain": "Sudeste",
+      "resolutionKm": 4,
+      "variant": "wrf",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/sudeste-wrf-4km-wrf-icon.yml",
+      "blobSha": "314da7b94b6f4ad47d383cd7ddb968b551b37262",
+      "kind": "model",
+      "domain": "Sudeste",
+      "resolutionKm": 4,
+      "variant": "wrf",
+      "source": "ICON",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/sudeste-wrf-4km-wrf2-ecmwf.yml",
+      "blobSha": "97b8c5e2dc3672cb3d846bc538a9138ab437fe3a",
+      "kind": "model",
+      "domain": "Sudeste",
+      "resolutionKm": 4,
+      "variant": "wrf2",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/sudeste-wrf-4km-wrf2-gfs.yml",
+      "blobSha": "ac4b7e14eed66e5d62558d0c2634fb16490133f6",
+      "kind": "model",
+      "domain": "Sudeste",
+      "resolutionKm": 4,
+      "variant": "wrf2",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/sudeste-wrf-4km-wrf2-icon.yml",
+      "blobSha": "b4c7464f5e5bd0b2a7b8c6ec581a4d26f17a866c",
+      "kind": "model",
+      "domain": "Sudeste",
+      "resolutionKm": 4,
+      "variant": "wrf2",
+      "source": "ICON",
+      "decision": "KEEP_ACTIVE_ICON_WRF2",
+      "wrf2Tomorrow": true
+    },
+    {
+      "path": ".github/workflows/sudeste-wrf-5km-wrf-ecmwf.yml",
+      "blobSha": "2453ef85889925f37ca6d0e7b64c1945f8f35897",
+      "kind": "model",
+      "domain": "Sudeste",
+      "resolutionKm": 5,
+      "variant": "wrf",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/sudeste-wrf-5km-wrf-gfs.yml",
+      "blobSha": "79879c3d151d9a6f178c404121ea6319ea5c1cbc",
+      "kind": "model",
+      "domain": "Sudeste",
+      "resolutionKm": 5,
+      "variant": "wrf",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/sudeste-wrf-5km-wrf-icon.yml",
+      "blobSha": "b1622fa55c95aa76204d4d3e7d43e8b71ef2f84d",
+      "kind": "model",
+      "domain": "Sudeste",
+      "resolutionKm": 5,
+      "variant": "wrf",
+      "source": "ICON",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/sudeste-wrf-5km-wrf2-ecmwf.yml",
+      "blobSha": "fb39f266a3c882d73c0647f65c6edb3ff74bbfe5",
+      "kind": "model",
+      "domain": "Sudeste",
+      "resolutionKm": 5,
+      "variant": "wrf2",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/sudeste-wrf-5km-wrf2-gfs.yml",
+      "blobSha": "04b5c579cc238c089d435124d071a6379d4bc263",
+      "kind": "model",
+      "domain": "Sudeste",
+      "resolutionKm": 5,
+      "variant": "wrf2",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/sudeste-wrf-5km-wrf2-icon.yml",
+      "blobSha": "0becb0881061fcd4a0680f41ca45db6cb1dc035c",
+      "kind": "model",
+      "domain": "Sudeste",
+      "resolutionKm": 5,
+      "variant": "wrf2",
+      "source": "ICON",
+      "decision": "KEEP_ACTIVE_ICON_WRF2",
+      "wrf2Tomorrow": true
+    },
+    {
+      "path": ".github/workflows/tarc-wrf-3km-wrf-ecmwf.yml",
+      "blobSha": "cbf8b812a0ea6301b561650b7663c92503f9aa50",
+      "kind": "model",
+      "domain": "TARC",
+      "resolutionKm": 3,
+      "variant": "wrf",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/tarc-wrf-3km-wrf-gfs.yml",
+      "blobSha": "e9cd00bd80c217aa15c14cec650bd41011fd2a62",
+      "kind": "model",
+      "domain": "TARC",
+      "resolutionKm": 3,
+      "variant": "wrf",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/tarc-wrf-3km-wrf-icon.yml",
+      "blobSha": "63c1b675479648eb59274a5ffb449280c6127443",
+      "kind": "model",
+      "domain": "TARC",
+      "resolutionKm": 3,
+      "variant": "wrf",
+      "source": "ICON",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/tarc-wrf-3km-wrf2-ecmwf.yml",
+      "blobSha": "af1b980a3c1717676177d28cd05b671b871bf13b",
+      "kind": "model",
+      "domain": "TARC",
+      "resolutionKm": 3,
+      "variant": "wrf2",
+      "source": "ECMWF",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/tarc-wrf-3km-wrf2-gfs.yml",
+      "blobSha": "5b6e75d13a622563b6de5a95141458682ee85d95",
+      "kind": "model",
+      "domain": "TARC",
+      "resolutionKm": 3,
+      "variant": "wrf2",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/tarc-wrf-3km-wrf2-icon.yml",
+      "blobSha": "7f63d47368dd04fc063c486193dd764b46db198c",
+      "kind": "model",
+      "domain": "TARC",
+      "resolutionKm": 3,
+      "variant": "wrf2",
+      "source": "ICON",
+      "decision": "KEEP_ACTIVE_ICON_WRF2",
+      "wrf2Tomorrow": true
+    },
+    {
+      "path": ".github/workflows/tarc-wrf.yml",
+      "blobSha": "5921d3a180d5d96ac769656bac841a29bc91901a",
+      "kind": "model",
+      "domain": "TARC",
+      "resolutionKm": 3,
+      "variant": "wrf (legacy base)",
+      "source": null,
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/teste-wrf.yml",
+      "blobSha": "a829a928bf11a3ba97eb783e5872ba2945ed6837",
+      "kind": "test",
+      "domain": "Sul pilot",
+      "resolutionKm": 4,
+      "variant": "WRF pilot",
+      "source": "GFS",
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/validate-wrf-runner-clones.yml",
+      "blobSha": "baa15a65aa467ea0493476462ee606d06ccf38cf",
+      "kind": "orchestration",
+      "domain": null,
+      "resolutionKm": null,
+      "variant": null,
+      "source": null,
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/wrf-launchpad.yml",
+      "blobSha": "254e2b69be318e92fcf526de389bc3c9ae13f1a6",
+      "kind": "orchestration",
+      "domain": null,
+      "resolutionKm": null,
+      "variant": null,
+      "source": null,
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/wrf-maestro.yml",
+      "blobSha": "775e2885a89cae236a8e24f2f225e27947c6249b",
+      "kind": "orchestration",
+      "domain": null,
+      "resolutionKm": null,
+      "variant": null,
+      "source": null,
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    },
+    {
+      "path": ".github/workflows/wrf-watchdog.yml",
+      "blobSha": "6584bbce8356bd5b1ca3e7483aab4944c84b8044",
+      "kind": "orchestration",
+      "domain": null,
+      "resolutionKm": null,
+      "variant": null,
+      "source": null,
+      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
+      "wrf2Tomorrow": false
+    }
+  ],
+  "runnerEngines": {
+    "brasil": {
+      "paths": [
+        "runners/brasil"
+      ],
+      "note": "Executor WRF1 Brasil 21 km; código e scripts devem ser preservados no histórico."
+    },
+    "cbr": {
+      "paths": [
+        "runners/cbr"
+      ],
+      "note": "Engine CBR compartilhado por WRF/WRF2 e fontes ICON/GFS/ECMWF."
+    },
+    "cim5": {
+      "paths": [
+        "runners/cim5"
+      ],
+      "note": "Engine CIM 5 km; catálogo WRF2 separado."
+    },
+    "cim8": {
+      "paths": [
+        "runners/cim8"
+      ],
+      "note": "Engine CIM 8 km; nenhum workflow WRF2-ICON encontrado."
+    },
+    "metbr": {
+      "paths": [
+        "runners/metbr"
+      ],
+      "note": "Engine METBR 4 km; profile env e scripts shared."
+    },
+    "sudeste": {
+      "paths": [
+        "runners/sudeste"
+      ],
+      "note": "Workflows Sudeste reutilizam scripts TARC e reescrevem catalog dinamicamente para 4 km/5 km."
+    },
+    "tarc": {
+      "paths": [
+        "runners/tarc"
+      ],
+      "note": "Engine TARC 3 km com catálogo WRF2 dedicado."
+    },
+    "sul": {
+      "paths": [
+        "runners/sul"
+      ],
+      "note": "Piloto GFS Sul 4 km com restart real validado; não é destino operacional WRF2-ICON."
+    }
+  },
+  "validation": {
+    "sourceShaForGridAndArea": "Use sempre os blobSha neste inventário para recuperar exatamente os arquivos antes da reforma.",
+    "notInvented": "Áreas não publicadas explicitamente nos perfis ficam null; confirmar por XLAT/XLONG do output WRF real ou geo_em.d01.nc.",
+    "importantCrossWiring": "Sudeste 4/5 km parte de tarc_variable_catalog.json e muda e_we/e_sn e DX/DY no workflow; não assumir que o catálogo-base TARC descreve o Sudeste.",
+    "knownMissingWrf2IconProfiles": [
+      "Brasil 21 km",
+      "CIM 8 km"
+    ]
+  }
+}
