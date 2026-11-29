@@ -126,7 +126,7 @@ else
 import datetime as dt, os
 now=dt.datetime.now(dt.timezone.utc)
 run=now.replace(hour=(now.hour//6)*6, minute=0, second=0, microsecond=0)
-open("sul-run.env","w").write(f"RUN_DATE={run:%Y%m%d}\nRUN_CYCLE={run:%H}\nSOURCE_MODEL={os.environ.get('SOURCE_MODEL','icon')}\n")
+open("sul-run.env","w").write(f"RUN_DATE={run:%Y%m%d}\nRUN_CYCLE={run:%H}\nSOURCE_MODEL={os.environ.get('SOURCE_MODEL','gfs')}\n")
 PY
   source sul-run.env
  : # checkpoint handled by GitHub Actions artifact
