@@ -62,7 +62,7 @@ expected=f"wrfrst_d01_{start:%Y-%m-%d_%H:%M:%S}"
 expected_next=f"wrfrst_d01_{end:%Y-%m-%d_%H:%M:%S}"
 open(os.path.join(os.path.dirname(p),'.expected_restart'),'w').write(expected+'\n')
 open(os.path.join(os.path.dirname(p),'.expected_next_restart'),'w').write(expected_next+'\n')
-print('SUL restart:', start.isoformat(), '->', end.isoformat(), 'dt=18 s')
+print('SUL restart:', start.isoformat(), '->', end.isoformat(), 'dt=24 s')
 PY
 
 EXPECTED_RST="$(cat "$WORK/run/.expected_restart")"
