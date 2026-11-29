@@ -1,0 +1,70 @@
+name: Repair test data Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/repair-test-data-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  RELEASE_TAG: sideral-data-teste-wrf-latest
+
+jobs:
+  publish:
+    name: Publish preserved raw forecast data
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Checkout preserved raw data branch
+        uses: actions/checkout@v4
+        with:
+          ref: sideral-data-teste-wrf-latest
+          path: published-data
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Validate preserved manifest and assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s published-data/manifest.json
+          test -d published-data/assets
+          mapfile -t assets < <(find published-data/assets -maxdepth 1 -type f -print | sort)
+          (( ${#assets[@]} >= 1 )) || { echo "Nenhum ativo de previsao encontrado na branch raw" >&2; exit 2; }
+          python3 -m json.tool published-data/manifest.json >/dev/null
+          printf 'Ativos preservados: %s\n' "${#assets[@]}"
+
+      - name: Create or update GitHub Release and upload preserved data
+        shell: bash
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/release-notes.md"
+          cat > "$notes" <<'EOF'
+          Dados preservados do piloto Teste Wrf Sul 4 km.
+          
+          O forecast completo, restart F003-F006 e produtos NPZ/JSON foram validados no workflow de origem. Esta publicacao recupera a Release usando os mesmos ativos ja preservados na branch raw.
+          
+          A configuracao operacional nao e habilitada por este piloto; a publicacao e apenas um arquivo historico de teste.
+          EOF
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "SIDERAL DATA | teste-wrf | latest" --notes-file "$notes" --prerelease
+          else
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "SIDERAL DATA | teste-wrf | latest" --notes-file "$notes" \
+              --prerelease --target main
+          fi
+          mapfile -t assets < <(find published-data/assets -maxdepth 1 -type f -print | sort)
+          gh release upload "$RELEASE_TAG" "${assets[@]}" published-data/manifest.json \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"

@@ -26,3 +26,8 @@ Todos usam `MODEL_VARIANT=wrf2`, `SOURCE_MODEL=icon` e `WRF2_TOMORROW=1`. O desl
 Não usar nome de workflow como fonte de verdade da área. Preservar resolução (DX/DY), e_we/e_sn, projeção, centro/referência, limites geográficos quando declarados e, sobretudo, os arrays nativos XLAT/XLONG ou geo_em.d01.nc. O inventário marca como `null` os limites não especificados, sem inventar uma caixa geográfica.
 
 O histórico Git no commit indicado mantém os fontes exatos para recuperação mesmo depois de remover os workflows antigos de `.github/workflows/`.
+
+## Correcoes posteriores ao snapshot
+
+- O METBR WRF2 ICON recebeu a implementacao explicita de validade no segundo dia, seletor de ciclo-fonte ICON completo, calculo de lead offset e persistencia de `ICON_SOURCE_DATE`, `ICON_SOURCE_CYCLE` e `ICON_OFFSET_HOURS`. Commit: `4841922622e3070be1a46cb42026b955227ac9db`.
+- A configuracao original do METBR permanece registrada pelo SHA historico no inventario; a correcao foi feita no motor compartilhado sem alterar grade, centro, resolucao ou geometria.
