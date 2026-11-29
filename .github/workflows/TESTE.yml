@@ -151,6 +151,7 @@ jobs:
               }, {name for _, name in selected}
 
           print("Model release publisher validation passed for WRF, Global NWP and Multimodel final artifacts.")
+          PY
 
       - name: Validate automatic schedules are disabled (except TESTE.yml)
         shell: bash
@@ -172,7 +173,6 @@ jobs:
                   f"{path.name}: automatic schedule must be disabled, found {schedules}"
               )
           print("All WRF workflows have automatic schedules disabled (except TESTE.yml).")
-          PY
 
           # Every model-producing workflow publishes directly from its final job.
           # Segment/checkpoint Artifacts remain transport only and are not the public product.
