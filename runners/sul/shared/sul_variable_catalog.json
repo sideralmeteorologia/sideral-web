@@ -1,0 +1,61 @@
+{
+  "model": "WRF SIDERAL SUL 4 KM",
+  "modelKey": "sideral_wrf_4km_sul",
+  "resolutionKm": 4,
+  "domain": {
+    "e_we": 271,
+    "e_sn": 335,
+    "dx_m": 4000,
+    "dy_m": 4000,
+    "approxLon": [
+      -59,
+      -48
+    ],
+    "approxLat": [
+      -34,
+      -22
+    ],
+    "centerLat": -28,
+    "centerLon": -53.5,
+    "standLon": -53.5,
+    "projection": "Lambert",
+    "truelat1": -25,
+    "truelat2": -35
+  },
+  "forecast": {
+    "pilotHours": 6,
+    "segmentHours": 3,
+    "outputIntervalMinutes": 60,
+    "inputModel": "GFS"
+  },
+  "restart": {
+    "enabled": true,
+    "checkpointEveryHours": 3,
+    "requiresExactTimestamp": true,
+    "storesNamelist": true,
+    "storesBoundary": true
+  },
+  "publication": {
+    "format": "JSON + NPZ",
+    "destination": "GitHub Release",
+    "requiresValidGrid": true
+  },
+  "products": [
+    "REFL_10CM",
+    "T2",
+    "Q2",
+    "PSFC",
+    "U10",
+    "V10",
+    "SLP",
+    "RAINC",
+    "RAINNC",
+    "XLAT",
+    "XLONG",
+    "wind10_ms",
+    "wind10_dir_deg",
+    "td2_c",
+    "rh2_pct",
+    "rain_total_mm"
+  ]
+}
