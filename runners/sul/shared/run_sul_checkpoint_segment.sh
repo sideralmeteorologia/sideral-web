@@ -48,10 +48,8 @@ prepare_source() {
   local runner rc
 
   case "$model" in
-    icon) runner="runners/sul/shared/run_sul_icon_wrf.sh" ;;
-    ecmwf) runner="runners/sul/shared/run_sul_ecmwf_wrf.sh" ;;
     gfs) runner="runners/sul/gfs/run_sul_gfs_wrf.sh" ;;
-    *) echo "SOURCE_MODEL inválido no checkpoint: $model" >&2; return 2 ;;
+    *) echo "SOURCE_MODEL invalido no Teste Wrf: $model (somente GFS)" >&2; return 2 ;;
   esac
 
   export WRF_BOUNDARY_ONLY="$boundary_only"
