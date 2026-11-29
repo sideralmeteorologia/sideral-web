@@ -163,7 +163,9 @@ jobs:
                   )
               else:
                   schedule = cfg["on"].get("schedule", [])
-                  assert schedule, f"{filename}: independent runner has no schedule"
+                  assert not schedule, (
+                      f"{filename}: independent runner must not have an automatic schedule, found {schedule}"
+                  )
                   assert env.get("SOURCE_MODEL") in ("icon", "ecmwf", "gfs"), (
                       f"{filename}: source model is not pinned"
                   )
@@ -567,8 +569,8 @@ jobs:
                   f"{filename}: WRF2 tomorrow flag does not match the variant"
               )
               schedules = cfg["on"].get("schedule", [])
-              assert len(schedules) == 1 and schedules[0].get("cron") == cron, (
-                  f"{filename}: expected only cron {cron}, got {schedules}"
+              assert not schedules, (
+                  f"{filename}: independent Sudeste runner must not have an automatic schedule, found {schedules}"
               )
               dispatch = cfg["on"].get("workflow_dispatch") or {}
               assert not dispatch.get("inputs"), f"{filename}: must not expose a resolution selector"
