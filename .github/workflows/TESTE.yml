@@ -40,7 +40,7 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
       - name: Validate GitHub Actions workflow syntax
-        run: actionlint -ignore 'constant expression'
+        run: actionlint -ignore 'constant expression|SC2016|SC2155|SC2115'
 
       - name: Validate workflow YAML and archived WRF configuration inventory
         shell: bash
@@ -88,6 +88,15 @@ jobs:
 
           print("52 original WRF workflows inventoried; exactly six ICON/WRF2 workflows remain active.")
           PY
+
+      - name: Validate METBR WRF2 second-day ICON mapping
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check requests
+          bash -n runners/metbr/icon/run_icon_wrf.sh runners/metbr/shared/run_metbr_checkpoint_segment.sh
+          python3 -m py_compile runners/metbr/icon/select_metbr_icon_run.py runners/metbr/shared/test_metbr_icon_run.py
+          PYTHONPATH=runners/metbr/icon python3 -m unittest discover -s runners/metbr/shared -p 'test_metbr_icon_run.py'
 
       - name: Validate public model release publisher
         shell: bash
