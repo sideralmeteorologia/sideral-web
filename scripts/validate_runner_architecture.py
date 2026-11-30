@@ -244,6 +244,59 @@ def main() -> int:
     if "artifact_run_id" not in inputs or str(inputs["artifact_run_id"].get("required")) != "false":
         errors.append("workflow de segmento não oferece artifact_run_id opcional para restart cross-run")
 
+    artifact_input = inputs.get("artifact_run_id", {})
+    if str(artifact_input.get("type")) != "string" or str(artifact_input.get("default")) != "0":
+        errors.append("artifact_run_id deve ser string com default '0' para downloads cross-run")
+    restart_smoke_path = WORKFLOWS / "wrf-pilot-smoke-restart.yml"
+    if not restart_smoke_path.is_file():
+        errors.append("workflow de smoke restart cross-run ausente")
+    else:
+        restart_smoke = yaml.load(restart_smoke_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader) or {}
+        restart_job = (restart_smoke.get("jobs") or {}).get("pilot-true-restart", {})
+        run_id_expression = "$" + "{{ github.event.workflow_run.id }}"
+        if restart_job.get("uses") != "./.github/workflows/wrf-pilot-segment.yml":
+            errors.append("smoke restart não chama o executor reutilizável do piloto")
+        if (restart_job.get("with") or {}).get("artifact_run_id") != run_id_expression:
+            errors.append("smoke restart não baixa o checkpoint da execução cold start")
+        if str((restart_job.get("with") or {}).get("cold_start")) != "false":
+            errors.append("smoke restart está configurado como cold start")
+
+    legacy_dirs = (
+        "runners/cbr", "runners/tarc", "runners/sudeste",
+        "runners/metbr", "runners/cim4", "runners/cim5", "runners/cim8",
+    )
+    for relative in legacy_dirs:
+        directory = ROOT / relative
+        if directory.is_dir():
+            executable_or_config = [
+                path.relative_to(ROOT).as_posix()
+                for path in directory.rglob("*")
+                if path.is_file() and path.suffix.lower() != ".json"
+            ]
+            if executable_or_config:
+                errors.append(
+                    f"{relative}: executores/parametros antigos não foram removidos: "
+                    + ", ".join(executable_or_config)
+                )
+
+    obsolete_paths = (
+        ".github/scripts/restore_wrf_runtime.py",
+        ".github/scripts/wrf_artifact_bundle.py",
+        "runners/parameters/cbr.env",
+        "runners/parameters/tarc.env",
+        "runners/parameters/sudeste-4km.env",
+        "runners/parameters/sudeste-5km.env",
+        "runners/parameters/metbr.env",
+        "runners/parameters/cim4.env",
+        "runners/parameters/cim5.env",
+        "runners/parameters/cim8.env",
+    )
+    for relative in obsolete_paths:
+        if (ROOT / relative).exists():
+            errors.append(f"componente legado reapareceu: {relative}")
+    if (ROOT / "wrf").exists():
+        errors.append("a antiga pasta raiz wrf/ reapareceu")
+
     expected_active = product_workflows | {"teste-wrf.yml"}
     actual_active = {
         path.name for path in WORKFLOWS.glob("*.yml")
