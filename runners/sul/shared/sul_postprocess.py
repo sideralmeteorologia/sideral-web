@@ -215,6 +215,7 @@ def main():
             "approxLon": [-59.0, -48.0],
             "approxLat": [-34.0, -22.0],
         },
+        "frameCount": len(index),
         "frames": index,
         "products": {
             "reflectivity_native_dbz": "native REFL_10CM, lowest model level",

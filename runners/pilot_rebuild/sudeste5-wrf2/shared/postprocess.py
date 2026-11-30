@@ -217,6 +217,7 @@ def main():
             "approxLon": [float(os.environ["WRF_APPROX_LON_MIN"]), float(os.environ["WRF_APPROX_LON_MAX"])],
             "approxLat": [float(os.environ["WRF_APPROX_LAT_MIN"]), float(os.environ["WRF_APPROX_LAT_MAX"])],
         },
+        "frameCount": len(index),
         "frames": index,
         "products": {
             "reflectivity_native_dbz": "native REFL_10CM, lowest model level",

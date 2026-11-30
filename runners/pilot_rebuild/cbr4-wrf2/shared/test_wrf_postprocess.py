@@ -81,6 +81,7 @@ class WRFPostprocessIntegrationTest(unittest.TestCase):
             self.assertEqual(metadata["domain"]["massGrid"], {"west_east": 3, "south_north": 2})
             self.assertEqual(metadata["domain"]["approxLon"], [-46.0, -44.0])
             self.assertEqual(metadata["domain"]["approxLat"], [-26.0, -24.0])
+            self.assertEqual(metadata["frameCount"], 1)
             self.assertEqual(len(metadata["frames"]), 1)
             self.assertEqual(metadata["frames"][0]["shape"], [2, 3])
             self.assertIn("severeDiagnostics", metadata)
