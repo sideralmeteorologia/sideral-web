@@ -51,9 +51,17 @@ for name in sorted(ACTIVE):
         errors.append(f"{name}: instalação do cliente ECMWF sem uso")
 
 core = RUNNERS / "shared" / "extract_wrf_severe_core.py"
+vertical_profile = RUNNERS / "shared" / "wrf_vertical_profile.py"
 catalog_path = RUNNERS / "shared" / "severe_diagnostics_catalog.json"
 if not core.is_file():
     errors.append("Núcleo severo comum ausente em runners/shared/")
+if not vertical_profile.is_file():
+    errors.append("Exportador comum de perfil vertical/Skew-T ausente em runners/shared/")
+else:
+    try:
+        compile(vertical_profile.read_text(encoding="utf-8"), str(vertical_profile), "exec")
+    except SyntaxError as exc:
+        errors.append(f"Exportador de perfil vertical com sintaxe inválida: {exc}")
 if not catalog_path.is_file():
     errors.append("Catálogo severo comum ausente em runners/shared/")
 else:
@@ -119,6 +127,42 @@ for filename, required in parameter_profiles.items():
     missing = sorted(required - present)
     if missing:
         errors.append(f"{filename}: parâmetros ausentes: {', '.join(missing)}")
+
+metbr_parameters = RUNNERS / "parameters" / "metbr.env"
+if metbr_parameters.is_file():
+    settings = {}
+    for line in metbr_parameters.read_text(encoding="utf-8").splitlines():
+        if line and not line.lstrip().startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            settings[key.strip()] = value.strip()
+    if (settings.get("WRF_E_WE"), settings.get("WRF_E_SN")) != ("301", "361"):
+        errors.append("METBR: e_we/e_sn devem ser 301x361 para produzir 300x360 pontos de massa")
+for relative in (
+    "metbr/shared/metbr_variable_catalog.json",
+    "metbr/wrf2/metbr_variable_catalog.json",
+):
+    path = RUNNERS / relative
+    if path.is_file():
+        try:
+            domain = json.loads(path.read_text(encoding="utf-8")).get("domain", {})
+            if (domain.get("e_we"), domain.get("e_sn")) != (301, 361):
+                errors.append(f"{relative}: dimensão escalonada deve ser 301x361")
+            if domain.get("massGrid") != {"west_east": 300, "south_north": 360}:
+                errors.append(f"{relative}: massGrid deve ser 300x360")
+        except Exception as exc:
+            errors.append(f"{relative}: não foi possível validar geometria: {exc}")
+
+for relative in (
+    "cbr/shared/cbr_postprocess.py",
+    "tarc/shared/tarc_postprocess.py",
+    "cim4/shared/cim4_postprocess.py",
+    "metbr/shared/metbr_extract_json.py",
+):
+    path = RUNNERS / relative
+    if not path.is_file():
+        errors.append(f"pós-processador WRF ausente: {relative}")
+    elif "write_profile_outputs" not in path.read_text(encoding="utf-8"):
+        errors.append(f"{relative}: não exporta o perfil vertical F000 comum")
 
 for script in sorted(RUNNERS.rglob("*wrf_with_source.sh")):
     source = script.read_text(encoding="utf-8", errors="replace")
