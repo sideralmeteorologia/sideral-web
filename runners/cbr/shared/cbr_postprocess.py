@@ -66,6 +66,7 @@ def main():
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)
     variant = os.environ.get("MODEL_VARIANT", "wrf").lower()
+    model_label = "WRF CBR2 4 KM" if variant == "wrf2" else "WRF CBR 4 KM"
     if out.name == "cbr_products_0":
         first_wrfout = sorted(args.files)[0]
         label = "WRF CBR2 4 KM" if variant == "wrf2" else "WRF CBR 4 KM"
@@ -187,7 +188,7 @@ def main():
 
     manifest = out / "metadata.json"
     manifest.write_text(json.dumps({
-        "model": "WRF CBR 4 KM",
+        "model": model_label,
         "resolutionKm": 4,
         "nativeReflectivity": "REFL_10CM",
         "sourceModel": os.environ.get("SOURCE_MODEL", "icon").upper(),
