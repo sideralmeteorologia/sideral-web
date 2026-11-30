@@ -4977,6 +4977,8 @@ jobs:
           export WRF_PRODUCT_MODEL
           python wrf/tarc_postprocess.py tarc_all_wrfout/wrfout_d01_* --output-dir tarc_products
           test -s tarc_products/metadata.json
+          test -s tarc_products/grid.json
+          test -s tarc_products/vertical-f000.npz
           test -n "$(find tarc_products -type f -name '*.npz' -size +0c -print -quit)"
           if [[ "${MODEL_VARIANT:-wrf}" == "wrf" ]]; then
             CATALOG_PATH=wrf/tarc_variable_catalog_wrf.json
