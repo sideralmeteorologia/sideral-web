@@ -2,8 +2,11 @@
 """Rebuild an isolated ICON-only WRF runtime from versioned runner profiles."""
 from __future__ import annotations
 
+import importlib
 import os
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,6 +58,32 @@ def detect_profile() -> str:
     )
 
 
+def install_python_dependencies() -> None:
+    """Install and import-check the exact scientific Python stack before WRF runs."""
+    requirements = RUNNERS / "requirements-wrf.txt"
+    if not requirements.is_file():
+        raise SystemExit(f"Arquivo de dependências WRF ausente: {requirements}")
+    command = [
+        sys.executable,
+        "-m",
+        "pip",
+        "install",
+        "--disable-pip-version-check",
+        "--requirement",
+        str(requirements),
+    ]
+    print("Instalando runtime Python WRF:", " ".join(command), flush=True)
+    subprocess.run(command, cwd=ROOT, check=True)
+    subprocess.run(
+        [sys.executable, "-m", "pip", "check"],
+        cwd=ROOT,
+        check=True,
+    )
+    for module in ("numpy", "netCDF4", "xarray", "requests"):
+        importlib.import_module(module)
+    print("Dependências WRF importadas: numpy, netCDF4, xarray, requests", flush=True)
+
+
 def copy_flat(source: Path, destination: Path) -> int:
     if not source.is_dir():
         return 0
@@ -71,6 +100,7 @@ def copy_flat(source: Path, destination: Path) -> int:
 
 
 def main() -> None:
+    install_python_dependencies()
     profile = detect_profile()
     source_model = (
         os.getenv("SOURCE_MODEL")
