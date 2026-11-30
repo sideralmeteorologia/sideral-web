@@ -113,6 +113,24 @@ jobs:
           python3 -m pip install --disable-pip-version-check "PyYAML>=6,<7"
           python3 scripts/validate_runner_architecture.py
 
+      - name: Resolve and import-check WRF Python dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user --disable-pip-version-check -r runners/requirements-wrf.txt
+          python3 - <<'PY'
+          import importlib
+          from importlib.metadata import version
+          for module, distribution in (
+              ("numpy", "numpy"),
+              ("netCDF4", "netCDF4"),
+              ("xarray", "xarray"),
+              ("requests", "requests"),
+          ):
+              importlib.import_module(module)
+              print(f"{distribution}=={version(distribution)}: import OK")
+          PY
+
       - name: Validate METBR WRF2 second-day ICON mapping
         shell: bash
         run: |
