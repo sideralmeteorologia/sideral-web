@@ -49,9 +49,9 @@ if [[ "$SOURCE_VTABLE" == "__WPS_GFS__" ]]; then
 else
   cp -f "$SOURCE_VTABLE" "$WORK/Vtable.source"
 fi
-cp -f "$ROOT/wrf/Vtable.GFS_SOIL" "$WORK/Vtable.soil"
+cp -f "$ROOT/runners/shared/Vtable.GFS_SOIL" "$WORK/Vtable.soil"
 
-python3 "$ROOT/wrf/fetch_gfs_land_support.py" --date "$RUN_DATE" --cycle "$RUN_CYCLE" --start-hour "$WRF_START_HOUR" --max-hour "$BOUNDARY_END_HOUR" --output-dir "$WORK/soil"
+python3 "$ROOT/runners/shared/fetch_gfs_land_support.py" --date "$RUN_DATE" --cycle "$RUN_CYCLE" --start-hour "$WRF_START_HOUR" --max-hour "$BOUNDARY_END_HOUR" --output-dir "$WORK/soil"
 
 START_ISO="$(date -u -d "$RUN_DATE $RUN_CYCLE:00 UTC +$WRF_START_HOUR hours" +%Y-%m-%d_%H:%M:%S)"
 END_ISO="$(date -u -d "$RUN_DATE $RUN_CYCLE:00 UTC +$WRF_END_HOUR hours" +%Y-%m-%d_%H:%M:%S)"
@@ -221,7 +221,7 @@ cat > "$WORK/namelist.input" <<EOF
 EOF
 
 chmod -R a+rwX "$WORK"
-cp -f "$ROOT/wrf/ensure_cbr_wrf_runtime.sh" "$WORK/ensure_cbr_wrf_runtime.sh"
+cp -f "$ROOT/runners/cbr/shared/ensure_cbr_wrf_runtime.sh" "$WORK/ensure_cbr_wrf_runtime.sh"
 chmod +x "$WORK/ensure_cbr_wrf_runtime.sh"
 
 docker run --rm --entrypoint /bin/bash -e LOCAL_USER_ID="$HOST_UID" -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 -v "$WORK:/work" "$IMAGE" -lc '
