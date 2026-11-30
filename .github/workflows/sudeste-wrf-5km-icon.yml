@@ -1845,9 +1845,9 @@ jobs:
           test -n "$(find tarc_products -type f -name '*.npz' -size +0c -print -quit)"
           case "${RESOLUTION_KM}:${MODEL_VARIANT}" in
             4:wrf) CATALOG_PATH=wrf/sideral_wrf_4km_sudeste_variable_catalog.json ;;
-            4:wrf) CATALOG_PATH=wrf/sideral_wrf_4km_2_sudeste_variable_catalog.json ;;
+            4:wrf2) CATALOG_PATH=wrf/sideral_wrf_4km_2_sudeste_variable_catalog.json ;;
             5:wrf) CATALOG_PATH=wrf/sideral_wrf_5km_sudeste_variable_catalog.json ;;
-            5:wrf) CATALOG_PATH=wrf/sideral_wrf_5km_2_sudeste_variable_catalog.json ;;
+            5:wrf2) CATALOG_PATH=wrf/sideral_wrf_5km_2_sudeste_variable_catalog.json ;;
             *) echo "Catálogo Sudeste inválido" >&2; exit 2 ;;
           esac
           echo "CATALOG_PATH=$CATALOG_PATH" >> "$GITHUB_ENV"
@@ -1913,10 +1913,10 @@ jobs:
           : # artifact-only workflow
           case "${RESOLUTION_KM}:${MODEL_VARIANT}" in
             4:wrf) CATALOG_PATH=wrf/sideral_wrf_4km_sudeste_variable_catalog.json ;;
-            4:wrf) CATALOG_PATH=wrf/sideral_wrf_4km_2_sudeste_variable_catalog.json ;;
+            4:wrf2) CATALOG_PATH=wrf/sideral_wrf_4km_2_sudeste_variable_catalog.json ;;
             5:wrf) CATALOG_PATH=wrf/sideral_wrf_5km_sudeste_variable_catalog.json ;;
-            5:wrf) CATALOG_PATH=wrf/sideral_wrf_5km_2_sudeste_variable_catalog.json ;;
-            *) echo "Combinação de catálogo Sudeste inválida: $RESOLUTION_KM/$MODEL_VARIANT" >&2; exit 2 ;;
+            5:wrf2) CATALOG_PATH=wrf/sideral_wrf_5km_2_sudeste_variable_catalog.json ;;
+            *) echo "Catálogo Sudeste inválido" >&2; exit 2 ;;
           esac
           test -s "$CATALOG_PATH"
           : # artifact-only workflow
