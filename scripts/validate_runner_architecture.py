@@ -182,6 +182,13 @@ def validate_runner(product_id: str, base_profile: str, variant: str) -> list[st
             if result.returncode:
                 errors.append(f"{product_id}: Bash inválido em {path.relative_to(root)}: {result.stderr.strip()}")
 
+    wps_runner = (root / "shared" / "run_wrf_with_source.sh").read_text(encoding="utf-8")
+    restart_runner = (root / "shared" / "run_restart_segment.sh").read_text(encoding="utf-8")
+    if '-e WRF_PRODUCT_ID="$WRF_PRODUCT_ID"' not in wps_runner:
+        errors.append(f"{product_id}: WPS/REAL container não recebe WRF_PRODUCT_ID")
+    if '-e WRF_PRODUCT_ID="$WRF_PRODUCT_ID"' not in restart_runner:
+        errors.append(f"{product_id}: restart container não recebe WRF_PRODUCT_ID")
+
     post = (root / "shared" / "postprocess.py").read_text(encoding="utf-8")
     for marker in ("write_profile_outputs", "compute_severe", "validate_wrf_grid", "REFL_10CM"):
         if marker not in post:

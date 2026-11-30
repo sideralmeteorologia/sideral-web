@@ -83,7 +83,7 @@ WRFEXE="$(docker run --rm --entrypoint /bin/bash "$IMAGE" -lc "find / -type f -p
 test -n "$WRFEXE"
 
 set +e
-docker run --rm --entrypoint /bin/bash   -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1   -e WRF_MPI_PROCS="$MPI_PROCS" -e WRFEXE="$WRFEXE"   -e START_H="$START_H" -e END_H="$END_H"   -v "$WORK/run:/run" "$IMAGE" -lc '
+docker run --rm --entrypoint /bin/bash   -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1   -e WRF_MPI_PROCS="$MPI_PROCS" -e WRF_PRODUCT_ID="$WRF_PRODUCT_ID" -e WRFEXE="$WRFEXE"   -e START_H="$START_H" -e END_H="$END_H"   -v "$WORK/run:/run" "$IMAGE" -lc '
     set -u
     cd /run
     rst="$(cat .expected_restart)"

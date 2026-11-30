@@ -219,7 +219,7 @@ chmod -R a+rwX "$WORK"
 RUNTIME_HELPER="$RUNNER_DIR/shared/ensure_wrf_runtime.sh"
 test -s "$RUNTIME_HELPER" || { echo "Runtime helper ausente: $RUNTIME_HELPER" >&2; exit 12; }
 
-docker run --rm --entrypoint /bin/bash -e LOCAL_USER_ID="$HOST_UID" -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 -e WRF_BOUNDARY_ONLY="${WRF_BOUNDARY_ONLY:-0}" -v "$WORK:/work" -v "$RUNTIME_HELPER:/ensure_runtime.sh:ro" "$IMAGE" -lc '
+docker run --rm --entrypoint /bin/bash -e LOCAL_USER_ID="$HOST_UID" -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 -e WRF_BOUNDARY_ONLY="${WRF_BOUNDARY_ONLY:-0}" -e WRF_PRODUCT_ID="$WRF_PRODUCT_ID" -v "$WORK:/work" -v "$RUNTIME_HELPER:/ensure_runtime.sh:ro" "$IMAGE" -lc '
 set -euo pipefail
 cd /work
 echo "$WRF_PRODUCT_ID: WRF_BOUNDARY_ONLY=${WRF_BOUNDARY_ONLY:-0}"
