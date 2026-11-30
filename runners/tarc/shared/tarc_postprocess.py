@@ -15,6 +15,7 @@ if ROOT is None:
     raise RuntimeError("runners/shared/extract_wrf_severe_core.py ausente")
 sys.path.insert(0, str(ROOT / "runners" / "shared"))
 from extract_wrf_severe_core import FIELDS as SEVERE_FIELDS, METHODS as SEVERE_METHODS, compute as compute_severe
+from wrf_vertical_profile import write_profile_outputs
 
 EPS = 0.622
 
@@ -176,6 +177,12 @@ def main():
         if family in {"sideral-sudeste", "sudeste"}
         else f"WRF TARC{'2' if variant == 'wrf2' else ''} {resolution_km} KM"
     )
+    profile_model = os.environ.get("WRF_PRODUCT_MODEL", default_model)
+    profile_key = os.environ.get("WRF_PRODUCT_KEY", default_key)
+    if args.files:
+        write_profile_outputs(
+            sorted(args.files)[0], out, profile_model, profile_key, variant, resolution_km
+        )
     manifest = out / "metadata.json"
     manifest.write_text(json.dumps({
         "model": os.environ.get("WRF_PRODUCT_MODEL", default_model),
