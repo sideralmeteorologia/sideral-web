@@ -91,7 +91,7 @@ jobs:
           set -euo pipefail
           RUNNER_DIR="$GITHUB_WORKSPACE/runners/pilot_rebuild/$WRF_PRODUCT_ID"
           python3 "$RUNNER_DIR/shared/validate_runner.py"
-          python3 -m unittest discover -s "$RUNNER_DIR/shared" -p 'test_wrf_vertical_profile.py'
+          python3 -m unittest discover -s "$RUNNER_DIR/shared" -p 'test_*.py'
 
       - name: Pull pinned WRF 4.3 image
         run: docker pull "$SIDERAL_WRF_IMAGE"

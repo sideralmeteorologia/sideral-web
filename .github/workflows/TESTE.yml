@@ -190,10 +190,8 @@ jobs:
           assert mod.product_key(".github/workflows/SIDERAL_MULTIMODELS_05_ICON_HORIZON_FIX (1).yml","Multimodels")=="multimodels-05"
           print("Release publisher validated for all WRF products and both other data producers.")
           PY
-      - name: Validate artifact TAR transport
-        run: |
-          python3 -m py_compile .github/scripts/wrf_artifact_bundle.py
-          python3 .github/scripts/wrf_artifact_bundle.py self-test
+      - name: Validate pilot-clone portable checkpoint TAR
+        run: python3 -m unittest discover -s runners/pilot_rebuild/cbr4/shared -p 'test_artifact_bundle.py'
 
   smoke-test-pilot-clones:
     name: Smoke test isolated runner ${{ matrix.profile }}
@@ -236,4 +234,4 @@ jobs:
           set -euo pipefail
           RUNNER_DIR="$GITHUB_WORKSPACE/runners/pilot_rebuild/$RUNNER_PROFILE"
           python3 "$RUNNER_DIR/shared/validate_runner.py"
-          python3 -m unittest discover -s "$RUNNER_DIR/shared" -p 'test_wrf_vertical_profile.py'
+          python3 -m unittest discover -s "$RUNNER_DIR/shared" -p 'test_*.py'
