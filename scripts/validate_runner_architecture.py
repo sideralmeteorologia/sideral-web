@@ -281,6 +281,7 @@ for script in python_files:
 required_python_runtime = (
     "shared/extract_wrf_severe_core.py",
     "shared/wrf_vertical_profile.py",
+    "shared/test_wrf_vertical_profile.py",
     "cbr/shared/cbr_postprocess.py",
     "cbr/shared/cbr_extract_json.py",
     "tarc/shared/tarc_postprocess.py",
