@@ -109,6 +109,7 @@ def main() -> None:
         "Vtable.GFS_SOIL",  # ancillary land-surface fields only; never atmospheric fallback
         "extract_wrf_severe.py",
         "extract_wrf_severe_core.py",
+        "wrf_vertical_profile.py",
         "severe_diagnostics_catalog.json",
         "ensure_eccodes_tools.sh",
     )
