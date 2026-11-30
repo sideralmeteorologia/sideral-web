@@ -27,6 +27,24 @@ DIAGNOSTIC_DIRS = (
     "sul_segment_output",
     "sul_restart_work",
 )
+DIAGNOSTIC_SUFFIXES = {".log", ".stdout", ".txt", ".input", ".env"}
+MAX_DIAGNOSTIC_FILE_BYTES = 8 * 1024 * 1024
+
+
+def _is_diagnostic_text(path: Path) -> bool:
+    if path.is_symlink() or not path.is_file():
+        return False
+    try:
+        if path.stat().st_size > MAX_DIAGNOSTIC_FILE_BYTES:
+            return False
+    except OSError:
+        return False
+    name = path.name.lower()
+    return (
+        path.suffix.lower() in DIAGNOSTIC_SUFFIXES
+        or name.startswith(("rsl.error.", "rsl.out."))
+        or name in {"namelist.wps", "namelist.input", "namelist.restart.input"}
+    )
 
 
 def _add_files(root: Path, paths: list[Path], archive_path: Path) -> None:
@@ -111,9 +129,18 @@ def build_diagnostics(root: Path) -> Path | None:
     if not paths:
         print("Nenhuma pasta de diagnosticos encontrada; nada para empacotar.")
         return None
+    text_files = sorted(
+        candidate
+        for directory in paths
+        for candidate in directory.rglob("*")
+        if _is_diagnostic_text(candidate)
+    )
+    if not text_files:
+        print("Nenhum log/namelist pequeno disponível; diagnósticos não empacotados.")
+        return None
     output = root / DIAGNOSTICS_ARCHIVE
-    _add_files(root, paths, output)
-    print(f"Diagnosticos empacotados em {output.name}: " + ", ".join(p.name for p in paths))
+    _add_files(root, text_files, output)
+    print(f"Diagnosticos de texto empacotados em {output.name}: {len(text_files)} arquivo(s)")
     return output
 
 
