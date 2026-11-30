@@ -133,7 +133,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install Python dependencies
-        run: python -m pip install --disable-pip-version-check requests netCDF4 numpy
+        run: python -m pip install --disable-pip-version-check -r runners/requirements-wrf.txt
       - name: Validate runner and checkpoint files
         shell: bash
         run: |
