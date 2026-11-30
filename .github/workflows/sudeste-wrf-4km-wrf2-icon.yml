@@ -1783,6 +1783,8 @@ jobs:
         run: |
           python wrf/tarc_postprocess.py tarc_all_wrfout/wrfout_d01_* --output-dir tarc_products
           test -s tarc_products/metadata.json
+          test -s tarc_products/grid.json
+          test -s tarc_products/vertical-f000.npz
           test -n "$(find tarc_products -type f -name '*.npz' -size +0c -print -quit)"
           case "${RESOLUTION_KM}:${MODEL_VARIANT}" in
             4:wrf) CATALOG_PATH=wrf/sideral_wrf_4km_sudeste_variable_catalog.json ;;
