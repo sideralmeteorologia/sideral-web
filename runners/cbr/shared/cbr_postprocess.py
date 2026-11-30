@@ -15,6 +15,7 @@ if ROOT is None:
     raise RuntimeError("runners/shared/extract_wrf_severe_core.py ausente")
 sys.path.insert(0, str(ROOT / "runners" / "shared"))
 from extract_wrf_severe_core import FIELDS as SEVERE_FIELDS, METHODS as SEVERE_METHODS, compute as compute_severe
+from wrf_vertical_profile import write_profile_outputs
 
 EPS = 0.622
 
@@ -64,6 +65,12 @@ def main():
     args = ap.parse_args()
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)
+    variant = os.environ.get("MODEL_VARIANT", "wrf").lower()
+    if out.name == "cbr_products_0":
+        first_wrfout = sorted(args.files)[0]
+        label = "WRF CBR2 4 KM" if variant == "wrf2" else "WRF CBR 4 KM"
+        key = "cbr_wrf2_4km" if variant == "wrf2" else "cbr_wrf_4km"
+        write_profile_outputs(first_wrfout, out, label, key, variant, 4)
     index = []
     severe_counts = {name: 0 for name in SEVERE_FIELDS}
     severe_frame_diagnostics = []
