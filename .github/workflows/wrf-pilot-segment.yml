@@ -29,8 +29,8 @@ on:
         type: number
       artifact_run_id:
         required: false
-        default: 0
-        type: number
+        default: '0'
+        type: string
 
 permissions:
   contents: write
@@ -58,10 +58,10 @@ jobs:
         if: ${{ !inputs.cold_start }}
         uses: actions/download-artifact@v4
         with:
-          name: wrf-${{ inputs.product_id }}-checkpoint-${{ inputs.previous_hour }}-${{ inputs.artifact_run_id != 0 && inputs.artifact_run_id || github.run_id }}
+          name: wrf-${{ inputs.product_id }}-checkpoint-${{ inputs.previous_hour }}-${{ inputs.artifact_run_id != '0' && inputs.artifact_run_id || github.run_id }}
           path: ${{ runner.temp }}/pilot-checkpoint
           github-token: ${{ github.token }}
-          run-id: "${{ inputs.artifact_run_id != 0 && inputs.artifact_run_id || github.run_id }}"
+          run-id: "${{ inputs.artifact_run_id != '0' && inputs.artifact_run_id || github.run_id }}"
 
       - name: Checkout
         uses: actions/checkout@v4

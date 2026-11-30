@@ -130,6 +130,8 @@ jobs:
           assert restart_job["with"]["cold_start"]=="false"
           assert restart_job["with"]["artifact_run_id"]=="$"+"{{ github.event.workflow_run.id }}"
           assert inputs["artifact_run_id"]["required"]=="false"
+          assert inputs["artifact_run_id"]["type"]=="string"
+          assert inputs["artifact_run_id"]["default"]=="'0'"
           for record in inventory["workflows"]:
               filename=Path(record["path"]).name
               present=(root/filename).is_file()
