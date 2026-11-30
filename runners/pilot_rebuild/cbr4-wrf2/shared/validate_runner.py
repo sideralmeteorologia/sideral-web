@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+import json, py_compile, shlex, subprocess
+from pathlib import Path
+
+BASE=Path(__file__).resolve().parents[1]
+REQUIRED=[
+ "profile.env","icon/run_icon_wrf.sh","icon/fetch_icon_wrf_step.py","icon/select_icon_run.py","icon/Vtable.ICONp",
+ "shared/run_segment.sh","shared/run_wrf_with_source.sh","shared/run_restart_segment.sh","shared/postprocess.py",
+ "shared/artifact_bundle.py","shared/merge_products.py","shared/grid.py","shared/ensure_eccodes_tools.sh",
+ "shared/ensure_wrf_runtime.sh","shared/fetch_gfs_land_support.py","shared/Vtable.GFS_SOIL",
+ "shared/wrf_vertical_profile.py","shared/extract_wrf_severe_core.py","shared/severe_diagnostics_catalog.json",
+ "catalogs/wrf.json","catalogs/wrf2.json"
+]
+def read_env():
+    result={}
+    for line in (BASE/"profile.env").read_text(encoding="utf-8").splitlines():
+        line=line.strip()
+        if not line or line.startswith("#") or "=" not in line: continue
+        key,value=line.split("=",1)
+        parsed=shlex.split(value)
+        result[key]=parsed[0] if parsed else ""
+    return result
+def main():
+    missing=[name for name in REQUIRED if not (BASE/name).is_file() or (BASE/name).stat().st_size==0]
+    if missing: raise SystemExit("Arquivos do piloto ausentes: "+", ".join(missing))
+    env=read_env()
+    required=("WRF_PRODUCT_MODEL","WRF_PRODUCT_MODEL_WRF2","WRF_PRODUCT_KEY","WRF_PRODUCT_KEY_WRF2",
+              "WRF_TARGET_RESOLUTION_KM","WRF_DX_METERS","WRF_E_WE","WRF_E_SN","WRF_TIME_STEP",
+              "WRF_MPI_PROCS","WRF_FORECAST_HOURS","ICON_SOURCE_XSIZE","ICON_SOURCE_YSIZE")
+    for key in required:
+        if not env.get(key): raise SystemExit("Configuração ausente: "+key)
+    if int(env["WRF_FORECAST_HOURS"])%3: raise SystemExit("Horizonte WRF deve ser divisível em segmentos de 3h")
+    for variant in ("wrf","wrf2"):
+        cat=json.loads((BASE/"catalogs"/(variant+".json")).read_text(encoding="utf-8"))
+        model=env["WRF_PRODUCT_MODEL" if variant=="wrf" else "WRF_PRODUCT_MODEL_WRF2"]
+        key=env["WRF_PRODUCT_KEY" if variant=="wrf" else "WRF_PRODUCT_KEY_WRF2"]
+        if cat.get("model")!=model or cat.get("modelKey")!=key:
+            raise SystemExit(f"Catálogo {variant} incompatível: model={cat.get('model')}, key={cat.get('modelKey')}")
+        severe=cat.get("severe_diagnostics") or cat.get("severeDiagnostics") or []
+        if len(severe)<30: raise SystemExit(f"Catálogo {variant} sem cobertura severa completa")
+    for path in BASE.rglob("*.py"):
+        py_compile.compile(str(path),doraise=True)
+    for path in BASE.rglob("*.sh"):
+        subprocess.run(["bash","-n",str(path)],check=True)
+        content=path.read_text(encoding="utf-8")
+        if "restore_wrf_runtime.py" in content or "runners/shared/" in content:
+            raise SystemExit(f"Dependência da arquitetura antiga detectada: {path}")
+    print(f"PILOT CLONE OK: {BASE.name} | {env['WRF_TARGET_RESOLUTION_KM']} km | "
+          f"{env['WRF_E_WE']}x{env['WRF_E_SN']} | ICON | WRF1/WRF2 | "
+          f"F000-F{env['WRF_FORECAST_HOURS']}")
+if __name__=="__main__": main()

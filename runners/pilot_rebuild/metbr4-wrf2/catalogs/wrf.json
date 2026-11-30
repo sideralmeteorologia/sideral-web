@@ -1,0 +1,79 @@
+{
+  "schema": "sideral-wrf-product-catalog-v1",
+  "model": "METBR WRF 4 KM",
+  "modelKey": "metbr_wrf_4km",
+  "modelVariant": "wrf",
+  "resolutionKm": 4,
+  "sourceModel": "ICON",
+  "projection": "WRF Lambert",
+  "nativeGrid": true,
+  "domain": {
+    "e_we": 301,
+    "e_sn": 361,
+    "dx_m": 4000,
+    "dy_m": 4000,
+    "massGrid": {"west_east": 300, "south_north": 360}
+  },
+  "forecast": {
+    "input_models": [
+      "ICON"
+    ],
+    "outputIntervalMinutes": 60,
+    "modelVariant": "wrf"
+  },
+  "products": [
+    "T2",
+    "Q2",
+    "PSFC",
+    "SLP",
+    "U10",
+    "V10",
+    "RAINC",
+    "RAINNC",
+    "RAINSH",
+    "REFL_10CM",
+    "MUCAPE"
+  ],
+  "severe_diagnostics": [
+    "stp",
+    "scp",
+    "srh01",
+    "srh03",
+    "bulkShear06",
+    "effectiveBulkShear",
+    "lclHeight",
+    "cin",
+    "sbcape",
+    "mlcape",
+    "mucapeWrf2",
+    "pwat",
+    "thetaE850",
+    "thetaEAdvection",
+    "wind850",
+    "wind500",
+    "vorticity500",
+    "omega700",
+    "mslp",
+    "thickness",
+    "dewpoint2m",
+    "kIndex",
+    "totalTotals",
+    "wind10mMax",
+    "windGust10m",
+    "updraftHelicityMax",
+    "updraftVelocityMax",
+    "downdraftVelocityMax",
+    "columnMeanVerticalVelocity",
+    "hourlyMeanVerticalVelocity",
+    "graupelColumnMax",
+    "graupelColumnIntegral",
+    "hailDiameterLowestLevelMax",
+    "hailDiameterColumnMax",
+    "reflectivityColumnMax"
+  ],
+  "severe_diagnostics_catalog": "runners/shared/severe_diagnostics_catalog.json",
+  "notes": {
+    "severe": "Índices severos calculados dos campos WRF 3D e disponibilidade por quadro no metadata.json.",
+    "gust": "GUST/WINDGUST somente quando gravada pela física de superfície; WSPD10MAX é máximo no intervalo e não substitui rajada."
+  }
+}

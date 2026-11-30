@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+import argparse, json, os, shutil
+from pathlib import Path
+
+def cfg():
+    product=os.environ["WRF_PRODUCT_ID"]
+    root=Path(os.environ.get("GITHUB_WORKSPACE",Path.cwd())).resolve()
+    runner=root/"runners"/"pilot_rebuild"/product
+    values={}
+    for line in (runner/"profile.env").read_text(encoding="utf-8").splitlines():
+        line=line.strip()
+        if not line or line.startswith("#") or "=" not in line: continue
+        k,v=line.split("=",1); values[k]=v.strip().strip("'\"")
+    return root,product,values,runner
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--artifacts-root",required=True)
+    ap.add_argument("--output-dir",default="model-products")
+    args=ap.parse_args()
+    root,p,c,runner=cfg()
+    artifacts=Path(args.artifacts_root).resolve()
+    out=Path(args.output_dir).resolve()
+    if out.exists(): shutil.rmtree(out)
+    frames_dir=out/"frames"; frames_dir.mkdir(parents=True)
+    res=int(c["WRF_TARGET_RESOLUTION_KM"]); e_we=int(c["WRF_E_WE"]); e_sn=int(c["WRF_E_SN"])
+    dx=int(c["WRF_DX_METERS"]); dy=int(c["WRF_DY_METERS"])
+    expected_count=int(c["WRF_FORECAST_HOURS"])+1
+    expected_segments=(int(c["WRF_FORECAST_HOURS"])+2)//3
+    metas=sorted(artifacts.rglob(f"{p}-products-*.json"))
+    if len(metas)!=expected_segments:
+        raise SystemExit(f"{p}: esperados {expected_segments} JSONs de segmento; encontrados {len(metas)}")
+    frames=[]; seen=set(); severe_counts={}; severe_methods={}; severe_frames=[]; products={}
+    model=key=variant=source=None; vertical_copied=False
+    for meta_path in metas:
+        meta=json.loads(meta_path.read_text(encoding="utf-8"))
+        if int(meta.get("resolutionKm",-1))!=res: raise SystemExit(f"Resolução divergente em {meta_path}")
+        d=meta.get("domain") or {}
+        if (int(d.get("e_we",-1)),int(d.get("e_sn",-1)),int(d.get("dx_m",-1)),int(d.get("dy_m",-1)))!=(e_we,e_sn,dx,dy):
+            raise SystemExit(f"Domínio divergente em {meta_path}: {d}")
+        if meta.get("nativeReflectivity")!="REFL_10CM": raise SystemExit(f"REFL_10CM nativo ausente em {meta_path}")
+        model=model or meta.get("model"); key=key or meta.get("modelKey")
+        variant=variant or meta.get("modelVariant"); source=source or meta.get("sourceModel")
+        if (meta.get("model"),meta.get("modelKey"),meta.get("modelVariant"),meta.get("sourceModel"))!=(model,key,variant,source):
+            raise SystemExit("Metadados misturam modelos, fontes ou variantes")
+        idx=meta_path.stem.rsplit("-",1)[-1]
+        folder=meta_path.parent/(p+"_products_"+idx)
+        if not folder.is_dir():
+            folder=next((parent/(p+"_products_"+idx) for parent in meta_path.parents if (parent/(p+"_products_"+idx)).is_dir()),None)
+        if folder is None or not folder.is_dir(): raise SystemExit(f"Pasta NPZ não encontrada para {meta_path.name}")
+        for frame in meta.get("frames") or []:
+            stamp=str(frame.get("time","")); name=str(frame.get("product",""))
+            if not stamp or not name: raise SystemExit(f"Frame malformado em {meta_path.name}")
+            src=folder/name
+            if not src.is_file() or src.stat().st_size==0: raise SystemExit(f"NPZ ausente: {src}")
+            if list(frame.get("shape") or []) != [e_sn-1,e_we-1]:
+                raise SystemExit(f"Grade de massa inválida no frame {stamp}: {frame.get('shape')}")
+            if stamp in seen: continue
+            seen.add(stamp)
+            target=frames_dir/src.name
+            if target.exists(): raise SystemExit(f"Colisão de NPZ: {target.name}")
+            shutil.copy2(src,target)
+            item=dict(frame); item["product"]="frames/"+target.name
+            frames.append(item)
+        severe=meta.get("severeDiagnostics") or {}
+        for name,data in (severe.get("fields") or {}).items():
+            row=severe_counts.setdefault(name,{"availableFrames":0,"method":data.get("method")})
+            row["availableFrames"]+=int(data.get("availableFrames",0) or 0)
+            row["method"]=row.get("method") or data.get("method")
+        severe_frames.extend(severe.get("frames") or [])
+        severe_methods.update(severe.get("methods") or {})
+        products.update(meta.get("products") or {})
+        if idx=="0" and not vertical_copied:
+            for asset in ("grid.json","vertical-f000.npz"):
+                src=folder/asset
+                if not src.is_file() or src.stat().st_size==0: raise SystemExit(f"Perfil vertical/grade F000 ausente: {src}")
+                shutil.copy2(src,out/asset)
+            vertical_copied=True
+    frames.sort(key=lambda x:x["time"])
+    if len(frames)!=expected_count: raise SystemExit(f"{p}: esperados {expected_count} horários únicos; encontrados {len(frames)}")
+    catalog=runner/"catalogs"/(variant+".json")
+    if not catalog.is_file(): raise SystemExit(f"Catálogo da variante ausente: {catalog}")
+    shutil.copy2(catalog,out/"variable_catalog.json")
+    severe={"status":"available" if any(x["availableFrames"] for x in severe_counts.values()) else "unavailable",
+            "fields":{name:{"status":"available" if data["availableFrames"] else "unavailable","availableFrames":data["availableFrames"],"totalFrames":len(frames),"method":data.get("method")} for name,data in severe_counts.items()},
+            "methods":severe_methods,"frames":severe_frames,
+            "note":"Diagnósticos severos derivados dos campos nativos disponíveis. Ausências não são convertidas em zero; GUST/WINDGUST é distinto de WSPD10MAX."}
+    domain={"e_we":e_we,"e_sn":e_sn,"dx_m":dx,"dy_m":dy,
+            "massGrid":{"west_east":e_we-1,"south_north":e_sn-1},
+            "staggeredGrid":{"west_east_stag":e_we,"south_north_stag":e_sn},
+            "approxLon":[float(c["WRF_APPROX_LON_MIN"]),float(c["WRF_APPROX_LON_MAX"])],
+            "approxLat":[float(c["WRF_APPROX_LAT_MIN"]),float(c["WRF_APPROX_LAT_MAX"])],
+            "centerLat":float(c["WRF_REF_LAT"]),"centerLon":float(c["WRF_REF_LON"])}
+    final={"model":model,"modelKey":key,"modelVariant":variant,"resolutionKm":res,
+           "sourceModel":source,"projection":"WRF Lambert","nativeGrid":True,
+           "nativeReflectivity":"REFL_10CM","reflectivitySource":"REFL_10CM",
+           "temporalResolutionMinutes":60,"forecastHours":int(c["WRF_FORECAST_HOURS"]),
+           "frameCount":len(frames),"frames":frames,"domain":domain,
+           "severeDiagnostics":severe,"products":products,
+           "verticalProfile":{"file":"vertical-f000.npz","grid":"grid.json","forecastHour":0,"levels":"all native WRF mass levels"}}
+    (out/"metadata.json").write_text(json.dumps(final,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    print(f"{p}: {len(frames)} horários, {expected_segments} segmentos, grade {e_we}x{e_sn}, Release pronta em {out}")
+if __name__=="__main__": main()
