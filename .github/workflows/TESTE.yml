@@ -67,7 +67,7 @@ jobs:
             "cim-wrf-8km-icon.yml","cim-wrf-8km-wrf2-icon.yml",
             "teste-wrf.yml"
           }
-          actual={p.name for p in root.glob("*.yml") if "wrf" in p.name.lower() and p.name not in {"wrf-pilot-segment.yml","wrf-pilot-smoke-test.yml"}}
+          actual={p.name for p in root.glob("*.yml") if "wrf" in p.name.lower() and p.name not in {"wrf-pilot-segment.yml","wrf-pilot-smoke-test.yml","wrf-pilot-smoke-restart.yml"}}
           assert actual==expected, (sorted(expected-actual),sorted(actual-expected))
 
           profiles={
@@ -122,6 +122,14 @@ jobs:
           assert smoke_job["uses"]=="./.github/workflows/wrf-pilot-segment.yml"
           assert smoke_job["with"]["product_id"]=="cbr4"
           assert smoke_job["with"]["start_hour"]=="0" and smoke_job["with"]["end_hour"]=="3"
+          restart_smoke=yaml.load((root/"wrf-pilot-smoke-restart.yml").read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
+          assert "workflow_run" in restart_smoke["on"]
+          restart_job=restart_smoke["jobs"]["pilot-true-restart"]
+          assert restart_job["uses"]=="./.github/workflows/wrf-pilot-segment.yml"
+          assert restart_job["with"]["start_hour"]=="3" and restart_job["with"]["end_hour"]=="6"
+          assert restart_job["with"]["cold_start"]=="false"
+          assert restart_job["with"]["artifact_run_id"]=="${{ github.event.workflow_run.id }}"
+          assert inputs["artifact_run_id"]["required"]=="false"
           for record in inventory["workflows"]:
               filename=Path(record["path"]).name
               present=(root/filename).is_file()
