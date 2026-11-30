@@ -173,6 +173,9 @@ def write_profile_outputs(
             raise RuntimeError("COSALPHA/SINALPHA do not match the WRF mass grid")
         u = u_grid * cosalpha[None, :, :] - v_grid * sinalpha[None, :, :]
         v = v_grid * cosalpha[None, :, :] + u_grid * sinalpha[None, :, :]
+        u10_grid, v10_grid = u10, v10
+        u10 = u10_grid * cosalpha - v10_grid * sinalpha
+        v10 = v10_grid * cosalpha + u10_grid * sinalpha
         wind_reference = "earth-relative"
 
     wind_speed = np.hypot(u, v)
