@@ -33,7 +33,7 @@ if [[ "${WRF2_TOMORROW:-0}" == "1" ]]; then
   TARGET_DATE="${FORCE_RUN_DATE:-${RUN_DATE:-}}"
   TARGET_CYCLE="$(printf '%02d' "$((10#${FORCE_RUN_CYCLE:-${RUN_CYCLE:-0}}))")"
   [[ "$TARGET_DATE" =~ ^[0-9]{8}$ && "$TARGET_CYCLE" =~ ^(00|06|12|18)$ ]] || {
-    echo "WRF2 SUL: data/ciclo alvo de amanha invalidos: $TARGET_DATE $TARGET_CYCLE" >&2; exit 21;
+    echo "WRF2 $WRF_PRODUCT_ID: data/ciclo alvo de amanha invalidos: $TARGET_DATE $TARGET_CYCLE" >&2; exit 21;
   }
 
   SELECTION_ENV="$ROOT/$WRF_PRODUCT_ID-icon-source-run.env"
@@ -42,7 +42,7 @@ if [[ "${WRF2_TOMORROW:-0}" == "1" ]]; then
     SOURCE_BASE="$(date -u -d "${TARGET_DATE} ${TARGET_CYCLE}:00 UTC -${SOURCE_OFFSET} hours" +%Y%m%d%H)"
     ICON_SOURCE_DATE="${SOURCE_BASE:0:8}"
     ICON_SOURCE_CYCLE="${SOURCE_BASE:8:2}"
-    echo "WRF2 SUL: verificando ICON fonte ${ICON_SOURCE_DATE} ${ICON_SOURCE_CYCLE}Z; offset=${SOURCE_OFFSET}h"
+    echo "WRF2 $WRF_PRODUCT_ID: verificando ICON fonte ${ICON_SOURCE_DATE} ${ICON_SOURCE_CYCLE}Z; offset=${SOURCE_OFFSET}h"
     if python3 "$RUNNER_DIR/icon/select_icon_run.py" \
       --start-hour "$((WRF_START_HOUR+SOURCE_OFFSET))" \
       --end-hour "$((SOURCE_END_HOUR+SOURCE_OFFSET))" \
@@ -54,11 +54,11 @@ if [[ "${WRF2_TOMORROW:-0}" == "1" ]]; then
       SELECTED_ICON=1
       break
     fi
-    echo "WRF2 SUL: ICON ${ICON_SOURCE_DATE} ${ICON_SOURCE_CYCLE}Z incompleto para a validade solicitada."
+    echo "WRF2 $WRF_PRODUCT_ID: ICON ${ICON_SOURCE_DATE} ${ICON_SOURCE_CYCLE}Z incompleto para a validade solicitada."
   done
 
   [[ "$SELECTED_ICON" == "1" ]] || {
-    echo "WRF2 SUL: nenhum ciclo ICON completo encontrado para a validade $TARGET_DATE $TARGET_CYCLE; não usar dados incompletos." >&2
+    echo "WRF2 $WRF_PRODUCT_ID: nenhum ciclo ICON completo encontrado para a validade $TARGET_DATE $TARGET_CYCLE; não usar dados incompletos." >&2
     exit 23
   }
 
@@ -96,7 +96,7 @@ EOF
 docker pull "$ICON_REGRID_IMAGE"
 docker run --rm --user "$HOST_UID:$HOST_UID" -v "$REGRID_DIR:/work" "$ICON_REGRID_IMAGE" cdo gennn,/work/target_grid.txt /data/grids/icon/icon_grid.nc /work/icon_weights.nc
 
-echo "ICON SUL: baixando atomicamente todos os passos antes do WPS"
+echo "ICON $WRF_PRODUCT_ID: baixando atomicamente todos os passos antes do WPS"
 for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
   printf -v FH "%03d" "$H"
   RAW="$RAW_DIR/icon_f${FH}_raw.grib2"
@@ -105,7 +105,7 @@ for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
   test -s "$RAW" || { echo "GRIB ICON F$FH ausente após download" >&2; exit 22; }
 done
 
-echo "ICON SUL: todos os passos brutos baixados; iniciando conversão/regradeamento"
+echo "ICON $WRF_PRODUCT_ID: todos os passos brutos baixados; iniciando conversão/regradeamento"
 for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
   printf -v FH "%03d" "$H"
   RAW="$RAW_DIR/icon_f${FH}_raw.grib2"

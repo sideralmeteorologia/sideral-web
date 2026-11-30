@@ -13,13 +13,13 @@ MPI_PROCS="$WRF_MPI_PROCS"
 HIST="$WRF_HISTORY_INTERVAL_MINUTES"
 
 (( START_H > 0 && END_H > START_H && START_H % 3 == 0 && END_H % 3 == 0 && END_H <= WRF_FORECAST_HOURS )) || {
-  echo "Restart SUL invalido: F$START_H-F$END_H" >&2
+  echo "Restart $WRF_PRODUCT_ID inválido: F$START_H-F$END_H" >&2
   exit 2
 }
 test -d "$RESTART_DIR" || { echo "Restart ausente: $RESTART_DIR" >&2; exit 3; }
 
 RST_COUNT="$(find "$RESTART_DIR" -maxdepth 1 -type f -name 'wrfrst_d01_*' -size +0c | wc -l)"
-(( RST_COUNT > 0 )) || { echo "Nenhum wrfrst SUL valido em $RESTART_DIR" >&2; exit 4; }
+(( RST_COUNT > 0 )) || { echo "Nenhum wrfrst $WRF_PRODUCT_ID válido em $RESTART_DIR" >&2; exit 4; }
 test -s "$RESTART_DIR/wrfbdy_d01" || { echo "wrfbdy_d01 ausente/empty" >&2; exit 5; }
 test -s "$RESTART_DIR/namelist.input" || { echo "namelist.input ausente" >&2; exit 6; }
 
@@ -87,7 +87,7 @@ docker run --rm --entrypoint /bin/bash   -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALL
     set -u
     cd /run
     rst="$(cat .expected_restart)"
-    echo "WRF SUL restart F$START_H-F$END_H; MPI=$WRF_MPI_PROCS; restart=$rst"
+    echo "WRF $WRF_PRODUCT_ID restart F$START_H-F$END_H; MPI=$WRF_MPI_PROCS; restart=$rst"
     mpirun --allow-run-as-root --oversubscribe --mca orte_base_help_aggregate 0       -np "$WRF_MPI_PROCS" "$WRFEXE" > /run/rsl.out.restart 2>&1
     rc=$?
     echo "WRF_MPI_EXIT_CODE=$rc" >> /run/rsl.out.restart
@@ -102,7 +102,7 @@ cp -f "$WORK/run"/rsl.out.* "$OUTPUT/" 2>/dev/null || true
 cp -f "$WORK/run/namelist.input" "$OUTPUT/namelist.restart.input" 2>/dev/null || true
 
 if (( STATUS != 0 )); then
-  echo "WRF SUL restart F$START_H-F$END_H falhou: $STATUS" >&2
+  echo "WRF $WRF_PRODUCT_ID restart F$START_H-F$END_H falhou: $STATUS" >&2
   tail -n 240 "$WORK/run/rsl.out.restart" >&2 || true
   exit "$STATUS"
 fi
@@ -112,10 +112,10 @@ EXPECTED_NEXT_RST="$(cat "$WORK/run/.expected_next_restart")"
 test -s "$WORK/run/$EXPECTED_NEXT_RST" || { echo "Restart de saida esperado ausente: $EXPECTED_NEXT_RST" >&2; ls -lh "$WORK/run"/wrfrst_d01_* >&2 || true; exit 44; }
 OUT_COUNT="$(find "$WORK/run" -maxdepth 1 -type f -name 'wrfout_d01_*' -size +0c | wc -l)"
 RST_NEW_COUNT="$(find "$WORK/run" -maxdepth 1 -type f -name 'wrfrst_d01_*' ! -name "$EXPECTED_RST" -size +0c | wc -l)"
-(( OUT_COUNT > 0 )) || { echo "Nenhum wrfout SUL produzido" >&2; exit 41; }
-(( RST_NEW_COUNT > 0 )) || { echo "Nenhum wrfrst SUL produzido" >&2; exit 42; }
+(( OUT_COUNT > 0 )) || { echo "Nenhum wrfout $WRF_PRODUCT_ID produzido" >&2; exit 41; }
+(( RST_NEW_COUNT > 0 )) || { echo "Nenhum wrfrst $WRF_PRODUCT_ID produzido" >&2; exit 42; }
 
 find "$WORK/run" -maxdepth 1 -type f -name 'wrfout_d01_*' -size +0c -exec cp -f {} "$OUTPUT/" \;
 find "$WORK/run" -maxdepth 1 -type f -name 'wrfrst_d01_*' ! -name "$EXPECTED_RST" -size +0c -exec cp -f {} "$OUTPUT/" \;
 cp -f "$WORK/run/wrfbdy_d01" "$OUTPUT/wrfbdy_d01"
-echo "SUL restart F$START_H-F$END_H concluido."
+echo "$WRF_PRODUCT_ID restart F$START_H-F$END_H concluido."
