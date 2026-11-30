@@ -131,6 +131,44 @@ jobs:
               print(f"{distribution}=={version(distribution)}: import OK")
           PY
 
+      - name: Smoke-test every restored WRF1/WRF2 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          profiles=(
+            "cbr:4:cbr_postprocess,cbr_extract_json"
+            "tarc:3:tarc_postprocess"
+            "sudeste:4:tarc_postprocess"
+            "sudeste:5:tarc_postprocess"
+            "metbr:4:metbr_extract_json"
+            "cim:4:cim4_postprocess"
+            "cim:5:cim4_postprocess"
+            "cim:8:cim4_postprocess"
+          )
+          for spec in "${profiles[@]}"; do
+            IFS=: read -r family resolution modules <<< "$spec"
+            for variant in wrf wrf2; do
+              echo "=== runtime smoke: $family $resolution km $variant ==="
+              FAMILY="$family" RESOLUTION_KM="$resolution" WRF_TARGET_RESOLUTION_KM="$resolution" \
+                MODEL_VARIANT="$variant" SOURCE_MODEL=icon WRF_SKIP_PYTHON_DEP_INSTALL=1 \
+                python3 .github/scripts/restore_wrf_runtime.py
+              python3 -m compileall -q wrf
+              PYTHONPATH="$GITHUB_WORKSPACE/wrf" MODULES="$modules" python3 - <<'PY'
+          import importlib
+          import os
+          import numpy, netCDF4, xarray, requests
+          importlib.import_module("extract_wrf_severe_core")
+          importlib.import_module("wrf_vertical_profile")
+          for name in os.environ["MODULES"].split(","):
+              importlib.import_module(name)
+              print(f"{name}: import OK")
+          print("numpy/netCDF4/xarray/requests: import OK")
+          PY
+            done
+          done
+          PYTHONPATH="$GITHUB_WORKSPACE/runners/shared:$GITHUB_WORKSPACE/runners/sul/shared" \
+            python3 -c "import sul_postprocess, sul_grid, sul_artifact_bundle"
+
       - name: Validate METBR WRF2 second-day ICON mapping
         shell: bash
         run: |
