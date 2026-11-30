@@ -17,6 +17,7 @@ concurrency:
 env:
   GH_TOKEN: ${{ github.token }}
   METBR_SOURCE_MODEL: icon
+  WRF_SKIP_PYTHON_DEP_INSTALL: '1'
   CHECKPOINT_PREFIX: metbr-wrf-4km-checkpoint
   SOURCE_MODEL: icon
   MODEL_VARIANT: wrf
