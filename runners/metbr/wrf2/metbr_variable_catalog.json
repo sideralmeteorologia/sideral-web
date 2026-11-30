@@ -8,10 +8,11 @@
   "projection": "WRF Lambert",
   "nativeGrid": true,
   "domain": {
-    "e_we": 300,
-    "e_sn": 360,
+    "e_we": 301,
+    "e_sn": 361,
     "dx_m": 4000,
-    "dy_m": 4000
+    "dy_m": 4000,
+    "massGrid": {"west_east": 300, "south_north": 360}
   },
   "forecast": {
     "input_models": [
