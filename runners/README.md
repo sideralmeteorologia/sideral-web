@@ -1,24 +1,46 @@
 # SIDERAL WRF runners
 
-## Runtime layout
+## Fonte de execução
 
-- `<profile>/icon/`: ICON atmospheric ingestion and WPS Vtable.
-- `<profile>/shared/`: region-specific checkpoint, restart and product handling.
-- `<profile>/wrf2/`: WRF2 product catalog/configuration.
-- `runners/shared/`: one common severe-diagnostics engine, ICON/GFS-soil helpers and WPS tables.
+A fonte operacional dos novos produtos fica em `runners/pilot_rebuild/`. Cada produto possui uma cópia completa e independente do runner de referência WRF Teste, sem chamar os antigos executores regionais e sem reconstruir uma pasta genérica `wrf/`.
 
-Active products:
-- CBR 4 km — WRF1 and WRF2, ICON.
-- TARC 3 km — WRF1 and WRF2, ICON.
-- Sudeste 4 km and 5 km — WRF1 and WRF2, ICON.
-- METBR 4 km — WRF1 and WRF2, ICON.
-- CIM 4 km, 5 km and 8 km — WRF1 and WRF2, ICON.
-- Temporary SUL 4 km pilot — WRF1, ICON.
+Cada diretório de produto contém:
+- `profile.env`: grade, resolução, timestep, MPI, domínio e janela ICON.
+- `icon/`: seleção do ciclo, download dos passos, regradeamento e Vtable.
+- `shared/`: cold start, WPS/REAL/WRF, reinício, pós-processamento, perfil vertical, diagnósticos severos, checkpoint e consolidação.
+- `catalogs/wrf.json` e `catalogs/wrf2.json`: catálogo específico da variante.
 
-Atmospheric initial and boundary conditions use ICON only. GFS is retained only as an ancillary soil/surface input for WPS; it is never used as an atmospheric fallback. ECMWF atmospheric adapters and the old root-level `wrf/` payload are retired. Every Actions run rebuilds its isolated `wrf/` runtime from these versioned runner directories.
+O executor real é próprio de cada diretório. `.github/workflows/wrf-pilot-segment.yml` compartilha somente a sequência mecânica do GitHub Actions (setup, transporte do checkpoint e chamadas); não contém executores de região nem importa scripts antigos.
 
-The common severe engine declares 35 diagnostics: SBCAPE, MLCAPE, MUCAPE, CIN, LCL, STP/SCP, SRH 0–1/0–3 km, 0–6 km bulk shear/effective-shear proxy, PWAT, theta-e and 850 hPa advection, winds at 850/500 hPa, vorticity, omega, MSLP, thickness, K/Total Totals, 10 m wind maximum and gust where emitted, updraft helicity/vertical velocities, graupel, hail and column-maximum reflectivity. Each product reports per-frame availability and calculation methods/inputs in `metadata.json`; unavailable source fields are not fabricated or silently replaced with zero.
+## Produtos isolados
 
-`WSPD10MAX` is the maximum 10 m wind speed over the WRF history interval, not an instantaneous surface gust. `GUST/WINDGUST` stays a separate field and is included only when emitted by WRF surface physics.
+| Produto | Grade | Horizonte | Pastas |
+|---|---:|---:|---|
+| CBR | 4 km | F000–F042 | `cbr4`, `cbr4-wrf2` |
+| TARC | 3 km | F000–F048 | `tarc3`, `tarc3-wrf2` |
+| Sudeste | 4 km | F000–F048 | `sudeste4`, `sudeste4-wrf2` |
+| Sudeste | 5 km | F000–F048 | `sudeste5`, `sudeste5-wrf2` |
+| METBR | 4 km | F000–F042 | `metbr4`, `metbr4-wrf2` |
+| CIM | 4 km | F000–F042 | `cim4`, `cim4-wrf2` |
+| CIM | 5 km | F000–F042 | `cim5`, `cim5-wrf2` |
+| CIM | 8 km | F000–F042 | `cim8`, `cim8-wrf2` |
 
-The new CIM 4 km grid was sized proportionally to retain approximately the CIM 5 km physical footprint: 559×469 staggered points (558×468 mass points). This is a proposed configuration and must pass the first-run WRFOUT grid validation before being treated as operational.
+Cada variante WRF1/WRF2 tem seu próprio diretório, perfil e catálogo. Os perfis usam quatro processos MPI como o WRF Teste; grade, resolução e timestep permanecem próprios de cada domínio.
+
+## Execução e publicação
+
+Cada previsão é encadeada em segmentos de três horas. O primeiro executa cold start; os seguintes restauram o TAR do restart exato e continuam o WRF. O merge valida a grade, remove horários repetidos, verifica os arquivos NPZ e preserva o perfil vertical F000.
+
+O produto consolidado (JSON, catálogo, grade, perfil vertical e frames NPZ) é publicado em uma GitHub Release específica para cada produto/variante. Os TARs de restart e os produtos de segmentos são apenas transporte intermediário entre jobs; não substituem a Release pública final.
+
+## Diagnósticos severos
+
+O núcleo copiado dentro de cada runner declara 35 diagnósticos, incluindo SBCAPE/MLCAPE/MUCAPE, CIN, LCL, STP/SCP, SRH, cisalhamento, PWAT, theta-e, vento, vorticidade, omega, helicidade, velocidades verticais, graupel, granizo e refletividade máxima derivada. O JSON informa disponibilidade por frame e métodos/entradas utilizados; campo ausente não é fabricado nem substituído por zero.
+
+`WSPD10MAX` representa o máximo do vento a 10 m no intervalo de histórico do WRF, não uma rajada instantânea. `GUST/WINDGUST` permanece separado e só é incluído quando o WRF o emite.
+
+## Piloto de referência e legado
+
+`runners/sul` permanece como piloto original WRF Teste. `runners/shared` continua para esse piloto; os 16 novos clones possuem cópias locais dos componentes de execução.
+
+Os antigos executores regionais foram retirados. Os catálogos JSON antigos permanecem temporariamente nos diretórios regionais para compatibilidade de leitura enquanto as Releases dos novos runners passam pela validação operacional. A CI valida a arquitetura, sintaxe, catálogos, checkpoint TAR e fixture NetCDF; isso não substitui a conclusão de uma previsão real nem a publicação da Release.
