@@ -321,6 +321,20 @@ def main() -> int:
     if actual_active != expected_active:
         errors.append(f"workflows ativos divergentes: ausentes={sorted(expected_active-actual_active)}, extras={sorted(actual_active-expected_active)}")
 
+    retired_runner_dirs = ("cbr", "tarc", "sudeste", "metbr", "cim4", "cim5", "cim8")
+    for name in retired_runner_dirs:
+        path = RUNNERS / name
+        if path.exists() and any(path.rglob("*")):
+            errors.append(f"executor/catálogo regional legado deve permanecer removido: {path.relative_to(ROOT)}")
+    retired_parameter_files = (
+        "cbr.env", "tarc.env", "sudeste-4km.env", "sudeste-5km.env",
+        "metbr.env", "cim4.env", "cim5.env", "cim8.env",
+    )
+    for name in retired_parameter_files:
+        path = RUNNERS / "parameters" / name
+        if path.exists():
+            errors.append(f"parâmetro legado duplicado deve permanecer removido: {path.relative_to(ROOT)}")
+
     if errors:
         print("VALIDAÇÃO DE ARQUITETURA WRF FALHOU:")
         for error in errors:
