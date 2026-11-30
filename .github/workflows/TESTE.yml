@@ -194,6 +194,8 @@ jobs:
           PY
       - name: Validate pilot-clone portable checkpoint TAR
         run: python3 -m unittest discover -s runners/pilot_rebuild/cbr4/shared -p 'test_artifact_bundle.py'
+      - name: Validate original WRF Teste pilot checkpoint TAR
+        run: python3 -m unittest discover -s runners/sul/shared -p 'test_sul_artifact_bundle.py'
 
   smoke-test-pilot-clones:
     name: Smoke test isolated runner ${{ matrix.profile }}
