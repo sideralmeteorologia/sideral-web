@@ -42,7 +42,7 @@ if [[ "${WRF2_TOMORROW:-0}" == "1" ]]; then
     ICON_SOURCE_DATE="${SOURCE_BASE:0:8}"
     ICON_SOURCE_CYCLE="${SOURCE_BASE:8:2}"
     echo "WRF2 CIM4: verificando ICON fonte ${ICON_SOURCE_DATE} ${ICON_SOURCE_CYCLE}Z; offset=${SOURCE_OFFSET}h"
-    if python3 "$ROOT/wrf/select_tarc_icon_run.py" \
+    if python3 "$ROOT/runners/cim4/icon/select_tarc_icon_run.py" \
       --start-hour "$((WRF_START_HOUR+SOURCE_OFFSET))" \
       --end-hour "$((SOURCE_END_HOUR+SOURCE_OFFSET))" \
       --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --output "$SELECTION_ENV"; then
@@ -72,7 +72,7 @@ else
     # publishing, fall back only to an earlier fully validated source cycle.
     SELECTION_ARGS+=(--date "$FORCE_RUN_DATE" --cycle "$FORCE_RUN_CYCLE" --allow-fallback)
   fi
-  python3 "$ROOT/wrf/select_tarc_icon_run.py" "${SELECTION_ARGS[@]}"
+  python3 "$ROOT/runners/cim4/icon/select_tarc_icon_run.py" "${SELECTION_ARGS[@]}"
   source "$ROOT/cim4-icon-run.env"
   ICON_SOURCE_DATE="$RUN_DATE"
   ICON_SOURCE_CYCLE="$RUN_CYCLE"
@@ -100,7 +100,7 @@ for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
   printf -v FH "%03d" "$H"
   RAW="$RAW_DIR/icon_f${FH}_raw.grib2"
   SOURCE_H=$((H+ICON_OFFSET))
-  python3 "$ROOT/wrf/fetch_icon_wrf_step.py" --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --step "$SOURCE_H" --output "$RAW"
+  python3 "$ROOT/runners/cim4/icon/fetch_icon_wrf_step.py" --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --step "$SOURCE_H" --output "$RAW"
   test -s "$RAW" || { echo "GRIB ICON F$FH ausente após download" >&2; exit 22; }
 done
 
@@ -140,5 +140,5 @@ export WRF_HISTORY_INTERVAL_MINUTES="${WRF_HISTORY_INTERVAL_MINUTES:-60}"
 export WRF_DX_METERS="${WRF_DX_METERS:-5000}" WRF_DY_METERS="${WRF_DY_METERS:-5000}" WRF_E_WE="${WRF_E_WE:-447}" WRF_E_SN="${WRF_E_SN:-375}" WRF_TIME_STEP="${WRF_TIME_STEP:-25}"
 export WRF_REF_LAT="${WRF_REF_LAT:--23.0}" WRF_REF_LON="${WRF_REF_LON:--45.5}" WRF_STAND_LON="${WRF_STAND_LON:--45.5}"
 export SOURCE_DIR="$REG_DIR"
-export SOURCE_VTABLE="$ROOT/wrf/Vtable.ICONp"
-bash "$ROOT/wrf/run_cim4_wrf_with_source.sh"
+export SOURCE_VTABLE="$ROOT/runners/cim4/icon/Vtable.ICONp"
+bash "$ROOT/runners/cim4/shared/run_cim4_wrf_with_source.sh"
