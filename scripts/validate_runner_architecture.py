@@ -24,6 +24,16 @@ PROFILES = {
     "cim5": ("cim-wrf-5km-icon.yml", 42, 5, 5000, 447, 375, 25),
     "cim8": ("cim-wrf-8km-icon.yml", 42, 8, 8000, 280, 235, 30),
 }
+EXPECTED_BOUNDS = {
+    "cbr4": (-50.1, -29.9, -21.2, 0.9),
+    "tarc3": (-59.0, -48.0, -34.0, -22.0),
+    "sudeste4": (-52.95, -38.05, -31.75, -13.17),
+    "sudeste5": (-52.95, -38.05, -31.75, -13.17),
+    "metbr4": (-65.0, -42.0, -38.0, -18.0),
+    "cim4": (-63.6, -35.6, -41.8, -19.4),
+    "cim5": (-63.6, -35.6, -41.8, -19.4),
+    "cim8": (-63.6, -35.6, -41.8, -19.4),
+}
 REQUIRED_FILES = (
     "README.md",
     "profile.env",
@@ -97,6 +107,39 @@ def validate_runner(product_id: str, base_profile: str, variant: str) -> list[st
     for key, value in expected.items():
         if config.get(key) != value:
             errors.append(f"{product_id}: {key} deveria ser {value}, recebido {config.get(key)!r}")
+
+    bound_keys = ("WRF_APPROX_LON_MIN", "WRF_APPROX_LON_MAX", "WRF_APPROX_LAT_MIN", "WRF_APPROX_LAT_MAX")
+    expected_bounds = EXPECTED_BOUNDS[base_profile]
+    actual_bounds: list[float] = []
+    for key, value in zip(bound_keys, expected_bounds):
+        try:
+            actual = float(config[key])
+        except (KeyError, TypeError, ValueError):
+            errors.append(f"{product_id}: limite geográfico inválido/ausente: {key}")
+            continue
+        actual_bounds.append(actual)
+        if abs(actual - value) > 1e-6:
+            errors.append(f"{product_id}: {key} deveria ser {value}, recebido {actual}")
+
+    try:
+        xsize = int(config["ICON_SOURCE_XSIZE"])
+        ysize = int(config["ICON_SOURCE_YSIZE"])
+        xfirst = float(config["ICON_SOURCE_XFIRST"])
+        yfirst = float(config["ICON_SOURCE_YFIRST"])
+        xinc = float(config["ICON_SOURCE_XINC"])
+        yinc = float(config["ICON_SOURCE_YINC"])
+        if xsize < 2 or ysize < 2 or xinc <= 0 or yinc <= 0:
+            raise ValueError("dimensões/incrementos devem ser positivos")
+        xlast = xfirst + (xsize - 1) * xinc
+        ylast = yfirst + (ysize - 1) * yinc
+        lon_min, lon_max, lat_min, lat_max = expected_bounds
+        if xfirst > lon_min or xlast < lon_max or yfirst > lat_min or ylast < lat_max:
+            errors.append(
+                f"{product_id}: grade regular ICON [{xfirst}, {xlast}] x [{yfirst}, {ylast}] "
+                f"não cobre o domínio WRF [{lon_min}, {lon_max}] x [{lat_min}, {lat_max}]"
+            )
+    except (KeyError, TypeError, ValueError) as exc:
+        errors.append(f"{product_id}: parâmetros da grade ICON inválidos: {exc}")
 
     for kind in ("wrf", "wrf2"):
         catalog_path = root / "catalogs" / f"{kind}.json"

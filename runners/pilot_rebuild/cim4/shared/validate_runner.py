@@ -32,6 +32,22 @@ def main():
     for key in required:
         if not env.get(key): raise SystemExit("Configuração ausente: "+key)
     if int(env["WRF_FORECAST_HOURS"])%3: raise SystemExit("Horizonte WRF deve ser divisível em segmentos de 3h")
+    try:
+        xsize=int(env["ICON_SOURCE_XSIZE"]); ysize=int(env["ICON_SOURCE_YSIZE"])
+        xfirst=float(env["ICON_SOURCE_XFIRST"]); yfirst=float(env["ICON_SOURCE_YFIRST"])
+        xinc=float(env["ICON_SOURCE_XINC"]); yinc=float(env["ICON_SOURCE_YINC"])
+        lon_min=float(env["WRF_APPROX_LON_MIN"]); lon_max=float(env["WRF_APPROX_LON_MAX"])
+        lat_min=float(env["WRF_APPROX_LAT_MIN"]); lat_max=float(env["WRF_APPROX_LAT_MAX"])
+        xlast=xfirst+(xsize-1)*xinc; ylast=yfirst+(ysize-1)*yinc
+        if xsize<2 or ysize<2 or xinc<=0 or yinc<=0:
+            raise ValueError("dimensões/incrementos inválidos")
+        if xfirst>lon_min or xlast<lon_max or yfirst>lat_min or ylast<lat_max:
+            raise SystemExit(
+                f"Grade ICON [{xfirst}, {xlast}] x [{yfirst}, {ylast}] não cobre "
+                f"domínio WRF [{lon_min}, {lon_max}] x [{lat_min}, {lat_max}]"
+            )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise SystemExit(f"Janela ICON/domínio WRF inválidos: {exc}") from exc
     for variant in ("wrf","wrf2"):
         cat=json.loads((BASE/"catalogs"/(variant+".json")).read_text(encoding="utf-8"))
         model=env["WRF_PRODUCT_MODEL" if variant=="wrf" else "WRF_PRODUCT_MODEL_WRF2"]
