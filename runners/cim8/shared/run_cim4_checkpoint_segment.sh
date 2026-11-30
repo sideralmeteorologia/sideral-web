@@ -21,12 +21,12 @@ mkdir -p "$INPUT"
 }
 case "$COLD_START" in 0|1) ;; *) echo "COLD_START deve ser 1 no F000" >&2; exit 1 ;; esac
 
-source "$ROOT/runners/cim8/shared/ensure_eccodes_tools.sh"
+source "$ROOT/wrf/ensure_eccodes_tools.sh"
 for tool in grib_set grib_copy grib_count; do
   command -v "$tool" >/dev/null || { echo "ecCodes/$tool indisponivel" >&2; exit 10; }
 done
 
-chmod +x runners/cim8/shared/run_cim4_checkpoint_segment.sh runners/cim8/icon/run_cim4_icon_wrf.sh runners/cim8/shared/run_cim4_wrf_with_source.sh runners/cim8/shared/run_cim4_restart_segment.sh
+chmod +x wrf/run_cim4_checkpoint_segment.sh wrf/run_cim4_icon_wrf.sh wrf/run_cim4_wrf_with_source.sh wrf/run_cim4_restart_segment.sh
 
 export WRF_TARGET_RESOLUTION_KM="${WRF_TARGET_RESOLUTION_KM:-5}"
 export WRF_DX_METERS="${WRF_DX_METERS:-5000}" WRF_DY_METERS="${WRF_DY_METERS:-5000}"
@@ -45,7 +45,7 @@ prepare_source() {
   local model="${SOURCE_MODEL:-icon}"
   local runner rc
   case "$model" in
-    icon) runner="runners/cim8/icon/run_cim4_icon_wrf.sh" ;;
+    icon) runner="wrf/run_cim4_icon_wrf.sh" ;;
     *) echo "SOURCE_MODEL inválido: $model (somente ICON)" >&2; return 2 ;;
   esac
   export WRF_BOUNDARY_ONLY="$boundary_only"
@@ -116,7 +116,7 @@ if [[ "$COLD_START" == "0" ]]; then
   test -s "$INPUT/normalized/namelist.input"
   export WRF_RESTART_DIR="$INPUT/normalized"
   RESTART_STARTED_AT="$(date +%s)"
-  bash runners/cim8/shared/run_cim4_restart_segment.sh "$START_HOUR" "$END_HOUR" "$WRF_RESTART_DIR"
+  bash wrf/run_cim4_restart_segment.sh "$START_HOUR" "$END_HOUR" "$WRF_RESTART_DIR"
   echo "CIM4_METRIC restart_forecast_seconds=$(( $(date +%s) - RESTART_STARTED_AT ))"
 
   OUTPUT_DIR="$ROOT/cim4_segment_output"
@@ -173,11 +173,11 @@ if [[ -n "$(find "$POST_INPUT" -maxdepth 1 -type f -name 'wrfout_d01_*' -size +0
   python3 -c "import numpy, netCDF4, xarray, requests"
   PRODUCT_DIR="$ROOT/cim4_products_$SEGMENT_INDEX"
   rm -rf "$PRODUCT_DIR"
-  python3 runners/cim8/shared/cim4_postprocess.py "$POST_INPUT"/wrfout_d01_* --output-dir "$PRODUCT_DIR"
+  python3 wrf/cim4_postprocess.py "$POST_INPUT"/wrfout_d01_* --output-dir "$PRODUCT_DIR"
   if [[ "${WRF2_TOMORROW:-0}" == "1" ]]; then
-    CATALOG_PATH="$ROOT/runners/cim8/wrf2/cim4_wrf2_variable_catalog.json"
+    CATALOG_PATH="$ROOT/wrf/cim4_wrf2_variable_catalog.json"
   else
-    CATALOG_PATH="$ROOT/runners/cim8/shared/cim4_variable_catalog.json"
+    CATALOG_PATH="$ROOT/wrf/cim4_variable_catalog.json"
   fi
   test -s "$CATALOG_PATH" || { echo "Cat�logo CIM ausente: $CATALOG_PATH" >&2; exit 31; }
   cp -f "$CATALOG_PATH" "$PRODUCT_DIR/variable_catalog.json"

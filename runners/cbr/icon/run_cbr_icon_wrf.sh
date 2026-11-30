@@ -28,7 +28,7 @@ SOURCE_END_HOUR="${WRF_BOUNDARY_END_HOUR:-$WRF_END_HOUR}"
 TARGET_DATE="${FORCE_RUN_DATE:?FORCE_RUN_DATE ausente}"
 TARGET_CYCLE="$(printf '%02d' "$((10#${FORCE_RUN_CYCLE:?FORCE_RUN_CYCLE ausente}))")"
 SELECTION_ENV="$ROOT/cbr-icon-run.env"
-python3 "$ROOT/runners/cbr/icon/select_cbr_icon_run.py" \
+python3 "$ROOT/wrf/select_cbr_icon_run.py" \
   --target-date "$TARGET_DATE" --target-cycle "$TARGET_CYCLE" \
   --start-hour "$WRF_START_HOUR" --end-hour "$SOURCE_END_HOUR" \
   --output "$SELECTION_ENV"
@@ -84,7 +84,7 @@ for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
   SOURCE_H=$((H+ICON_OFFSET))
   printf -v SOURCE_FH '%03d' "$SOURCE_H"
   RAW="$RAW_DIR/icon_target_f${FH}_raw.grib2"
-  python3 "$ROOT/runners/cbr/icon/fetch_icon_wrf_step.py" --date "$ICON_RUN_DATE" --cycle "$ICON_RUN_CYCLE" --step "$SOURCE_H" --output "$RAW"
+  python3 "$ROOT/wrf/fetch_icon_wrf_step.py" --date "$ICON_RUN_DATE" --cycle "$ICON_RUN_CYCLE" --step "$SOURCE_H" --output "$RAW"
   RAW_COUNT="$(grib_count "$RAW")"
   test "$RAW_COUNT" -eq 71 || { echo "ERRO: ICON alvo F$FH (fonte F$SOURCE_FH) contém $RAW_COUNT mensagens; esperado 71." >&2; exit 22; }
 done
@@ -125,5 +125,5 @@ export WRF_HISTORY_INTERVAL_MINUTES="${WRF_HISTORY_INTERVAL_MINUTES:-60}"
 export WRF_DX_METERS="${WRF_DX_METERS:-4000}" WRF_DY_METERS="${WRF_DY_METERS:-4000}" WRF_E_WE="${WRF_E_WE:-401}" WRF_E_SN="${WRF_E_SN:-501}" WRF_TIME_STEP="${WRF_TIME_STEP:-20}"
 export WRF_REF_LAT="${WRF_REF_LAT:--10.5}" WRF_REF_LON="${WRF_REF_LON:--40.0}" WRF_STAND_LON="${WRF_STAND_LON:--40.0}" WRF_HISTORY_INTERVAL_MINUTES="${WRF_HISTORY_INTERVAL_MINUTES:-60}" WRF_MPI_PROCS="${WRF_MPI_PROCS:-8}"
 export SOURCE_DIR="$REG_DIR"
-export SOURCE_VTABLE="$ROOT/runners/cbr/icon/Vtable.ICONp"
-bash "$ROOT/runners/cbr/shared/run_cbr_wrf_with_source.sh"
+export SOURCE_VTABLE="$ROOT/wrf/Vtable.ICONp"
+bash "$ROOT/wrf/run_cbr_wrf_with_source.sh"

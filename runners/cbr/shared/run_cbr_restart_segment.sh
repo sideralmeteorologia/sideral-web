@@ -67,7 +67,7 @@ EXPECTED_RST="$(cat "$WORK/run/.expected_restart")"
 test -s "$WORK/run/$EXPECTED_RST" || { echo "Restart exato nao encontrado: $EXPECTED_RST" >&2; exit 8; }
 find "$WORK/run" -maxdepth 1 -type f -name 'wrfrst_d01_*' ! -name "$EXPECTED_RST" -delete
 
-RUNTIME_HELPER="$ROOT/runners/cbr/shared/ensure_cbr_wrf_runtime.sh"
+RUNTIME_HELPER="$ROOT/wrf/ensure_cbr_wrf_runtime.sh"
 test -s "$RUNTIME_HELPER" || { echo "Runtime helper local ausente: $RUNTIME_HELPER" >&2; exit 12; }
 chmod +x "$RUNTIME_HELPER"
 docker run --rm --entrypoint /bin/bash -v "$WORK/run:/run" -v "$RUNTIME_HELPER:/ensure_runtime.sh:ro" "$IMAGE" -lc 'set -e; /bin/bash /ensure_runtime.sh /run'

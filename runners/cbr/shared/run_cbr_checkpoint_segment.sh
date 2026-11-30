@@ -20,12 +20,12 @@ mkdir -p "$INPUT"
 }
 case "$COLD_START" in 0|1) ;; *) echo "COLD_START deve ser 1 no F000" >&2; exit 1 ;; esac
 
-source "$ROOT/runners/cbr/shared/ensure_eccodes_tools.sh"
+source "$ROOT/wrf/ensure_eccodes_tools.sh"
 for tool in grib_set grib_copy grib_count; do
   command -v "$tool" >/dev/null || { echo "ecCodes/$tool indisponivel" >&2; exit 10; }
 done
 
-chmod +x runners/cbr/shared/run_cbr_checkpoint_segment.sh runners/cbr/icon/run_cbr_icon_wrf.sh runners/cbr/shared/run_cbr_wrf_with_source.sh runners/cbr/shared/run_cbr_restart_segment.sh
+chmod +x wrf/run_cbr_checkpoint_segment.sh wrf/run_cbr_icon_wrf.sh wrf/run_cbr_wrf_with_source.sh wrf/run_cbr_restart_segment.sh
 
 export WRF_TARGET_RESOLUTION_KM="${WRF_TARGET_RESOLUTION_KM:-4}"
 export WRF_DX_METERS="${WRF_DX_METERS:-4000}" WRF_DY_METERS="${WRF_DY_METERS:-4000}"
@@ -43,7 +43,7 @@ prepare_source() {
   local runner rc
 
   case "$model" in
-    icon) runner="runners/cbr/icon/run_cbr_icon_wrf.sh" ;;
+    icon) runner="wrf/run_cbr_icon_wrf.sh" ;;
     *) echo "SOURCE_MODEL inválido: $model (somente ICON)" >&2; return 2 ;;
   esac
 
@@ -95,7 +95,7 @@ if [[ "$COLD_START" == "0" ]]; then
   test -s "$INPUT/normalized/wrfbdy_d01"
   test -s "$INPUT/normalized/namelist.input"
   export WRF_RESTART_DIR="$INPUT/normalized"
-  bash runners/cbr/shared/run_cbr_restart_segment.sh "$START_HOUR" "$END_HOUR" "$WRF_RESTART_DIR"
+  bash wrf/run_cbr_restart_segment.sh "$START_HOUR" "$END_HOUR" "$WRF_RESTART_DIR"
 
   OUTPUT_DIR="$ROOT/cbr_segment_output"
   test -d "$OUTPUT_DIR"
@@ -145,7 +145,7 @@ if [[ -n "$(find "$POST_INPUT" -maxdepth 1 -type f -name 'wrfout_d01_*' -size +0
   python3 -c "import numpy, netCDF4, xarray, requests"
   PRODUCT_DIR="$ROOT/cbr_products_$SEGMENT_INDEX"
   rm -rf "$PRODUCT_DIR"
-  python3 runners/cbr/shared/cbr_postprocess.py "$POST_INPUT"/wrfout_d01_* --output-dir "$PRODUCT_DIR"
+  python3 wrf/cbr_postprocess.py "$POST_INPUT"/wrfout_d01_* --output-dir "$PRODUCT_DIR"
   mv "$PRODUCT_DIR/metadata.json" "cbr-products-$SEGMENT_INDEX.json"
  : # checkpoint handled by GitHub Actions artifact
 fi
