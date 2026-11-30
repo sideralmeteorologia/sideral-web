@@ -130,6 +130,7 @@ jobs:
               importlib.import_module(module)
               print(f"{distribution}=={version(distribution)}: import OK")
           PY
+          PYTHONPATH=runners/shared python3 runners/shared/test_wrf_vertical_profile.py
 
       - name: Smoke-test every restored WRF1/WRF2 runtime
         shell: bash
