@@ -57,6 +57,18 @@ for name in sorted(ACTIVE):
         for asset in ("metbr_products/grid.json", "metbr_products/vertical-f000.npz"):
             if asset not in content:
                 errors.append(f"{name}: não valida o asset nativo {asset}")
+        metbr_expected = {
+            "WRF_TARGET_RESOLUTION_KM": "4",
+            "WRF_DX_METERS": "4000",
+            "WRF_DY_METERS": "4000",
+            "WRF_E_WE": "301",
+            "WRF_E_SN": "361",
+            "WRF_TIME_STEP": "20",
+            "WRF_HISTORY_INTERVAL_MINUTES": "60",
+        }
+        for key, expected in metbr_expected.items():
+            if str(env.get(key, "")) != expected:
+                errors.append(f"{name}: {key} deveria ser {expected!r}, veio {env.get(key)!r}")
     if re.search(r"run_[a-z0-9_]*(?:ecmwf|gfs)_wrf\.sh|run_metbr_gfs_segment\.sh|fetch_ecmwf_wrf_input\.py", content, re.I):
         errors.append(f"{name}: executor atmosférico ECMWF/GFS antigo referenciado")
     if "ecmwf-opendata" in content.lower():
@@ -139,6 +151,16 @@ for filename, required in parameter_profiles.items():
     missing = sorted(required - present)
     if missing:
         errors.append(f"{filename}: parâmetros ausentes: {', '.join(missing)}")
+
+for relative in (
+    "metbr/shared/run_wrf_with_source.sh",
+    "metbr/shared/run_metbr_checkpoint_segment.sh",
+):
+    runner = RUNNERS / relative
+    if runner.is_file():
+        source = runner.read_text(encoding="utf-8")
+        if 'WRF_E_WE:-301' not in source or 'WRF_E_SN:-361' not in source:
+            errors.append(f"{relative}: defaults não preservam a grade escalonada 301x361")
 
 metbr_parameters = RUNNERS / "parameters" / "metbr.env"
 if metbr_parameters.is_file():
