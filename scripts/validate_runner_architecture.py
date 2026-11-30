@@ -152,6 +152,47 @@ for filename, required in parameter_profiles.items():
     if missing:
         errors.append(f"{filename}: parâmetros ausentes: {', '.join(missing)}")
 
+requirements_path = RUNNERS / "requirements-wrf.txt"
+if not requirements_path.is_file():
+    errors.append("requirements-wrf.txt ausente: dependências WRF não são reproduzíveis")
+else:
+    requirements = {
+        line.strip().split("#", 1)[0].strip()
+        for line in requirements_path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+    for dependency in (
+        "numpy==1.26.4",
+        "netCDF4>=1.7,<2",
+        "xarray>=2024.1,<2027",
+        "requests>=2.31,<3",
+    ):
+        if dependency not in requirements:
+            errors.append(f"requirements-wrf.txt: dependência obrigatória ausente: {dependency}")
+restore_runtime = ROOT / ".github" / "scripts" / "restore_wrf_runtime.py"
+if restore_runtime.is_file():
+    restore_source = restore_runtime.read_text(encoding="utf-8")
+    if "install_python_dependencies()" not in restore_source or "requirements-wrf.txt" not in restore_source:
+        errors.append("restore_wrf_runtime.py não instala a lista central de dependências WRF")
+
+for relative in (
+    "cbr/shared/run_cbr_checkpoint_segment.sh",
+    "cim4/shared/run_cim4_checkpoint_segment.sh",
+    "cim5/shared/run_cim4_checkpoint_segment.sh",
+    "cim8/shared/run_cim4_checkpoint_segment.sh",
+    "tarc/shared/run_tarc_checkpoint_segment.sh",
+    "sudeste/shared/run_tarc_checkpoint_segment.sh",
+):
+    script = RUNNERS / relative
+    if not script.is_file():
+        errors.append(f"executor de segmento ausente: {relative}")
+        continue
+    source = script.read_text(encoding="utf-8")
+    if "pip install" in source:
+        errors.append(f"{relative}: instalação Python avulsa/não fixada dentro do executor")
+    if "import numpy, netCDF4, xarray, requests" not in source:
+        errors.append(f"{relative}: não testa os imports científicos antes do pós-processamento")
+
 for relative in (
     "metbr/shared/run_wrf_with_source.sh",
     "metbr/shared/run_metbr_checkpoint_segment.sh",
