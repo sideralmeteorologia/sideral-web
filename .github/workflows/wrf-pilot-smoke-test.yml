@@ -5,6 +5,9 @@ on:
     branches: ["main"]
     paths:
       - ".github/workflows/wrf-pilot-smoke-test.yml"
+      - ".github/workflows/wrf-pilot-segment.yml"
+      - "runners/pilot_rebuild/cbr4/**"
+      - "runners/requirements-wrf.txt"
   workflow_dispatch:
 
 permissions:
