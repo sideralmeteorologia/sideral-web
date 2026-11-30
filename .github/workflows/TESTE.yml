@@ -174,7 +174,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m pip install --disable-pip-version-check requests
+          python3 -m pip install --disable-pip-version-check requests==2.32.5
           bash -n runners/metbr/icon/run_icon_wrf.sh runners/metbr/shared/run_metbr_checkpoint_segment.sh
           python3 -m py_compile runners/metbr/icon/select_metbr_icon_run.py runners/metbr/shared/test_metbr_icon_run.py
           PYTHONPATH=runners/metbr/icon python3 -m unittest discover -s runners/metbr/shared -p 'test_metbr_icon_run.py'
