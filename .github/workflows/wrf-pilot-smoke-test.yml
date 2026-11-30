@@ -1,0 +1,26 @@
+name: SIDERAL | Smoke test WRF CBR 4 km | ICON | cold start
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/wrf-pilot-smoke-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  pilot-cold-start:
+    name: CBR 4 km cold start F000-F003
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with:
+      product_id: cbr4
+      model_variant: wrf
+      wrf2_tomorrow: '0'
+      start_hour: 0
+      end_hour: 3
+      segment_index: 0
+      cold_start: true
+      previous_hour: 0

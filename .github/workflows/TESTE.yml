@@ -115,6 +115,13 @@ jobs:
           inputs=reusable["on"]["workflow_call"]["inputs"]
           required={"product_id","model_variant","wrf2_tomorrow","start_hour","end_hour","segment_index","cold_start","previous_hour"}
           assert required.issubset(inputs)
+          assert reusable["jobs"]["run_segment"]["timeout-minutes"]=="360"
+          smoke=yaml.load((root/"wrf-pilot-smoke-test.yml").read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
+          assert "push" in smoke["on"] and "workflow_dispatch" in smoke["on"]
+          smoke_job=smoke["jobs"]["pilot-cold-start"]
+          assert smoke_job["uses"]=="./.github/workflows/wrf-pilot-segment.yml"
+          assert smoke_job["with"]["product_id"]=="cbr4"
+          assert smoke_job["with"]["start_hour"]=="0" and smoke_job["with"]["end_hour"]=="3"
           for record in inventory["workflows"]:
               filename=Path(record["path"]).name
               present=(root/filename).is_file()
