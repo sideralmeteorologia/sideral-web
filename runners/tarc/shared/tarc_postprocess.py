@@ -204,6 +204,12 @@ def main():
             "note": "Diagnósticos derivados dos campos 3D nativos. Ausências permanecem indisponíveis. GUST/WINDGUST é separado de WSPD10MAX."
         },
         "projection": "WRF Lambert",
+        "verticalProfile": {
+            "file": "vertical-f000.npz",
+            "grid": "grid.json",
+            "forecastHour": 0,
+            "levels": "all native WRF mass levels",
+        },
         "domain": {
             "e_we": int(os.environ.get("WRF_E_WE", "361")),
             "e_sn": int(os.environ.get("WRF_E_SN", "445")),
