@@ -2157,7 +2157,17 @@ jobs:
                   raise SystemExit(f"JSON CIM vazio ou inválido: {meta}")
               shutil.copytree(product_dir, target / product_dir.name)
               shutil.copy2(meta, target / meta.name)
+              if index == "0":
+                  for asset_name in ("grid.json", "vertical-f000.npz"):
+                      asset = product_dir / asset_name
+                      if not asset.is_file() or asset.stat().st_size == 0:
+                          raise SystemExit(f"Perfil vertical/grade F000 ausente no segmento {index}: {asset}")
+                      shutil.copy2(asset, target / asset_name)
               total_npz += len(product_npz)
+          for required_asset in ("grid.json", "vertical-f000.npz"):
+              asset = target / required_asset
+              if not asset.is_file() or asset.stat().st_size == 0:
+                  raise SystemExit(f"Produto nativo F000 ausente: {asset}")
           if len(seen) != 14 or total_npz < 14:
               raise SystemExit(f"CIM 8 km incompleto: segmentos={len(seen)}; NPZ={total_npz}")
           shutil.rmtree(root)
