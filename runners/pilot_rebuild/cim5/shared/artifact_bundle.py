@@ -63,14 +63,17 @@ def extract(args):
 
 DIAGNOSTIC_SUFFIXES={".log",".stdout",".txt",".input",".env"}
 MAX_DIAGNOSTIC_FILE_BYTES=8*1024*1024
+BINARY_PREFIXES=("wrfout_d","wrfrst_d","met_em.","geo_em.")
+BINARY_SUFFIXES={".nc",".nc4",".grib",".grib2",".grb",".grb2",".npz",".npy",".tar",".gz",".bin"}
 
 def is_diagnostic_text(path):
     if path.is_symlink() or not path.is_file(): return False
+    name=path.name.lower()
+    if name.startswith(BINARY_PREFIXES) or path.suffix.lower() in BINARY_SUFFIXES: return False
     try:
         if path.stat().st_size>MAX_DIAGNOSTIC_FILE_BYTES: return False
     except OSError:
         return False
-    name=path.name.lower()
     return path.suffix.lower() in DIAGNOSTIC_SUFFIXES or name.startswith(("rsl.error.","rsl.out.")) or name in {"namelist.wps","namelist.input","namelist.restart.input"}
 
 def diagnostics(args):

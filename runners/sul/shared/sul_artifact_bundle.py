@@ -27,24 +27,6 @@ DIAGNOSTIC_DIRS = (
     "sul_segment_output",
     "sul_restart_work",
 )
-DIAGNOSTIC_SUFFIXES = {".log", ".stdout", ".txt", ".input", ".env"}
-MAX_DIAGNOSTIC_FILE_BYTES = 8 * 1024 * 1024
-
-
-def _is_diagnostic_text(path: Path) -> bool:
-    if path.is_symlink() or not path.is_file():
-        return False
-    try:
-        if path.stat().st_size > MAX_DIAGNOSTIC_FILE_BYTES:
-            return False
-    except OSError:
-        return False
-    name = path.name.lower()
-    return (
-        path.suffix.lower() in DIAGNOSTIC_SUFFIXES
-        or name.startswith(("rsl.error.", "rsl.out."))
-        or name in {"namelist.wps", "namelist.input", "namelist.restart.input"}
-    )
 
 
 def _add_files(root: Path, paths: list[Path], archive_path: Path) -> None:
@@ -123,26 +105,56 @@ def extract_checkpoint(root: Path) -> list[Path]:
     return extracted
 
 
+DIAGNOSTIC_SUFFIXES = {".log", ".stdout", ".txt", ".input", ".env"}
+MAX_DIAGNOSTIC_FILE_BYTES = 8 * 1024 * 1024
+BINARY_PREFIXES = ("wrfout_d", "wrfrst_d", "met_em.", "geo_em.")
+BINARY_SUFFIXES = {".nc", ".nc4", ".grib", ".grib2", ".grb", ".grb2", ".npz", ".npy", ".tar", ".gz", ".bin"}
+
+
+def _is_diagnostic_text(path: Path) -> bool:
+    if path.is_symlink() or not path.is_file():
+        return False
+    name = path.name.lower()
+    if name.startswith(BINARY_PREFIXES) or path.suffix.lower() in BINARY_SUFFIXES:
+        return False
+    try:
+        if path.stat().st_size > MAX_DIAGNOSTIC_FILE_BYTES:
+            return False
+    except OSError:
+        return False
+    return (
+        path.suffix.lower() in DIAGNOSTIC_SUFFIXES
+        or name.startswith(("rsl.error.", "rsl.out."))
+        or name in {"namelist.wps", "namelist.input", "namelist.restart.input"}
+    )
+
+
 def build_diagnostics(root: Path) -> Path | None:
     root = root.resolve()
     paths = [root / name for name in DIAGNOSTIC_DIRS if (root / name).is_dir()]
     if not paths:
         print("Nenhuma pasta de diagnosticos encontrada; nada para empacotar.")
         return None
-    text_files = sorted(
-        candidate
-        for directory in paths
-        for candidate in directory.rglob("*")
-        if _is_diagnostic_text(candidate)
-    )
-    if not text_files:
-        print("Nenhum log/namelist pequeno disponível; diagnósticos não empacotados.")
-        return None
     output = root / DIAGNOSTICS_ARCHIVE
-    _add_files(root, text_files, output)
-    print(f"Diagnosticos de texto empacotados em {output.name}: {len(text_files)} arquivo(s)")
+    output.unlink(missing_ok=True)
+    included = 0
+    with tarfile.open(output, mode="w", format=tarfile.PAX_FORMAT) as tf:
+        for directory in paths:
+            for candidate in sorted(directory.rglob("*")):
+                if _is_diagnostic_text(candidate):
+                    tf.add(candidate, arcname=candidate.relative_to(root).as_posix(), recursive=False)
+                    included += 1
+    if included == 0:
+        output.unlink(missing_ok=True)
+        print("Nenhum log/texto pequeno disponível; diagnóstico não foi empacotado.")
+        return None
+    with tarfile.open(output, mode="r:") as tf:
+        for member in tf.getmembers():
+            name = PurePosixPath(member.name)
+            if name.is_absolute() or ".." in name.parts:
+                raise RuntimeError(f"Caminho inseguro dentro do TAR: {member.name!r}")
+    print(f"Diagnósticos de texto empacotados em {output.name}: {included} arquivos")
     return output
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
