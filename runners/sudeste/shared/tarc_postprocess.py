@@ -15,6 +15,7 @@ if ROOT is None:
     raise RuntimeError("runners/shared/extract_wrf_severe_core.py ausente")
 sys.path.insert(0, str(ROOT / "runners" / "shared"))
 from extract_wrf_severe_core import FIELDS as SEVERE_FIELDS, METHODS as SEVERE_METHODS, compute as compute_severe
+from wrf_vertical_profile import write_profile_outputs
 
 EPS = 0.622
 
@@ -159,7 +160,7 @@ def main():
                 "shape": list(lat.shape) if lat is not None else None,
                 "variables": sorted(variables.keys()),
                 "severeDiagnostics": {"available": available, "unavailable": [field for field in SEVERE_FIELDS if field not in available]},
-                "nwpDiagnostics: ([key for _, key, _ in [["WSPD10MAX","wind10m_max_ms","máxima do vento a 10 m no intervalo de histórico; proxy de pico/rajada, não rajada instantânea"],["UP_HELI_MAX","updraft_helicity_max_m2s2","helicidade máxima da corrente ascendente"],["W_UP_MAX","updraft_velocity_max_ms","velocidade vertical máxima da corrente ascendente"],["W_DN_MAX","downdraft_velocity_max_ms","velocidade vertical máxima da corrente descendente"],["W_COLMEAN","column_mean_vertical_velocity_ms","velocidade vertical média na coluna"],["W_MEAN","interval_mean_vertical_velocity_ms","velocidade vertical média no intervalo de diagnóstico"],["GRPL_MAX","graupel_column_max_kgm2","máximo de graupel integrado na coluna"],["GRPL_COLINT","graupel_column_integral_kgm2","graupel integrado na coluna"],["HAIL_MAXK1","hail_diameter_lowest_level_max_m","diâmetro máximo de granizo no nível inferior"],["HAIL_MAX2D","hail_diameter_column_max_m","diâmetro máximo de granizo na coluna"],["REFD_MAX","reflectivity_column_max_dbz","refletividade máxima derivada na coluna"]] if key in variables] + (["wind_gust_10m_ms"] if "wind_gust_10m_ms" in variables else [])),
+                "nwpDiagnostics": ([key for _, key, _ in [["WSPD10MAX","wind10m_max_ms","máxima do vento a 10 m no intervalo de histórico; proxy de pico/rajada, não rajada instantânea"],["UP_HELI_MAX","updraft_helicity_max_m2s2","helicidade máxima da corrente ascendente"],["W_UP_MAX","updraft_velocity_max_ms","velocidade vertical máxima da corrente ascendente"],["W_DN_MAX","downdraft_velocity_max_ms","velocidade vertical máxima da corrente descendente"],["W_COLMEAN","column_mean_vertical_velocity_ms","velocidade vertical média na coluna"],["W_MEAN","interval_mean_vertical_velocity_ms","velocidade vertical média no intervalo de diagnóstico"],["GRPL_MAX","graupel_column_max_kgm2","máximo de graupel integrado na coluna"],["GRPL_COLINT","graupel_column_integral_kgm2","graupel integrado na coluna"],["HAIL_MAXK1","hail_diameter_lowest_level_max_m","diâmetro máximo de granizo no nível inferior"],["HAIL_MAX2D","hail_diameter_column_max_m","diâmetro máximo de granizo na coluna"],["REFD_MAX","reflectivity_column_max_dbz","refletividade máxima derivada na coluna"]] if key in variables] + (["wind_gust_10m_ms"] if "wind_gust_10m_ms" in variables else [])),
             })
 
     variant = os.environ.get("MODEL_VARIANT", "wrf").lower()
@@ -176,6 +177,12 @@ def main():
         if family in {"sideral-sudeste", "sudeste"}
         else f"WRF TARC{'2' if variant == 'wrf2' else ''} {resolution_km} KM"
     )
+    profile_model = os.environ.get("WRF_PRODUCT_MODEL", default_model)
+    profile_key = os.environ.get("WRF_PRODUCT_KEY", default_key)
+    if args.files:
+        write_profile_outputs(
+            sorted(args.files)[0], out, profile_model, profile_key, variant, resolution_km
+        )
     manifest = out / "metadata.json"
     manifest.write_text(json.dumps({
         "model": os.environ.get("WRF_PRODUCT_MODEL", default_model),
@@ -197,6 +204,12 @@ def main():
             "note": "Diagnósticos derivados dos campos 3D nativos. Ausências permanecem indisponíveis. GUST/WINDGUST é separado de WSPD10MAX."
         },
         "projection": "WRF Lambert",
+        "verticalProfile": {
+            "file": "vertical-f000.npz",
+            "grid": "grid.json",
+            "forecastHour": 0,
+            "levels": "all native WRF mass levels",
+        },
         "domain": {
             "e_we": int(os.environ.get("WRF_E_WE", "361")),
             "e_sn": int(os.environ.get("WRF_E_SN", "445")),
