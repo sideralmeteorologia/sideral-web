@@ -163,9 +163,9 @@ else:
     }
     for dependency in (
         "numpy==1.26.4",
-        "netCDF4>=1.7,<2",
-        "xarray>=2024.1,<2027",
-        "requests>=2.31,<3",
+        "netCDF4==1.7.5.1.post1",
+        "xarray==2026.9.0",
+        "requests==2.32.5",
     ):
         if dependency not in requirements:
             errors.append(f"requirements-wrf.txt: dependência obrigatória ausente: {dependency}")
