@@ -30,6 +30,19 @@ for name in sorted(ACTIVE):
     if not path.is_file():
         continue
     content = path.read_text(encoding="utf-8")
+    if name != "teste-wrf.yml" and ".github/scripts/restore_wrf_runtime.py" not in content:
+        errors.append(f"{name}: não restaura o runtime isolado com dependências validadas")
+    if "numpy>=2" in content or "numpy==2" in content:
+        errors.append(f"{name}: instalação de NumPy 2 não permitida no runtime WRF fixado")
+    if name.startswith("metbr-"):
+        if "WRF_SKIP_PYTHON_DEP_INSTALL: '1'" not in content:
+            errors.append(f"{name}: METBR deve adiar instalação até setup-python")
+        if "-r runners/requirements-wrf.txt" not in content:
+            errors.append(f"{name}: extrator final não instala o manifesto de dependências")
+    if name.startswith("cbr-") and "-r runners/requirements-wrf.txt" not in content:
+        errors.append(f"{name}: agregador CBR não instala o manifesto de dependências")
+    if name.startswith(("cim-", "tarc-", "sudeste-")) and 'import numpy, netCDF4, xarray, requests' not in content:
+        errors.append(f"{name}: não testa os imports científicos após restaurar o runtime")
     try:
         cfg = yaml.load(content, Loader=yaml.BaseLoader) or {}
     except yaml.YAMLError as exc:
