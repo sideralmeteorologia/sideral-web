@@ -151,8 +151,14 @@ def validate_runner(product_id: str, base_profile: str, variant: str) -> list[st
         if catalog.get("modelKey") != config.get(key_key):
             errors.append(f"{product_id}: catálogo {kind} contém modelKey={catalog.get('modelKey')!r}, esperado {config.get(key_key)!r}")
         severe = catalog.get("severe_diagnostics") or catalog.get("severeDiagnostics") or []
-        if len(severe) < 30:
-            errors.append(f"{product_id}: catálogo {kind} tem apenas {len(severe)} diagnósticos severos")
+        helper = json.loads((root / "shared" / "severe_diagnostics_catalog.json").read_text(encoding="utf-8"))
+        expected_fields = {item["id"] for item in helper.get("fields", [])}
+        actual_fields = {item if isinstance(item, str) else item.get("id") for item in severe}
+        if actual_fields != expected_fields:
+            errors.append(
+                f"{product_id}: catálogo {kind} divergente; "
+                f"ausentes={sorted(expected_fields-actual_fields)}, extras={sorted(actual_fields-expected_fields)}"
+            )
         local_catalog = catalog.get("severe_diagnostics_catalog")
         expected_catalog = f"runners/pilot_rebuild/{product_id}/shared/severe_diagnostics_catalog.json"
         if local_catalog != expected_catalog:

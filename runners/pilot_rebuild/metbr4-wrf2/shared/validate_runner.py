@@ -55,7 +55,13 @@ def main():
         if cat.get("model")!=model or cat.get("modelKey")!=key:
             raise SystemExit(f"Catálogo {variant} incompatível: model={cat.get('model')}, key={cat.get('modelKey')}")
         severe=cat.get("severe_diagnostics") or cat.get("severeDiagnostics") or []
-        if len(severe)<30: raise SystemExit(f"Catálogo {variant} sem cobertura severa completa")
+        helper=json.loads((BASE/"shared"/"severe_diagnostics_catalog.json").read_text(encoding="utf-8"))
+        expected_fields={item["id"] for item in helper.get("fields",[])}
+        actual_fields={item if isinstance(item,str) else item.get("id") for item in severe}
+        if actual_fields != expected_fields:
+            missing=sorted(expected_fields-actual_fields)
+            extra=sorted(actual_fields-expected_fields)
+            raise SystemExit(f"Catálogo {variant} divergente; ausentes={missing}; extras={extra}")
     for path in BASE.rglob("*.py"):
         py_compile.compile(str(path),doraise=True)
     for path in BASE.rglob("*.sh"):
