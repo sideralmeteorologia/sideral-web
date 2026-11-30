@@ -96,7 +96,10 @@ def copy_flat(source: Path, destination: Path) -> int:
 
 
 def main() -> None:
-    install_python_dependencies()
+    if os.getenv("WRF_SKIP_PYTHON_DEP_INSTALL", "").strip() == "1":
+        print("WRF_SKIP_PYTHON_DEP_INSTALL=1: dependências serão instaladas após setup-python.", flush=True)
+    else:
+        install_python_dependencies()
     profile = detect_profile()
     source_model = (
         os.getenv("SOURCE_MODEL")
