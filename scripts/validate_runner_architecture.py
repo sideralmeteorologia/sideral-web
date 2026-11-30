@@ -182,6 +182,7 @@ for relative in (
     "cim8/shared/run_cim4_checkpoint_segment.sh",
     "tarc/shared/run_tarc_checkpoint_segment.sh",
     "sudeste/shared/run_tarc_checkpoint_segment.sh",
+    "sul/shared/run_sul_checkpoint_segment.sh",
 ):
     script = RUNNERS / relative
     if not script.is_file():
@@ -238,6 +239,10 @@ for relative in (
         errors.append(f"pós-processador WRF ausente: {relative}")
     elif "write_profile_outputs" not in path.read_text(encoding="utf-8"):
         errors.append(f"{relative}: não exporta o perfil vertical F000 comum")
+
+pilot_workflow = WORKFLOWS / "teste-wrf.yml"
+if pilot_workflow.is_file() and "runners/requirements-wrf.txt" not in pilot_workflow.read_text(encoding="utf-8"):
+    errors.append("teste-wrf.yml: piloto SUL não usa requirements-wrf.txt")
 
 for script in sorted(RUNNERS.rglob("*wrf_with_source.sh")):
     source = script.read_text(encoding="utf-8", errors="replace")
