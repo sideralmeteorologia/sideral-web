@@ -61,14 +61,41 @@ def extract(args):
             if dst.stat().st_size==0: raise RuntimeError(f"arquivo extraído vazio: {dst.name}")
     print(f"Checkpoint F{end} restaurado em {target}")
 
+DIAGNOSTIC_SUFFIXES={".log",".stdout",".txt",".input",".env"}
+MAX_DIAGNOSTIC_FILE_BYTES=8*1024*1024
+
+def is_diagnostic_text(path):
+    if path.is_symlink() or not path.is_file(): return False
+    try:
+        if path.stat().st_size>MAX_DIAGNOSTIC_FILE_BYTES: return False
+    except OSError:
+        return False
+    name=path.name.lower()
+    return path.suffix.lower() in DIAGNOSTIC_SUFFIXES or name.startswith(("rsl.error.","rsl.out.")) or name in {"namelist.wps","namelist.input","namelist.restart.input"}
+
 def diagnostics(args):
     root,p,cfg=profile()
     dirs=[root/n for n in ("wrf_work",f"{p}_segment_output",f"{p}_diagnostics") if (root/n).is_dir()]
     if not dirs: print("Sem diretórios de diagnóstico para empacotar"); return
     out=root/f"{p}-diagnostics-failure.tar"
+    out.unlink(missing_ok=True)
+    count=0
     with tarfile.open(out,"w",format=tarfile.PAX_FORMAT) as tf:
-        for d in dirs: tf.add(d,arcname=d.name,recursive=True)
-    print(f"Diagnósticos empacotados: {out.name}")
+        for directory in dirs:
+            for candidate in sorted(directory.rglob("*")):
+                if is_diagnostic_text(candidate):
+                    tf.add(candidate,arcname=candidate.relative_to(root).as_posix(),recursive=False)
+                    count+=1
+    if count==0:
+        out.unlink(missing_ok=True)
+        print("Nenhum log/texto pequeno disponível; diagnósticos não empacotados")
+        return
+    with tarfile.open(out,"r:") as tf:
+        for member in tf.getmembers():
+            name=PurePosixPath(member.name)
+            if name.is_absolute() or ".." in name.parts:
+                raise RuntimeError(f"caminho inseguro em diagnóstico: {member.name!r}")
+    print(f"Diagnósticos de texto empacotados: {out.name} ({count} arquivos)")
 
 def main():
     ap=argparse.ArgumentParser()

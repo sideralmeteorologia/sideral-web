@@ -41,9 +41,14 @@ class SulArtifactBundleTests(unittest.TestCase):
     def test_diagnostics_archive_contains_colon_paths_but_archive_name_is_portable(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            nested = root / "wrf_work" / "SOIL:2026-11-29_12"
-            nested.parent.mkdir(parents=True)
-            nested.write_text("diagnostic", encoding="utf-8")
+            work = root / "wrf_work"
+            work.mkdir(parents=True)
+            nested = work / "geogrid.stdout"
+            nested.write_text("geogrid diagnostic", encoding="utf-8")
+            (work / "namelist.wps").write_text("&share\n/\n", encoding="utf-8")
+            (work / "wrfout_d01_2026-11-29_12:00:00").write_bytes(b"x" * (1024 * 1024))
+            (work / "met_em.d01.2026-11-29_12:00:00.nc").write_bytes(b"nc payload")
+            (work / "raw.grib2").write_bytes(b"grib payload")
 
             archive = build_diagnostics(root)
             self.assertIsNotNone(archive)
@@ -51,7 +56,12 @@ class SulArtifactBundleTests(unittest.TestCase):
             self.assertEqual(archive.name, DIAGNOSTICS_ARCHIVE)
             self.assertNotIn(":", archive.name)
             with tarfile.open(archive, "r:") as tf:
-                self.assertIn("wrf_work/SOIL:2026-11-29_12", tf.getnames())
+                names = set(tf.getnames())
+                self.assertIn("wrf_work/geogrid.stdout", names)
+                self.assertIn("wrf_work/namelist.wps", names)
+                self.assertFalse(any("wrfout_d01_" in name for name in names))
+                self.assertFalse(any(name.endswith(".nc") for name in names))
+                self.assertFalse(any(name.endswith(".grib2") for name in names))
 
     def test_diagnostics_without_directories_are_optional(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

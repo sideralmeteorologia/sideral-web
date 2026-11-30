@@ -58,6 +58,40 @@ class ArtifactBundleTests(unittest.TestCase):
                 else:
                     os.environ["WRF_PRODUCT_ID"] = old_product
 
+    def test_diagnostics_excludes_forecast_binary_data(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            product = "fixture"
+            runner = root / "runners" / "pilot_rebuild" / product
+            runner.mkdir(parents=True)
+            (runner / "profile.env").write_text("WRF_TARGET_RESOLUTION_KM='4'\n", encoding="utf-8")
+            work = root / "wrf_work"
+            work.mkdir()
+            (work / "rsl.error.0000").write_text("SUCCESS COMPLETE WRF\n", encoding="utf-8")
+            (work / "namelist.input").write_text("&time_control\n/\n", encoding="utf-8")
+            (work / "wrfout_d01_2026-11-30_03:00:00").write_bytes(b"x" * (1024 * 1024))
+            (work / "met_em.d01.2026-11-30_03:00:00.nc").write_bytes(b"nc")
+            (work / "raw.grib2").write_bytes(b"grib")
+            old_workspace = os.environ.get("GITHUB_WORKSPACE")
+            old_product = os.environ.get("WRF_PRODUCT_ID")
+            os.environ["GITHUB_WORKSPACE"] = str(root)
+            os.environ["WRF_PRODUCT_ID"] = product
+            try:
+                BUNDLE.diagnostics(type("Args", (), {})())
+                archive = root / f"{product}-diagnostics-failure.tar"
+                with tarfile.open(archive, "r:") as tf:
+                    names = set(tf.getnames())
+                self.assertIn("wrf_work/rsl.error.0000", names)
+                self.assertIn("wrf_work/namelist.input", names)
+                self.assertFalse(any("wrfout_d01_" in name for name in names))
+                self.assertFalse(any(name.endswith(".nc") for name in names))
+                self.assertFalse(any(name.endswith(".grib2") for name in names))
+            finally:
+                if old_workspace is None: os.environ.pop("GITHUB_WORKSPACE", None)
+                else: os.environ["GITHUB_WORKSPACE"] = old_workspace
+                if old_product is None: os.environ.pop("WRF_PRODUCT_ID", None)
+                else: os.environ["WRF_PRODUCT_ID"] = old_product
+
     def test_rejects_path_traversal_in_checkpoint_tar(self):
         with tempfile.TemporaryDirectory() as temp:
             archive = Path(temp) / "malicious.tar"
