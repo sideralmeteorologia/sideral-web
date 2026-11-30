@@ -60,25 +60,26 @@ jobs:
           assert len(inventory["workflows"]) == 52, "original WRF workflow inventory must remain complete"
           assert len(inventory["profiles"]) == 8, "all eight original domain profiles must remain archived"
 
-          expected = set([
-  'cbr-wrf-4km-icon.yml',
-  'cbr-wrf-4km-wrf2-icon.yml',
-  'tarc-wrf-3km-icon.yml',
-  'tarc-wrf-3km-wrf2-icon.yml',
-  'sudeste-wrf-4km-icon.yml',
-  'sudeste-wrf-4km-wrf2-icon.yml',
-  'sudeste-wrf-5km-icon.yml',
-  'sudeste-wrf-5km-wrf2-icon.yml',
-  'metbr-wrf-4km-icon.yml',
-  'metbr-wrf-4km-wrf2-icon.yml',
-  'cim-wrf-4km-icon.yml',
-  'cim-wrf-4km-wrf2-icon.yml',
-  'cim-wrf-5km-icon.yml',
-  'cim-wrf-5km-wrf2-icon.yml',
-  'cim-wrf-8km-icon.yml',
-  'cim-wrf-8km-wrf2-icon.yml',
-  'teste-wrf.yml'
-])
+          expected = {
+              "cbr-wrf-4km-icon.yml",
+              "cbr-wrf-4km-wrf2-icon.yml",
+              "tarc-wrf-3km-icon.yml",
+              "tarc-wrf-3km-wrf2-icon.yml",
+              "sudeste-wrf-4km-icon.yml",
+              "sudeste-wrf-4km-wrf2-icon.yml",
+              "sudeste-wrf-5km-icon.yml",
+              "sudeste-wrf-5km-wrf2-icon.yml",
+              "metbr-wrf-4km-icon.yml",
+              "metbr-wrf-4km-wrf2-icon.yml",
+              "cim-wrf-4km-icon.yml",
+              "cim-wrf-4km-wrf2-icon.yml",
+              "cim-wrf-5km-icon.yml",
+              "cim-wrf-5km-wrf2-icon.yml",
+              "cim-wrf-8km-icon.yml",
+              "cim-wrf-8km-wrf2-icon.yml",
+              "teste-wrf.yml",
+          }
+
           actual = {p.name for p in root.glob("*.yml") if "wrf" in p.name.lower()}
           assert actual == expected, f"active WRF workflows differ: missing={sorted(expected-actual)}, extra={sorted(actual-expected)}"
 
