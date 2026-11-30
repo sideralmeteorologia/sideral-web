@@ -240,10 +240,10 @@ else
 fi
 
 echo "=== GEOGRID ==="
-/comsoftware/wrf/WPS-4.3/geogrid.exe > geogrid.stdout 2>&1 || { cat geogrid.stdout; cat geogrid.log 2>/dev/null || true; exit 41; }
+/comsoftware/wrf/WPS-4.3/geogrid.exe 2>&1 | tee geogrid.stdout || { cat geogrid.stdout; cat geogrid.log 2>/dev/null || true; exit 41; }
 test -f geo_em.d01.nc || { cat geogrid.stdout; exit 41; }
 echo "=== UNGRIB ATMOSFERA ==="
-/comsoftware/wrf/WPS-4.3/ungrib.exe > ungrib-source.stdout 2>&1 || { cat ungrib-source.stdout; cat ungrib.log 2>/dev/null || true; exit 43; }
+/comsoftware/wrf/WPS-4.3/ungrib.exe 2>&1 | tee ungrib-source.stdout || { cat ungrib-source.stdout; cat ungrib.log 2>/dev/null || true; exit 43; }
 ls -lh SRC:* || { cat ungrib-source.stdout; cat ungrib.log 2>/dev/null || true; exit 43; }
 
 sed -i -E "s/^[[:space:]]*prefix[[:space:]]*=.*/ prefix = \"SOIL\",/" namelist.wps
@@ -257,11 +257,11 @@ while IFS= read -r FILE; do
 done < <(find /work/soil -maxdepth 1 -type f -name "*.grib2" -print | sort)
 ln -sf /work/Vtable.soil Vtable
 echo "=== UNGRIB SOLO GFS ==="
-/comsoftware/wrf/WPS-4.3/ungrib.exe > ungrib-soil.stdout 2>&1 || { cat ungrib-soil.stdout; cat ungrib.log 2>/dev/null || true; exit 45; }
+/comsoftware/wrf/WPS-4.3/ungrib.exe 2>&1 | tee ungrib-soil.stdout || { cat ungrib-soil.stdout; cat ungrib.log 2>/dev/null || true; exit 45; }
 ls -lh SOIL:* || { cat ungrib-soil.stdout; cat ungrib.log 2>/dev/null || true; exit 45; }
 
 echo "=== METGRID ==="
-/comsoftware/wrf/WPS-4.3/metgrid.exe > metgrid.stdout 2>&1 || { cat metgrid.stdout; cat metgrid.log 2>/dev/null || true; exit 46; }
+/comsoftware/wrf/WPS-4.3/metgrid.exe 2>&1 | tee metgrid.stdout || { cat metgrid.stdout; cat metgrid.log 2>/dev/null || true; exit 46; }
 FIRST_MET=$(find . -maxdepth 1 -name "met_em.d01.*.nc" -print | sort | head -1)
 test -n "$FIRST_MET" || { cat metgrid.stdout; cat metgrid.log 2>/dev/null || true; exit 46; }
 ncdump -h "$FIRST_MET" > met-header.txt
@@ -291,7 +291,7 @@ if [[ "${WRF_BOUNDARY_ONLY:-0}" == "1" ]]; then
 fi
 
 echo "=== WRF $WRF_PRODUCT_ID / REFL_10CM NATIVO ==="
-mpirun --allow-run-as-root --oversubscribe --bind-to none -np 4 /comsoftware/wrf/WRF-4.3/main/wrf.exe > wrf.stdout 2>&1 || { STATUS=$?; tail -260 rsl.error.0000 || true; exit "$STATUS"; }
+mpirun --allow-run-as-root --oversubscribe --bind-to none -np 4 /comsoftware/wrf/WRF-4.3/main/wrf.exe 2>&1 | tee wrf.stdout || { STATUS=$?; tail -260 rsl.error.0000 || true; exit "$STATUS"; }
 grep -q "SUCCESS COMPLETE WRF" rsl.error.0000 || { tail -260 rsl.error.0000 || true; exit 51; }
 ls -lh wrfout_d01_* wrfrst_d01_* wrfbdy_d01 | tee /work/wrf-files.txt
 '

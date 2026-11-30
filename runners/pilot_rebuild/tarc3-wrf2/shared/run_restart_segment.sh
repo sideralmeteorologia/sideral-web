@@ -88,8 +88,8 @@ docker run --rm --entrypoint /bin/bash   -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALL
     cd /run
     rst="$(cat .expected_restart)"
     echo "WRF $WRF_PRODUCT_ID restart F$START_H-F$END_H; MPI=$WRF_MPI_PROCS; restart=$rst"
-    mpirun --allow-run-as-root --oversubscribe --mca orte_base_help_aggregate 0       -np "$WRF_MPI_PROCS" "$WRFEXE" > /run/rsl.out.restart 2>&1
-    rc=$?
+    mpirun --allow-run-as-root --oversubscribe --mca orte_base_help_aggregate 0       -np "$WRF_MPI_PROCS" "$WRFEXE" 2>&1 | tee /run/rsl.out.restart
+    rc=${PIPESTATUS[0]}
     echo "WRF_MPI_EXIT_CODE=$rc" >> /run/rsl.out.restart
     exit "$rc"
   '
