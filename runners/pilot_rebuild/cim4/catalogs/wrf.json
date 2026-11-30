@@ -108,6 +108,6 @@
   "diagnostics_note": "Os campos severos são calculados no pós-processamento dos wrfout 3D e publicados por quadro quando disponíveis. WSPD10MAX é máximo no intervalo; GUST/WINDGUST permanece independente e depende da física de superfície.",
   "modelVariant": "wrf",
   "sourceModel": "ICON",
-  "severe_diagnostics_catalog": "runners/shared/severe_diagnostics_catalog.json",
+  "severe_diagnostics_catalog": "runners/pilot_rebuild/cim4/shared/severe_diagnostics_catalog.json",
   "gust_note": "GUST/WINDGUST somente quando gravado pelo WRF; WSPD10MAX é máximo no intervalo de histórico, não rajada instantânea."
 }

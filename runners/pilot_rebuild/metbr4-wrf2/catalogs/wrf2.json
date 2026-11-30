@@ -12,7 +12,10 @@
     "e_sn": 361,
     "dx_m": 4000,
     "dy_m": 4000,
-    "massGrid": {"west_east": 300, "south_north": 360}
+    "massGrid": {
+      "west_east": 300,
+      "south_north": 360
+    }
   },
   "forecast": {
     "input_models": [
@@ -71,7 +74,7 @@
     "hailDiameterColumnMax",
     "reflectivityColumnMax"
   ],
-  "severe_diagnostics_catalog": "runners/shared/severe_diagnostics_catalog.json",
+  "severe_diagnostics_catalog": "runners/pilot_rebuild/metbr4-wrf2/shared/severe_diagnostics_catalog.json",
   "notes": {
     "severe": "Índices severos calculados dos campos WRF 3D e disponibilidade por quadro no metadata.json.",
     "gust": "GUST/WINDGUST somente quando gravada pela física de superfície; WSPD10MAX é máximo no intervalo e não substitui rajada."

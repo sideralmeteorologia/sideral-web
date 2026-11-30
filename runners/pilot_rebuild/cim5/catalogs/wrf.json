@@ -108,7 +108,7 @@
   ],
   "diagnostics_note": "Os campos severos são calculados por pós-processamento dos wrfout 3D e publicados em cada NPZ horário quando disponíveis. WSPD10MAX é máximo no intervalo de histórico, não rajada instantânea. GUST/WINDGUST is included separately when emitted by the surface scheme; WSPD10MAX is only the history-interval maximum.",
   "sourceModel": "ICON",
-  "severe_diagnostics_catalog": "runners/shared/severe_diagnostics_catalog.json",
+  "severe_diagnostics_catalog": "runners/pilot_rebuild/cim5/shared/severe_diagnostics_catalog.json",
   "gust_note": "GUST/WINDGUST somente quando gravado pelo WRF; WSPD10MAX é máximo no intervalo de histórico, não rajada instantânea.",
   "modelVariant": "wrf"
 }

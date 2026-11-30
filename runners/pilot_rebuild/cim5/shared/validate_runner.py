@@ -44,7 +44,7 @@ def main():
     for path in BASE.rglob("*.sh"):
         subprocess.run(["bash","-n",str(path)],check=True)
         content=path.read_text(encoding="utf-8")
-        if "restore_wrf_runtime.py" in content or "runners/shared/" in content:
+        if ("restore_" + "wrf_runtime.py") in content or ("runners/" + "shared/") in content:
             raise SystemExit(f"Dependência da arquitetura antiga detectada: {path}")
     print(f"PILOT CLONE OK: {BASE.name} | {env['WRF_TARGET_RESOLUTION_KM']} km | "
           f"{env['WRF_E_WE']}x{env['WRF_E_SN']} | ICON | WRF1/WRF2 | "

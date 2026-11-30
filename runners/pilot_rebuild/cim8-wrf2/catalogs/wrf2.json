@@ -95,6 +95,6 @@
   "diagnostics_note": "Diagnósticos WRF 3D publicados por quadro quando os campos de entrada existem. Ausências são identificadas no metadata; GUST/WINDGUST não é substituído por WSPD10MAX.",
   "modelVariant": "wrf2",
   "sourceModel": "ICON",
-  "severe_diagnostics_catalog": "runners/shared/severe_diagnostics_catalog.json",
+  "severe_diagnostics_catalog": "runners/pilot_rebuild/cim8-wrf2/shared/severe_diagnostics_catalog.json",
   "gust_note": "GUST/WINDGUST somente quando gravado pelo WRF; WSPD10MAX é máximo no intervalo de histórico, não rajada instantânea."
 }

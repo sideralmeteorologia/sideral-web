@@ -249,7 +249,7 @@
   ],
   "note": " WRF NWP diagnostics are exported in hourly compact products when present; missing physics fields are omitted and reported rather than replaced with zero. WSPD10MAX is an interval maximum, not an instantaneous gust. GUST/WINDGUST is exported independently when the selected surface physics writes it; WSPD10MAX remains a separate interval-maximum field.",
   "sourceModel": "ICON",
-  "severe_diagnostics_catalog": "runners/shared/severe_diagnostics_catalog.json",
+  "severe_diagnostics_catalog": "runners/pilot_rebuild/cbr4/shared/severe_diagnostics_catalog.json",
   "gust_note": "GUST/WINDGUST é rajada apenas quando gravada pelo WRF; WSPD10MAX é máximo de vento 10 m no intervalo, não rajada instantânea.",
   "modelVariant": "wrf"
 }
