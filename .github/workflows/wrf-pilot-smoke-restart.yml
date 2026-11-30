@@ -1,0 +1,27 @@
+name: SIDERAL | Smoke test WRF CBR 4 km | ICON | true restart
+
+on:
+  workflow_run:
+    workflows:
+      - "SIDERAL | Smoke test WRF CBR 4 km | ICON | cold start"
+    types: [completed]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  pilot-true-restart:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+    name: CBR 4 km true restart F003-F006
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with:
+      product_id: cbr4
+      model_variant: wrf
+      wrf2_tomorrow: '0'
+      start_hour: 3
+      end_hour: 6
+      segment_index: 1
+      cold_start: false
+      previous_hour: 3
+      artifact_run_id: ${{ github.event.workflow_run.id }}
