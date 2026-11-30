@@ -67,7 +67,7 @@ jobs:
             "cim-wrf-8km-icon.yml","cim-wrf-8km-wrf2-icon.yml",
             "teste-wrf.yml"
           }
-          actual={p.name for p in root.glob("*.yml") if "wrf" in p.name.lower() and p.name!="wrf-pilot-segment.yml"}
+          actual={p.name for p in root.glob("*.yml") if "wrf" in p.name.lower() and p.name not in {"wrf-pilot-segment.yml","wrf-pilot-smoke-test.yml"}}
           assert actual==expected, (sorted(expected-actual),sorted(actual-expected))
 
           profiles={
