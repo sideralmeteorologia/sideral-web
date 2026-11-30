@@ -246,8 +246,9 @@ def frame_payload(path, source_model='icon'):
                     f"XLAT/XLONG possuem {cell_count}"
                 )
 
-        model_key = "cbr_wrf_4km"
-        model_label = "WRF CBR 4 KM"
+        model_variant = os.environ.get("MODEL_VARIANT", "wrf").lower()
+        model_key = "cbr_wrf2_4km" if model_variant == "wrf2" else "cbr_wrf_4km"
+        model_label = "WRF CBR2 4 KM" if model_variant == "wrf2" else "WRF CBR 4 KM"
         return {
             "file": path.name,
             "time": valid.isoformat().replace("+00:00", "Z"),
@@ -389,15 +390,15 @@ def main():
                 f"esperado {expected_grid} a partir de e_we={e_we}, e_sn={e_sn} "
                 "(grade de massa WRF = e_we-1 x e_sn-1)"
             )
-        payload["model"] = "WRF CBR 4 KM"
-        payload["modelKey"] = "cbr_wrf_4km"
+        model_variant = os.environ.get("MODEL_VARIANT", "wrf").lower()
+        payload["model"] = "WRF CBR2 4 KM" if model_variant == "wrf2" else "WRF CBR 4 KM"
+        payload["modelKey"] = "cbr_wrf2_4km" if model_variant == "wrf2" else "cbr_wrf_4km"
         payload["resolutionKm"] = 4
         payload["forecastHour"] = fh
         payload["nativeReflectivity"] = "REFL_10CM"
         payload["nativeGrid"] = True
         payload["sourceModel"] = source_model.upper()
-        payload["modelVariant"] = os.environ.get("MODEL_VARIANT", "wrf").lower()
-        payload["modelKey"] = "cbr_wrf2_4km" if payload["modelVariant"] == "wrf2" else "cbr_wrf_4km"
+        payload["modelVariant"] = model_variant
         for name in payload.get("severeDiagnostics", {}).get("available", []):
             severe_counts[name] += 1
 
@@ -422,7 +423,7 @@ def main():
 
     metadata = {
         "schemaVersion": "sideral-cbr-wrf-4km-v1",
-        "model": "WRF CBR 4 KM",
+        "model": "WRF CBR2 4 KM" if os.environ.get("MODEL_VARIANT", "wrf").lower() == "wrf2" else "WRF CBR 4 KM",
         "modelKey": "cbr_wrf2_4km" if os.environ.get("MODEL_VARIANT", "wrf").lower() == "wrf2" else "cbr_wrf_4km",
         "modelVariant": os.environ.get("MODEL_VARIANT", "wrf").lower(),
         "sourceModel": source_model.upper(),
