@@ -122,9 +122,9 @@ for filename, required in parameter_profiles.items():
 
 for script in sorted(RUNNERS.rglob("*wrf_with_source.sh")):
     source = script.read_text(encoding="utf-8", errors="replace")
-    if not re.search(r"(?im)^\\s*nwp_diagnostics\\s*=\\s*1\\s*,?", source):
+    if not re.search(r"(?im)^\s*nwp_diagnostics\s*=\s*1\s*,?", source):
         errors.append(f"{script.relative_to(ROOT)}: namelist.input sem nwp_diagnostics=1")
-    if not re.search(r"(?im)^\\s*do_radar_ref\\s*=\\s*1\\s*,?", source):
+    if not re.search(r"(?im)^\s*do_radar_ref\s*=\s*1\s*,?", source):
         errors.append(f"{script.relative_to(ROOT)}: namelist.input sem do_radar_ref=1")
 
 for script in sorted(RUNNERS.rglob("*.sh")):
