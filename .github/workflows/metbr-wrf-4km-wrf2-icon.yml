@@ -60,7 +60,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Embutir motor científico METBR (WRF 4.3)
         shell: bash
         run: |
@@ -169,7 +169,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -244,7 +244,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -319,7 +319,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -394,7 +394,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -469,7 +469,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -544,7 +544,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -619,7 +619,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -694,7 +694,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -769,7 +769,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -844,7 +844,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -919,7 +919,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -994,7 +994,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1069,7 +1069,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1144,7 +1144,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1219,7 +1219,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1294,7 +1294,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1369,7 +1369,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1444,7 +1444,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1519,7 +1519,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1594,7 +1594,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1669,7 +1669,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1744,7 +1744,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1819,7 +1819,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1894,7 +1894,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -1969,7 +1969,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2044,7 +2044,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2119,7 +2119,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2194,7 +2194,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2269,7 +2269,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2344,7 +2344,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2419,7 +2419,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2494,7 +2494,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2569,7 +2569,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2644,7 +2644,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2719,7 +2719,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2794,7 +2794,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2869,7 +2869,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -2944,7 +2944,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -3019,7 +3019,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -3094,7 +3094,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
@@ -3169,7 +3169,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar clientes de modelos globais
-        run: python -m pip install --disable-pip-version-check 'requests>=2.31'
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.5'
       - name: Restaurar checkpoint do segmento anterior
         uses: actions/download-artifact@v4
         with:
