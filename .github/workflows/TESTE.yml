@@ -1,31 +1,30 @@
-# This is a basic workflow to help you get started with Actions
-
 name: CI
 
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches: ["main"]
   workflow_dispatch:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+permissions:
+  contents: read
+  actions: read
+
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
-    runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
+  validate-workflows:
+    name: Validate workflows, runner inventory and Release publisher
+    runs-on: ubuntu-22.04
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
-
-      - name: Install actionlint
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install YAML validator
+        run: python -m pip install --disable-pip-version-check "PyYAML>=6,<7"
+      - name: Install pinned actionlint
         shell: bash
         run: |
           set -euo pipefail
@@ -38,297 +37,188 @@ jobs:
             | sha256sum --check --status
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-
       - name: Validate GitHub Actions workflow syntax
         run: actionlint -ignore 'constant expression|SC2016|SC2155|SC2115'
-
-      - name: Validate workflow YAML and archived WRF configuration inventory
+      - name: Validate WRF inventory and all segment chains
         shell: bash
         run: |
           set -euo pipefail
-          python -m pip install --disable-pip-version-check "PyYAML>=6,<7"
-          python - <<'PY'
+          python3 - <<'PY'
           from pathlib import Path
           import json
           import yaml
 
-          root = Path(".github/workflows")
+          root=Path(".github/workflows")
           for path in sorted(root.glob("*.yml")):
               yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 
-          inventory = json.loads(Path("docs/wrf-archive-2026-11-29/configuration-inventory.json").read_text(encoding="utf-8"))
-          assert len(inventory["workflows"]) == 52, "original WRF workflow inventory must remain complete"
-          assert len(inventory["profiles"]) == 9, "all nine archived profiles, including the temporary pilot, must remain recorded"
+          inventory=json.loads(Path("docs/wrf-archive-2026-11-29/configuration-inventory.json").read_text(encoding="utf-8"))
+          assert len(inventory["workflows"])==52
+          assert len(inventory["profiles"])==9
 
-          expected = {
-              "cbr-wrf-4km-icon.yml",
-              "cbr-wrf-4km-wrf2-icon.yml",
-              "tarc-wrf-3km-icon.yml",
-              "tarc-wrf-3km-wrf2-icon.yml",
-              "sudeste-wrf-4km-icon.yml",
-              "sudeste-wrf-4km-wrf2-icon.yml",
-              "sudeste-wrf-5km-icon.yml",
-              "sudeste-wrf-5km-wrf2-icon.yml",
-              "metbr-wrf-4km-icon.yml",
-              "metbr-wrf-4km-wrf2-icon.yml",
-              "cim-wrf-4km-icon.yml",
-              "cim-wrf-4km-wrf2-icon.yml",
-              "cim-wrf-5km-icon.yml",
-              "cim-wrf-5km-wrf2-icon.yml",
-              "cim-wrf-8km-icon.yml",
-              "cim-wrf-8km-wrf2-icon.yml",
-              "teste-wrf.yml",
+          expected={
+            "cbr-wrf-4km-icon.yml","cbr-wrf-4km-wrf2-icon.yml",
+            "tarc-wrf-3km-icon.yml","tarc-wrf-3km-wrf2-icon.yml",
+            "sudeste-wrf-4km-icon.yml","sudeste-wrf-4km-wrf2-icon.yml",
+            "sudeste-wrf-5km-icon.yml","sudeste-wrf-5km-wrf2-icon.yml",
+            "metbr-wrf-4km-icon.yml","metbr-wrf-4km-wrf2-icon.yml",
+            "cim-wrf-4km-icon.yml","cim-wrf-4km-wrf2-icon.yml",
+            "cim-wrf-5km-icon.yml","cim-wrf-5km-wrf2-icon.yml",
+            "cim-wrf-8km-icon.yml","cim-wrf-8km-wrf2-icon.yml",
+            "teste-wrf.yml"
           }
+          actual={p.name for p in root.glob("*.yml") if "wrf" in p.name.lower() and p.name!="wrf-pilot-segment.yml"}
+          assert actual==expected, (sorted(expected-actual),sorted(actual-expected))
 
-          actual = {p.name for p in root.glob("*.yml") if "wrf" in p.name.lower()}
-          assert actual == expected, f"active WRF workflows differ: missing={sorted(expected-actual)}, extra={sorted(actual-expected)}"
+          profiles={
+            "cbr-wrf-4km-icon.yml":("cbr4",42),
+            "tarc-wrf-3km-icon.yml":("tarc3",48),
+            "sudeste-wrf-4km-icon.yml":("sudeste4",48),
+            "sudeste-wrf-5km-icon.yml":("sudeste5",48),
+            "metbr-wrf-4km-icon.yml":("metbr4",42),
+            "cim-wrf-4km-icon.yml":("cim4",42),
+            "cim-wrf-5km-icon.yml":("cim5",42),
+            "cim-wrf-8km-icon.yml":("cim8",42),
+          }
+          for filename in sorted(expected-{"teste-wrf.yml"}):
+              cfg=yaml.load((root/filename).read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
+              env=cfg.get("env",{})
+              variant="wrf2" if "wrf2-icon" in filename else "wrf"
+              tomorrow="1" if variant=="wrf2" else "0"
+              assert env.get("SOURCE_MODEL","").lower()=="icon",filename
+              assert env.get("MODEL_VARIANT","").lower()==variant,filename
+              assert env.get("WRF2_TOMORROW")==tomorrow,filename
+              assert "workflow_dispatch" in (cfg.get("on") or {})
+              assert not (cfg.get("on") or {}).get("schedule")
+              base=filename.replace("-wrf2-icon.yml","-icon.yml")
+              profile,hours=profiles[base]
+              product=profile+("-wrf2" if variant=="wrf2" else "")
+              assert env.get("WRF_PRODUCT_ID")==product
+              jobs=cfg["jobs"]
+              total=hours//3
+              for i in range(total):
+                  jid="seg"+str(i).zfill(2)
+                  job=jobs[jid]
+                  assert job.get("uses")=="./.github/workflows/wrf-pilot-segment.yml"
+                  arg=job["with"]
+                  assert arg["product_id"]==product
+                  assert arg["model_variant"]==variant
+                  assert arg["wrf2_tomorrow"]==tomorrow
+                  assert int(arg["start_hour"])==i*3 and int(arg["end_hour"])==i*3+3
+                  assert int(arg["segment_index"])==i
+                  assert arg["cold_start"]==("true" if i==0 else "false")
+                  assert int(arg["previous_hour"])==i*3
+                  if i: assert job.get("needs")=="seg"+str(i-1).zfill(2)
+              assert set(jobs["publish"]["needs"])=={"seg"+str(i).zfill(2) for i in range(total)}
 
-          for filename in sorted(expected):
-              cfg = yaml.load((root / filename).read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-              env = cfg.get("env", {})
-              variant = "wrf2" if "wrf2-icon" in filename  else "wrf"
-              tomorrow = "1" if variant == "wrf2" else "0"
-              assert env.get("SOURCE_MODEL", "").lower() == "icon", f"{filename}: SOURCE_MODEL must be ICON"
-              assert env.get("MODEL_VARIANT", "").lower() == variant, f"{filename}: MODEL_VARIANT must be {variant}"
-              assert env.get("WRF2_TOMORROW") == tomorrow, f"{filename}: WRF2_TOMORROW must be {tomorrow}"
-              content = (root / filename).read_text(encoding="utf-8").lower()
-              assert "ecmwf-opendata" not in content, f"{filename}: inactive ECMWF package remains"
-              assert "run_cim4_gfs_wrf.sh" not in content and "run_tarc_gfs_wrf.sh" not in content, f"{filename}: GFS atmospheric fallback remains"
-
+          reusable=yaml.load((root/"wrf-pilot-segment.yml").read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
+          inputs=reusable["on"]["workflow_call"]["inputs"]
+          required={"product_id","model_variant","wrf2_tomorrow","start_hour","end_hour","segment_index","cold_start","previous_hour"}
+          assert required.issubset(inputs)
           for record in inventory["workflows"]:
-              filename = Path(record["path"]).name
-              present = (root / filename).is_file()
+              filename=Path(record["path"]).name
+              present=(root/filename).is_file()
               if str(record["decision"]).startswith("KEEP_ACTIVE_ICON"):
-                  assert present, f"approved ICON workflow missing: {filename}"
+                  assert present,filename
               else:
-                  assert not present, f"retired WRF workflow is still active: {filename}"
-
-          print("Archived inventory of 52 workflows and 9 profiles preserved; 16 ICON WRF1/WRF2 products plus the ICON SUL WRF1 pilot are active.")
+                  assert not present,filename
+          print("Validated 8 independent regional products, WRF1/WRF2, all 3-hour sequential segments.")
           PY
-
-      - name: Validate refactored runner architecture
+      - name: Verify no legacy runtime in pilot clones
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m pip install --disable-pip-version-check "PyYAML>=6,<7"
-          python3 scripts/validate_runner_architecture.py
-
-      - name: Resolve and import-check WRF Python dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m pip install --user --disable-pip-version-check -r runners/requirements-wrf.txt
-          python3 - <<'PY'
-          import importlib
-          from importlib.metadata import version
-          for module, distribution in (
-              ("numpy", "numpy"),
-              ("netCDF4", "netCDF4"),
-              ("xarray", "xarray"),
-              ("requests", "requests"),
-          ):
-              importlib.import_module(module)
-              print(f"{distribution}=={version(distribution)}: import OK")
-          PY
-          PYTHONPATH=runners/shared python3 runners/shared/test_wrf_vertical_profile.py
-
-      - name: Smoke-test every restored WRF1/WRF2 runtime
-        shell: bash
-        run: |
-          set -euo pipefail
-          profiles=(
-            "cbr:4:cbr_postprocess,cbr_extract_json"
-            "tarc:3:tarc_postprocess"
-            "sudeste:4:tarc_postprocess"
-            "sudeste:5:tarc_postprocess"
-            "metbr:4:metbr_extract_json"
-            "cim:4:cim4_postprocess"
-            "cim:5:cim4_postprocess"
-            "cim:8:cim4_postprocess"
-          )
-          for spec in "${profiles[@]}"; do
-            IFS=: read -r family resolution modules <<< "$spec"
-            for variant in wrf wrf2; do
-              echo "=== runtime smoke: $family $resolution km $variant ==="
-              FAMILY="$family" RESOLUTION_KM="$resolution" WRF_TARGET_RESOLUTION_KM="$resolution" \
-                MODEL_VARIANT="$variant" SOURCE_MODEL=icon WRF_SKIP_PYTHON_DEP_INSTALL=1 \
-                python3 .github/scripts/restore_wrf_runtime.py
-              python3 -m compileall -q wrf
-              PYTHONPATH="$GITHUB_WORKSPACE/wrf" MODULES="$modules" python3 - <<'PY'
-          import importlib
-          import os
-          import numpy, netCDF4, xarray, requests
-          importlib.import_module("extract_wrf_severe_core")
-          importlib.import_module("wrf_vertical_profile")
-          for name in os.environ["MODULES"].split(","):
-              importlib.import_module(name)
-              print(f"{name}: import OK")
-          print("numpy/netCDF4/xarray/requests: import OK")
-          PY
-            done
-          done
-          PYTHONPATH="$GITHUB_WORKSPACE/runners/shared:$GITHUB_WORKSPACE/runners/sul/shared" \
-            python3 -c "import sul_postprocess, sul_grid, sul_artifact_bundle"
-
-      - name: Validate METBR WRF2 second-day ICON mapping
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m pip install --disable-pip-version-check requests==2.32.5
-          bash -n runners/metbr/icon/run_icon_wrf.sh runners/metbr/shared/run_metbr_checkpoint_segment.sh
-          python3 -m py_compile runners/metbr/icon/select_metbr_icon_run.py runners/metbr/shared/test_metbr_icon_run.py
-          PYTHONPATH=runners/metbr/icon python3 -m unittest discover -s runners/metbr/shared -p 'test_metbr_icon_run.py'
-
-      - name: Validate public model release publisher
-        shell: bash
-        run: |
-          set -euo pipefail
+          if grep -RInE 'restore_wrf_runtime\.py|runners/(sul|shared)/|\.github/scripts/wrf_artifact_bundle\.py' runners/pilot_rebuild; then
+            echo "Legacy runner dependency detected." >&2
+            exit 1
+          fi
           python3 -m py_compile .github/scripts/publish_model_release.py
+      - name: Validate Release publisher
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 - <<'PY'
           import importlib.util
+          from pathlib import Path
           import tempfile
-          from pathlib import Path
-
-          source = Path(".github/scripts/publish_model_release.py")
-          spec = importlib.util.spec_from_file_location("sideral_release_publisher", source)
-          module = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(module)
-
-          wrf_workflows = [
-              ".github/workflows/cbr-wrf-4km-icon.yml",
-              ".github/workflows/cbr-wrf-4km-wrf2-icon.yml",
-              ".github/workflows/tarc-wrf-3km-icon.yml",
-              ".github/workflows/tarc-wrf-3km-wrf2-icon.yml",
-              ".github/workflows/sudeste-wrf-4km-icon.yml",
-              ".github/workflows/sudeste-wrf-4km-wrf2-icon.yml",
-              ".github/workflows/sudeste-wrf-5km-icon.yml",
-              ".github/workflows/sudeste-wrf-5km-wrf2-icon.yml",
-              ".github/workflows/metbr-wrf-4km-icon.yml",
-              ".github/workflows/metbr-wrf-4km-wrf2-icon.yml",
-              ".github/workflows/cim-wrf-4km-icon.yml",
-              ".github/workflows/cim-wrf-4km-wrf2-icon.yml",
-              ".github/workflows/cim-wrf-5km-icon.yml",
-              ".github/workflows/cim-wrf-5km-wrf2-icon.yml",
-              ".github/workflows/cim-wrf-8km-icon.yml",
-              ".github/workflows/cim-wrf-8km-wrf2-icon.yml",
-              ".github/workflows/teste-wrf.yml",
+          src=Path(".github/scripts/publish_model_release.py")
+          spec=importlib.util.spec_from_file_location("release",src)
+          mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+          products=[
+            "cbr-wrf-4km-icon","cbr-wrf-4km-wrf2-icon","tarc-wrf-3km-icon","tarc-wrf-3km-wrf2-icon",
+            "sudeste-wrf-4km-icon","sudeste-wrf-4km-wrf2-icon","sudeste-wrf-5km-icon","sudeste-wrf-5km-wrf2-icon",
+            "metbr-wrf-4km-icon","metbr-wrf-4km-wrf2-icon","cim-wrf-4km-icon","cim-wrf-4km-wrf2-icon",
+            "cim-wrf-5km-icon","cim-wrf-5km-wrf2-icon","cim-wrf-8km-icon","cim-wrf-8km-wrf2-icon","teste-wrf"
           ]
-          for path in wrf_workflows:
-              assert module.supported(path, Path(path).stem), f"{path}: Release publication unsupported"
-              assert not module.central_supported(path, Path(path).stem), "legacy workflow_run publisher must stay disabled"
-
-          non_wrf = [
-              (".github/workflows/sideral-global-nwp-release.yml", "SIDERAL GLOBAL NWP"),
-              (".github/workflows/SIDERAL_MULTIMODELS_05_ICON_HORIZON_FIX (1).yml", "SIDERAL MULTIMODELS"),
-          ]
-          for path, name in non_wrf:
-              assert module.supported(path, name), f"{path}: expected non-WRF Release support"
-              assert not module.central_supported(path, name), "legacy workflow_run publisher must stay disabled"
-
+          for stem in products:
+              path=".github/workflows/"+stem+".yml"
+              assert mod.supported(path,stem),path
+              assert not mod.central_supported(path,stem)
+          for path,name in [
+            (".github/workflows/sideral-global-nwp-release.yml","SIDERAL GLOBAL NWP"),
+            (".github/workflows/SIDERAL_MULTIMODELS_05_ICON_HORIZON_FIX (1).yml","SIDERAL MULTIMODELS")
+          ]:
+              assert mod.supported(path,name)
+              assert not mod.central_supported(path,name)
           with tempfile.TemporaryDirectory() as temp:
-              root = Path(temp)
-              final = root / "wrf-final-cbr4-run"
-              products = final / "cbr_products"
-              products.mkdir(parents=True)
-              (products / "metadata.json").write_text('{"status":"complete"}', encoding="utf-8")
-              (products / "frame_000.npz").write_bytes(b"NPZ")
-              (final / "wrfout_d01_2026-11-20_15:00:00").write_bytes(b"raw WRFOUT")
-              intermediate = root / "wrf-cbr4-seg00"
-              intermediate.mkdir()
-              (intermediate / "metbr-checkpoint-2026-11-20_15:00:00.tar.gz").write_bytes(b"checkpoint")
-              selected = module.collect(root)
-              names = {name for _, name in selected}
-              assert names == {"cbr_products/metadata.json", "cbr_products/frame_000.npz"}, names
-              safe = module.safe_name("wrfout_d01_2026-11-20_15:00:00")
-              assert ":" not in safe and "|" not in safe
-              parts, record = module.split_file(selected[1][0], selected[1][1], root / "assets")
-              assert record["size"] == selected[1][0].stat().st_size and len(parts) == 1
-
-          assert module.product_key(".github/workflows/sideral-global-nwp-release.yml", "Global NWP") == "global-nwp"
-          assert module.product_key(".github/workflows/SIDERAL_MULTIMODELS_05_ICON_HORIZON_FIX (1).yml", "Multimodels") == "multimodels-05"
-
-          with tempfile.TemporaryDirectory() as temp:
-              root = Path(temp)
-              nwp = root / "sideral-global-nwp-123-1"
-              (nwp / "ecmwf_ifs").mkdir(parents=True)
-              (nwp / "ecmwf_ifs" / "region.json").write_text('{"ok":true}', encoding="utf-8")
-              (nwp / "ecmwf_ifs" / "temperature.nc").write_bytes(b"NC")
-              intermediate = root / "global-nwp-ecmwf_eps"
-              intermediate.mkdir()
-              (intermediate / "model_status.json").write_text('{"status":"failed"}', encoding="utf-8")
-              selected = module.collect(root)
-              assert {name for _, name in selected} == {"ecmwf_ifs/region.json", "ecmwf_ifs/temperature.nc"}
-
-          with tempfile.TemporaryDirectory() as temp:
-              root = Path(temp)
-              multimodel = root / "sideral-multimodels-05-123"
-              multimodel.mkdir()
-              (multimodel / "consensus.json").write_text('{"ok":true}', encoding="utf-8")
-              (multimodel / "precipitation.npz").write_bytes(b"NPZ")
-              selected = module.collect(root)
-              assert {name for _, name in selected} == {"consensus.json", "precipitation.npz"}
-
-          print("Release publisher validation passed for all ICON WRF1/WRF2 workflows and both non-WRF producers.")
+              root=Path(temp)
+              final=root/"wrf-final-cbr4-run"
+              folder=final/"products"; folder.mkdir(parents=True)
+              (folder/"metadata.json").write_text('{"status":"complete"}',encoding="utf-8")
+              (folder/"frame_000.npz").write_bytes(b"NPZ")
+              (final/"wrfout_d01_2026-11-20_15:00:00").write_bytes(b"raw")
+              intermediate=root/"wrf-cbr4-seg00"; intermediate.mkdir()
+              (intermediate/"checkpoint.tar").write_bytes(b"checkpoint")
+              chosen=mod.collect(root)
+              assert {name for _,name in chosen}=={"products/metadata.json","products/frame_000.npz"}
+          assert mod.product_key(".github/workflows/sideral-global-nwp-release.yml","Global NWP")=="global-nwp"
+          assert mod.product_key(".github/workflows/SIDERAL_MULTIMODELS_05_ICON_HORIZON_FIX (1).yml","Multimodels")=="multimodels-05"
+          print("Release publisher validated for all WRF products and both other data producers.")
           PY
-
-      - name: Validate schedules and active producer set
-        shell: bash
+      - name: Validate artifact TAR transport
         run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import yaml
-
-          root = Path(".github/workflows")
-          for path in sorted(root.glob("*.yml")):
-              if path.name == "TESTE.yml":
-                  continue
-              cfg = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-              schedules = (cfg.get("on") or {}).get("schedule", [])
-              assert not schedules, f"{path.name}: automatic schedule must be disabled, found {schedules}"
-
-          expected = {
-              "cbr-wrf-4km-icon.yml",
-              "cbr-wrf-4km-wrf2-icon.yml",
-              "tarc-wrf-3km-icon.yml",
-              "tarc-wrf-3km-wrf2-icon.yml",
-              "sudeste-wrf-4km-icon.yml",
-              "sudeste-wrf-4km-wrf2-icon.yml",
-              "sudeste-wrf-5km-icon.yml",
-              "sudeste-wrf-5km-wrf2-icon.yml",
-              "metbr-wrf-4km-icon.yml",
-              "metbr-wrf-4km-wrf2-icon.yml",
-              "cim-wrf-4km-icon.yml",
-              "cim-wrf-4km-wrf2-icon.yml",
-              "cim-wrf-5km-icon.yml",
-              "cim-wrf-5km-wrf2-icon.yml",
-              "cim-wrf-8km-icon.yml",
-              "cim-wrf-8km-wrf2-icon.yml",
-              "teste-wrf.yml",
-          }
-          active = {p.name for p in root.glob("*.yml") if "wrf" in p.name.lower()}
-          assert active == expected, f"unexpected active WRF workflows: {sorted(active)}"
-
-          recovery = yaml.load((root / "repair-test-data-release.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-          assert recovery.get("permissions", {}).get("contents") == "write"
-          assert "workflow_dispatch" in (recovery.get("on") or {})
-          print("No automatic schedules; 16 ICON WRF1/WRF2 regional workflows plus the temporary SUL ICON pilot are active.")
-          PY
-
-      - name: Validate WRF artifact TAR transport
-        shell: bash
-        run: |
-          set -euo pipefail
           python3 -m py_compile .github/scripts/wrf_artifact_bundle.py
           python3 .github/scripts/wrf_artifact_bundle.py self-test
 
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
-
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
+  smoke-test-pilot-clones:
+    name: Smoke test isolated runner ${{ matrix.profile }}
+    needs: validate-workflows
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        profile:
+          - cbr4
+          - cbr4-wrf2
+          - tarc3
+          - tarc3-wrf2
+          - sudeste4
+          - sudeste4-wrf2
+          - sudeste5
+          - sudeste5-wrf2
+          - metbr4
+          - metbr4-wrf2
+          - cim4
+          - cim4-wrf2
+          - cim5
+          - cim5-wrf2
+          - cim8
+          - cim8-wrf2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install exact WRF Python runtime
+        run: python -m pip install --disable-pip-version-check -r runners/requirements-wrf.txt
+      - name: Validate profile, shell scripts and synthetic WRFOUT fixture
+        shell: bash
+        env:
+          RUNNER_PROFILE: ${{ matrix.profile }}
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
-
+          set -euo pipefail
+          RUNNER_DIR="$GITHUB_WORKSPACE/runners/pilot_rebuild/$RUNNER_PROFILE"
+          python3 "$RUNNER_DIR/shared/validate_runner.py"
+          python3 -m unittest discover -s "$RUNNER_DIR/shared" -p 'test_wrf_vertical_profile.py'

@@ -34,7 +34,7 @@ def checkpoint(args):
     fixed=[root/f"{p}-namelist.input",root/f"{p}-boundary-{res}km-wrfbdy_d01",root/f"{p}-run.env"]
     missing=[x.name for x in fixed if not x.is_file() or x.stat().st_size==0]
     if missing: raise RuntimeError("arquivos obrigatórios ausentes: "+", ".join(missing))
-    out=root/f"{p}-checkpoint-f{end:03d}.tar"
+    out=root/f"{p}-checkpoint-f{end}.tar"
     with tarfile.open(out,"w",format=tarfile.PAX_FORMAT) as tf:
         for x in files+fixed: tf.add(x,arcname=x.name,recursive=False)
     with tarfile.open(out,"r:") as tf: safe_members(tf)
