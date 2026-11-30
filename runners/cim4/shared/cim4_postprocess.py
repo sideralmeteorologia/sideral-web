@@ -19,6 +19,7 @@ from extract_wrf_severe_core import (
     METHODS as SEVERE_METHODS,
     compute as compute_severe,
 )
+from wrf_vertical_profile import write_profile_outputs
 from netCDF4 import Dataset
 
 EPS = 0.622
@@ -79,6 +80,9 @@ def main():
     dy_m = int(os.environ.get("WRF_DY_METERS", str(resolution_km * 1000)))
     model_label = f"CIM WRF{'2' if is_wrf2 else ''} {resolution_km} KM"
     model_key = f"cim_wrf{'2' if is_wrf2 else ''}_{resolution_km}km"
+    if out.name == "cim4_products_0":
+        first_wrfout = sorted(args.files)[0]
+        write_profile_outputs(first_wrfout, out, model_label, model_key, "wrf2" if is_wrf2 else "wrf", resolution_km)
 
     for path in sorted(args.files):
         with Dataset(path) as ds:
