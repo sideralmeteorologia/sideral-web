@@ -132,8 +132,7 @@ jobs:
         run: |
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -274,8 +273,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -417,8 +415,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -560,8 +557,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -703,8 +699,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -846,8 +841,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -989,8 +983,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -1132,8 +1125,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -1275,8 +1267,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -1418,8 +1409,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -1561,8 +1551,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -1704,8 +1693,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -1847,8 +1835,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
@@ -1990,8 +1977,7 @@ jobs:
           set -euo pipefail
           source wrf/ensure_eccodes_tools.sh
           command -v shellcheck >/dev/null || { echo "ShellCheck não disponível na imagem runner" >&2; exit 1; }
-          python -m pip install --upgrade pip
-          python -m pip install 'numpy==1.26.4' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027' 'scipy>=1.11,<2' 'requests>=2.31' 
+          python3 -c "import numpy, netCDF4, xarray, requests" 
 
       - name: Validate CIM 5 km runner scripts
         shell: bash
