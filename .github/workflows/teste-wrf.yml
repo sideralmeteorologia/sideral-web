@@ -52,7 +52,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install Python dependencies
-        run: python -m pip install --disable-pip-version-check requests 'numpy>=1.26,<3' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027'
+        run: python -m pip install --disable-pip-version-check -r runners/requirements-wrf.txt
       - name: Validate isolated runner
         shell: bash
         run: |
