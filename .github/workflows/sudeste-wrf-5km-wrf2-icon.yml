@@ -65,10 +65,6 @@ jobs:
           chmod +x wrf/run_tarc_checkpoint_segment.sh
           mkdir -p "$(dirname 'wrf/run_tarc_icon_wrf.sh')"
           chmod +x wrf/run_tarc_icon_wrf.sh
-          mkdir -p "$(dirname 'wrf/run_tarc_ecmwf_wrf.sh')"
-          chmod +x wrf/run_tarc_ecmwf_wrf.sh
-          mkdir -p "$(dirname 'wrf/run_tarc_gfs_wrf.sh')"
-          chmod +x wrf/run_tarc_gfs_wrf.sh
           mkdir -p "$(dirname 'wrf/run_tarc_restart_segment.sh')"
           chmod +x wrf/run_tarc_restart_segment.sh
           mkdir -p "$(dirname 'wrf/run_tarc_wrf_with_source.sh')"
@@ -77,8 +73,6 @@ jobs:
           chmod +x wrf/prepare_restart_segment.py
           mkdir -p "$(dirname 'wrf/ensure_eccodes_tools.sh')"
           chmod +x wrf/ensure_eccodes_tools.sh
-          mkdir -p "$(dirname 'wrf/fetch_ecmwf_wrf_input.py')"
-          chmod +x wrf/fetch_ecmwf_wrf_input.py
           mkdir -p "$(dirname 'wrf/fetch_gfs_land_support.py')"
           chmod +x wrf/fetch_gfs_land_support.py
           mkdir -p "$(dirname 'wrf/fetch_icon_wrf_step.py')"
@@ -91,8 +85,6 @@ jobs:
           chmod +x wrf/tarc_variable_catalog.json
           mkdir -p "$(dirname 'wrf/extract_wrf_severe_core.py')"
           chmod +x wrf/extract_wrf_severe_core.py
-          mkdir -p "$(dirname 'wrf/Vtable.ECMWF_OPEN')"
-          chmod +x wrf/Vtable.ECMWF_OPEN
           mkdir -p "$(dirname 'wrf/Vtable.GFS_SOIL')"
           chmod +x wrf/Vtable.GFS_SOIL
           mkdir -p "$(dirname 'wrf/Vtable.ICONp')"
@@ -122,16 +114,28 @@ jobs:
           d['e_we'],d['e_sn']=expected
           d['dx_m']=km*1000; d['dy_m']=km*1000
           m['resolutionKm']=km
-          m['model']=f'WRF SIDERAL {km} KM SUDESTE'
-          m['modelKey']=f'sideral_wrf_{km}km_sudeste'
+          variant=os.environ.get('MODEL_VARIANT','wrf')
+          suffix='2' if variant=='wrf2' else ''
+          m['model']=f'WRF SIDERAL{suffix} {km} KM SUDESTE'
+          m['modelKey']=f'sideral_wrf{suffix}_{km}km_sudeste'
+          m['modelVariant']=variant
+          m['sourceModel']='ICON'
+          m['severe_diagnostics']=[
+             'stp','scp','srh01','srh03','bulkShear06','effectiveBulkShear','lclHeight','cin',
+             'sbcape','mlcape','mucapeWrf2','pwat','thetaE850','thetaEAdvection','wind850','wind500',
+             'vorticity500','omega700','mslp','thickness','dewpoint2m','kIndex','totalTotals',
+             'wind10mMax','windGust10m','updraftHelicityMax','updraftVelocityMax','downdraftVelocityMax',
+             'columnMeanVerticalVelocity','hourlyMeanVerticalVelocity','graupelColumnMax',
+             'graupelColumnIntegral','hailDiameterLowestLevelMax','hailDiameterColumnMax','reflectivityColumnMax'
+          ]
           p.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           PY
       - name: Validate embedded Sudeste scripts
         shell: bash
         run: |
           set -euo pipefail
-          bash -n wrf/run_tarc_checkpoint_segment.sh wrf/run_tarc_icon_wrf.sh wrf/run_tarc_ecmwf_wrf.sh wrf/run_tarc_gfs_wrf.sh wrf/run_tarc_restart_segment.sh wrf/run_tarc_wrf_with_source.sh
-          python3 -m py_compile wrf/prepare_restart_segment.py wrf/fetch_ecmwf_wrf_input.py wrf/fetch_gfs_land_support.py wrf/fetch_icon_wrf_step.py wrf/select_tarc_icon_run.py wrf/tarc_postprocess.py wrf/extract_wrf_severe_core.py
+          bash -n wrf/run_tarc_checkpoint_segment.sh wrf/run_tarc_icon_wrf.sh   wrf/run_tarc_restart_segment.sh wrf/run_tarc_wrf_with_source.sh
+          python3 -m py_compile wrf/prepare_restart_segment.py  wrf/fetch_gfs_land_support.py wrf/fetch_icon_wrf_step.py wrf/select_tarc_icon_run.py wrf/tarc_postprocess.py wrf/extract_wrf_severe_core.py
       - name: Cache Sudeste code only
         uses: actions/cache@v4
         with:
@@ -139,26 +143,6 @@ jobs:
           key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
       - name: Expose WRF helper adapter to PATH
         run: echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -180,7 +164,7 @@ jobs:
           grep -Fq 'if [[ "${WRF_BOUNDARY_ONLY:-0}" == "1" ]]; then' wrf/run_tarc_wrf_with_source.sh || { echo "ERRO: guarda de boundary-only ausente." >&2; exit 1; }
           grep -Fq -- '--start-hour "$WRF_START_HOUR" --max-hour "$BOUNDARY_END_HOUR"' wrf/run_tarc_wrf_with_source.sh || { echo "ERRO: suporte de solo ainda baixa horas repetidas." >&2; exit 1; }
           grep -Fq 'p.add_argument("--start-hour", type=int, default=0' wrf/fetch_gfs_land_support.py || { echo "ERRO: seletor de horas GFS ausente." >&2; exit 1; }
-          python3 -m py_compile wrf/fetch_icon_wrf_step.py wrf/fetch_ecmwf_wrf_input.py wrf/select_tarc_icon_run.py wrf/fetch_gfs_land_support.py wrf/extract_wrf_severe_core.py wrf/extract_wrf_severe.py wrf/tarc_postprocess.py
+          python3 -m py_compile wrf/fetch_icon_wrf_step.py  wrf/select_tarc_icon_run.py wrf/fetch_gfs_land_support.py wrf/extract_wrf_severe_core.py wrf/extract_wrf_severe.py wrf/tarc_postprocess.py
           echo "ShellCheck e sintaxe Python dos fallbacks validados."
       - name: Executar F000-F003
         env:
@@ -267,26 +251,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -389,26 +353,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -511,26 +455,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -633,26 +557,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -755,26 +659,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -877,26 +761,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -999,26 +863,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -1121,26 +965,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -1243,26 +1067,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -1365,26 +1169,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -1487,26 +1271,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -1609,26 +1373,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -1731,26 +1475,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -1853,26 +1577,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -1975,26 +1679,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
-      - name: Configure Python for ECMWF Open Data
-        if: ${{ 'icon' == 'ecmwf' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install and verify ECMWF Open Data client
-        if: ${{ 'icon' == 'ecmwf' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Instala em diretorio fixo exportado via PYTHONPATH para qualquer python3.
-          DEPS="$RUNNER_TEMP/ecmwf-pydeps"
-          python -m pip install --disable-pip-version-check --upgrade --target "$DEPS" 'ecmwf-opendata==0.3.34' 'requests>=2.31'
-          echo "PYTHONPATH=$DEPS${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          export PYTHONPATH="$DEPS${PYTHONPATH:+:$PYTHONPATH}"
-          python -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em python')"
-          for PYBIN in python3 /usr/bin/python3; do
-            command -v "$PYBIN" >/dev/null 2>&1 || continue
-            "$PYBIN" -c "from ecmwf.opendata import Client; print('ECMWF Open Data client OK em $PYBIN')" || echo "AVISO: $PYBIN nao importa ecmwf.opendata"
-          done
       - name: Pré-validar scripts Bash e ShellCheck
         shell: bash
         run: |
@@ -2153,7 +1837,7 @@ jobs:
           python -m pip install --disable-pip-version-check 'numpy>=2.0,<3' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027'
       - name: Gerar produtos principais
         env:
-          WRF_PRODUCT_MODEL: "WRF SIDERAL 5 KM 2 SUDESTE"
+          WRF_PRODUCT_MODEL: "WRF SIDERAL WRF2 5 KM SUDESTE"
         run: |
           python wrf/tarc_postprocess.py tarc_all_wrfout/wrfout_d01_* --output-dir tarc_products
           test -s tarc_products/metadata.json
@@ -2173,23 +1857,23 @@ jobs:
           set -euo pipefail
           mkdir -p wrf
           if [[ ! -s wrf/extract_wrf_severe.py ]]; then
-            install -m 0644 runners/cim5/shared/extract_wrf_severe.py wrf/extract_wrf_severe.py
+            test -s wrf/extract_wrf_severe.py
           fi
           if [[ ! -s wrf/extract_wrf_severe_core.py ]]; then
-            install -m 0644 runners/cim5/shared/extract_wrf_severe_core.py wrf/extract_wrf_severe_core.py
+            test -s wrf/extract_wrf_severe_core.py
           fi
           python3 -m py_compile wrf/extract_wrf_severe.py wrf/extract_wrf_severe_core.py
       - name: Gerar diagnósticos severos
         env:
           WRF_DX_METERS: '5000'
-          WRF_PRODUCT_LABEL: "WRF SIDERAL 5 KM 2 SUDESTE ICON"
+          WRF_PRODUCT_LABEL: "WRF SIDERAL WRF2 5 KM SUDESTE ICON"
         run: |
           python wrf/extract_wrf_severe.py --run-dir tarc_all_wrfout --run-env tarc-run.env --output-dir tarc_severe --grid-x "$WRF_E_WE" --grid-y "$WRF_E_SN" --model "${SOURCE_MODEL:-icon}" --interval-hours 3 --expected-start 0 --expected-end 48
           test -s tarc_severe/metadata.json
           test -s tarc_severe/diagnostics.json
       - name: Validar grade e produtos
         env:
-          WRF_PRODUCT_MODEL: "WRF SIDERAL 5 KM 2 SUDESTE"
+          WRF_PRODUCT_MODEL: "WRF SIDERAL WRF2 5 KM SUDESTE"
         run: |
           python - <<'PY'
           import json, pathlib, os

@@ -69,8 +69,8 @@ copy_diag(){
 trap copy_diag EXIT
 
 case "$SOURCE_MODEL" in
-  icon|ecmwf) ;;
-  *) echo "SOURCE_MODEL invalido: $SOURCE_MODEL" >&2; exit 2 ;;
+  icon) ;;
+  *) echo "SOURCE_MODEL inválido: $SOURCE_MODEL (somente ICON)" >&2; exit 2 ;;
 esac
 
 log "Copiando atmosfera ${SOURCE_MODEL^^}"

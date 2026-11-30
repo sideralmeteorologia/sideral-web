@@ -16,6 +16,11 @@ def main() -> None:
     seen = set()
     summaries = []
     products = {}
+    severe_methods = {}
+    severe_counts = {}
+    severe_total_frames = 0
+    source_models = set()
+    variants = set()
     for index in (0, 1):
         folder = root / f"segment-{index:02d}"
         metadata_path = folder / f"sul-products-{index}.json"
@@ -30,6 +35,14 @@ def main() -> None:
         staggered_grid = domain.get("staggeredGrid") or {}
         if (int(mass_grid.get("west_east",-1)), int(mass_grid.get("south_north",-1))) != (270,334): raise SystemExit("Segmento " + str(index) + ": grade de massa incorreta: " + repr(mass_grid))
         if (int(staggered_grid.get("west_east_stag",-1)), int(staggered_grid.get("south_north_stag",-1))) != (271,335): raise SystemExit("Segmento " + str(index) + ": grade escalonada incorreta: " + repr(staggered_grid))
+        source_models.add(str(meta.get("sourceModel", "ICON")).upper())
+        variants.add(str(meta.get("modelVariant", "wrf")).lower())
+        severe = meta.get("severeDiagnostics") or {}
+        severe_total_frames += len(meta.get("frames") or [])
+        severe_methods.update(severe.get("methods") or {})
+        for field, status in (severe.get("fields") or {}).items():
+            entry = severe_counts.setdefault(field, {"availableFrames": 0, "method": status.get("method")})
+            entry["availableFrames"] += int(status.get("availableFrames", 0))
         frames = meta.get("frames")
         if not isinstance(frames,list) or not frames: raise SystemExit("Segmento " + str(index) + ": frames ausentes")
         for frame in frames:
@@ -55,7 +68,25 @@ def main() -> None:
         products.update(meta.get("products") or {})
     if len(frames_out) < 5: raise SystemExit("Poucos frames publicados: " + str(len(frames_out)))
     frames_out.sort(key=lambda item: str(item["time"]))
-    data = {"model":"WRF SIDERAL SUL 4 KM","modelKey":"sideral_wrf_4km_sul","resolutionKm":4,"sourceModel":"GFS","projection":"WRF Lambert","nativeReflectivity":"REFL_10CM","reflectivitySource":"REFL_10CM","nativeGrid":True,"temporalResolutionMinutes":60,"forecastHours":6,"frameCount":len(frames_out),"frames":frames_out,"segments":summaries,"domain":{"e_we":271,"e_sn":335,"dx_m":4000,"dy_m":4000,"massGrid":{"west_east":270,"south_north":334},"staggeredGrid":{"west_east_stag":271,"south_north_stag":335},"approxLon":[-59,-48],"approxLat":[-34,-22],"centerLat":-28,"centerLon":-53.5},"products":products}
+    if source_models != {"ICON"}:
+        raise SystemExit("Fonte atmosférica inesperada nos segmentos SUL: " + repr(sorted(source_models)))
+    if len(variants) != 1:
+        raise SystemExit("Variantes WRF divergentes nos segmentos SUL: " + repr(sorted(variants)))
+    variant = next(iter(variants))
+    severe_metadata = {
+        "status": "available" if any(v["availableFrames"] for v in severe_counts.values()) else "unavailable",
+        "fields": {
+            name: {
+                "status": "available" if data["availableFrames"] else "unavailable",
+                "availableFrames": data["availableFrames"],
+                "totalFrames": severe_total_frames,
+                "method": data.get("method"),
+            } for name, data in severe_counts.items()
+        },
+        "methods": severe_methods,
+        "note": "Diagnósticos calculados somente onde os campos-fonte 3D existem; ausências não são convertidas em zero. GUST/WINDGUST permanece distinto de WSPD10MAX."
+    }
+    data = {"model":"WRF SIDERAL SUL 4 KM" + (" WRF2" if variant == "wrf2" else ""),"modelKey":"sideral_wrf2_4km_sul" if variant == "wrf2" else "sideral_wrf_4km_sul","modelVariant":variant,"resolutionKm":4,"sourceModel":"ICON","projection":"WRF Lambert","nativeReflectivity":"REFL_10CM","reflectivitySource":"REFL_10CM","nativeGrid":True,"temporalResolutionMinutes":60,"forecastHours":6,"frameCount":len(frames_out),"frames":frames_out,"segments":summaries,"domain":{"e_we":271,"e_sn":335,"dx_m":4000,"dy_m":4000,"massGrid":{"west_east":270,"south_north":334},"staggeredGrid":{"west_east_stag":271,"south_north_stag":335},"approxLon":[-59,-48],"approxLat":[-34,-22],"centerLat":-28,"centerLon":-53.5},"products":products,"severeDiagnostics":severe_metadata}
     (root / "metadata.json").write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print("JSON consolidado: " + str(len(frames_out)) + " frames, grade de massa 270x334, escalonada 271x335, DX/DY=4000 m")
 

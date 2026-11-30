@@ -60,34 +60,57 @@ jobs:
           assert len(inventory["workflows"]) == 52, "original WRF workflow inventory must remain complete"
           assert len(inventory["profiles"]) == 8, "all eight original domain profiles must remain archived"
 
-          expected = {
-              "cbr-wrf-4km-wrf2-icon.yml",
-              "cim-wrf-5km-wrf2-icon.yml",
-              "metbr-wrf-4km-wrf2-icon.yml",
-              "sudeste-wrf-4km-wrf2-icon.yml",
-              "sudeste-wrf-5km-wrf2-icon.yml",
-              "tarc-wrf-3km-wrf2-icon.yml",
-          }
+          expected = set([
+  'cbr-wrf-4km-icon.yml',
+  'cbr-wrf-4km-wrf2-icon.yml',
+  'tarc-wrf-3km-icon.yml',
+  'tarc-wrf-3km-wrf2-icon.yml',
+  'sudeste-wrf-4km-icon.yml',
+  'sudeste-wrf-4km-wrf2-icon.yml',
+  'sudeste-wrf-5km-icon.yml',
+  'sudeste-wrf-5km-wrf2-icon.yml',
+  'metbr-wrf-4km-icon.yml',
+  'metbr-wrf-4km-wrf2-icon.yml',
+  'cim-wrf-4km-icon.yml',
+  'cim-wrf-4km-wrf2-icon.yml',
+  'cim-wrf-5km-icon.yml',
+  'cim-wrf-5km-wrf2-icon.yml',
+  'cim-wrf-8km-icon.yml',
+  'cim-wrf-8km-wrf2-icon.yml',
+  'teste-wrf.yml'
+])
           actual = {p.name for p in root.glob("*.yml") if "wrf" in p.name.lower()}
           assert actual == expected, f"active WRF workflows differ: missing={sorted(expected-actual)}, extra={sorted(actual-expected)}"
 
-          for filename in expected:
+          for filename in sorted(expected):
               cfg = yaml.load((root / filename).read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
               env = cfg.get("env", {})
+              variant = "wrf2" if "wrf2-icon" in filename  else "wrf"
+              tomorrow = "1" if variant == "wrf2" else "0"
               assert env.get("SOURCE_MODEL", "").lower() == "icon", f"{filename}: SOURCE_MODEL must be ICON"
-              assert env.get("MODEL_VARIANT", "").lower() == "wrf2", f"{filename}: MODEL_VARIANT must be WRF2"
-              assert env.get("WRF2_TOMORROW") == "1", f"{filename}: WRF2_TOMORROW must be enabled"
+              assert env.get("MODEL_VARIANT", "").lower() == variant, f"{filename}: MODEL_VARIANT must be {variant}"
+              assert env.get("WRF2_TOMORROW") == tomorrow, f"{filename}: WRF2_TOMORROW must be {tomorrow}"
+              content = (root / filename).read_text(encoding="utf-8").lower()
+              assert "ecmwf-opendata" not in content, f"{filename}: inactive ECMWF package remains"
+              assert "run_cim4_gfs_wrf.sh" not in content and "run_tarc_gfs_wrf.sh" not in content, f"{filename}: GFS atmospheric fallback remains"
 
           for record in inventory["workflows"]:
               filename = Path(record["path"]).name
               present = (root / filename).is_file()
-              if record["decision"] == "KEEP_ACTIVE_ICON_WRF2":
-                  assert present, f"approved WRF2 ICON workflow missing: {filename}"
+              if str(record["decision"]).startswith("KEEP_ACTIVE_ICON"):
+                  assert present, f"approved ICON workflow missing: {filename}"
               else:
                   assert not present, f"retired WRF workflow is still active: {filename}"
 
-          print("52 original WRF workflows inventoried; exactly six ICON/WRF2 workflows remain active.")
+          print("Archived inventory preserved; 16 ICON WRF1/WRF2 regional products plus the ICON SUL WRF1 pilot are active.")
           PY
+
+      - name: Validate refactored runner architecture
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check "PyYAML>=6,<7"
+          python3 scripts/validate_runner_architecture.py
 
       - name: Validate METBR WRF2 second-day ICON mapping
         shell: bash
@@ -113,15 +136,26 @@ jobs:
           module = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(module)
 
-          wrf2_icon = [
+          wrf_workflows = [
+              ".github/workflows/cbr-wrf-4km-icon.yml",
               ".github/workflows/cbr-wrf-4km-wrf2-icon.yml",
-              ".github/workflows/cim-wrf-5km-wrf2-icon.yml",
-              ".github/workflows/metbr-wrf-4km-wrf2-icon.yml",
-              ".github/workflows/sudeste-wrf-4km-wrf2-icon.yml",
-              ".github/workflows/sudeste-wrf-5km-wrf2-icon.yml",
+              ".github/workflows/tarc-wrf-3km-icon.yml",
               ".github/workflows/tarc-wrf-3km-wrf2-icon.yml",
+              ".github/workflows/sudeste-wrf-4km-icon.yml",
+              ".github/workflows/sudeste-wrf-4km-wrf2-icon.yml",
+              ".github/workflows/sudeste-wrf-5km-icon.yml",
+              ".github/workflows/sudeste-wrf-5km-wrf2-icon.yml",
+              ".github/workflows/metbr-wrf-4km-icon.yml",
+              ".github/workflows/metbr-wrf-4km-wrf2-icon.yml",
+              ".github/workflows/cim-wrf-4km-icon.yml",
+              ".github/workflows/cim-wrf-4km-wrf2-icon.yml",
+              ".github/workflows/cim-wrf-5km-icon.yml",
+              ".github/workflows/cim-wrf-5km-wrf2-icon.yml",
+              ".github/workflows/cim-wrf-8km-icon.yml",
+              ".github/workflows/cim-wrf-8km-wrf2-icon.yml",
+              ".github/workflows/teste-wrf.yml",
           ]
-          for path in wrf2_icon:
+          for path in wrf_workflows:
               assert module.supported(path, Path(path).stem), f"{path}: Release publication unsupported"
               assert not module.central_supported(path, Path(path).stem), "legacy workflow_run publisher must stay disabled"
 
@@ -176,7 +210,7 @@ jobs:
               selected = module.collect(root)
               assert {name for _, name in selected} == {"consensus.json", "precipitation.npz"}
 
-          print("Release publisher validation passed for six WRF2 ICON workflows and both non-WRF producers.")
+          print("Release publisher validation passed for all ICON WRF1/WRF2 workflows and both non-WRF producers.")
           PY
 
       - name: Validate schedules and active producer set
@@ -196,12 +230,23 @@ jobs:
               assert not schedules, f"{path.name}: automatic schedule must be disabled, found {schedules}"
 
           expected = {
+              "cbr-wrf-4km-icon.yml",
               "cbr-wrf-4km-wrf2-icon.yml",
-              "cim-wrf-5km-wrf2-icon.yml",
-              "metbr-wrf-4km-wrf2-icon.yml",
-              "sudeste-wrf-4km-wrf2-icon.yml",
-              "sudeste-wrf-5km-wrf2-icon.yml",
+              "tarc-wrf-3km-icon.yml",
               "tarc-wrf-3km-wrf2-icon.yml",
+              "sudeste-wrf-4km-icon.yml",
+              "sudeste-wrf-4km-wrf2-icon.yml",
+              "sudeste-wrf-5km-icon.yml",
+              "sudeste-wrf-5km-wrf2-icon.yml",
+              "metbr-wrf-4km-icon.yml",
+              "metbr-wrf-4km-wrf2-icon.yml",
+              "cim-wrf-4km-icon.yml",
+              "cim-wrf-4km-wrf2-icon.yml",
+              "cim-wrf-5km-icon.yml",
+              "cim-wrf-5km-wrf2-icon.yml",
+              "cim-wrf-8km-icon.yml",
+              "cim-wrf-8km-wrf2-icon.yml",
+              "teste-wrf.yml",
           }
           active = {p.name for p in root.glob("*.yml") if "wrf" in p.name.lower()}
           assert active == expected, f"unexpected active WRF workflows: {sorted(active)}"
@@ -209,7 +254,7 @@ jobs:
           recovery = yaml.load((root / "repair-test-data-release.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
           assert recovery.get("permissions", {}).get("contents") == "write"
           assert "workflow_dispatch" in (recovery.get("on") or {})
-          print("No automatic schedules; six ICON/WRF2 workflows remain active.")
+          print("No automatic schedules; 16 ICON WRF1/WRF2 regional workflows plus the temporary SUL ICON pilot are active.")
           PY
 
       - name: Validate WRF artifact TAR transport

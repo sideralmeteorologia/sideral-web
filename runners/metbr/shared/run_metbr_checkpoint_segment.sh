@@ -12,7 +12,7 @@ WRF2_TOMORROW="${WRF2_TOMORROW:-0}"
 CHECKPOINT_TAG="${CHECKPOINT_TAG:?CHECKPOINT_TAG ausente}"
 mkdir -p "$INPUT"
 
-[[ "$SOURCE_MODEL" =~ ^(icon|ecmwf|gfs)$ ]] || { echo "SOURCE_MODEL inválido: $SOURCE_MODEL" >&2; exit 2; }
+[[ "$SOURCE_MODEL" == "icon" ]] || { echo "METBR usa somente ICON como fonte atmosférica" >&2; exit 2; }
 [[ "$MODEL_VARIANT" =~ ^(wrf|wrf2)$ ]] || { echo "MODEL_VARIANT inválido: $MODEL_VARIANT" >&2; exit 2; }
 [[ "$COLD_START" == 0 || "$COLD_START" == 1 ]] || { echo "COLD_START inválido" >&2; exit 2; }
 (( START_HOUR >= 0 && END_HOUR > START_HOUR && END_HOUR <= 42 )) || { echo "Segmento METBR inválido F${START_HOUR}-F${END_HOUR}" >&2; exit 2; }
@@ -60,36 +60,15 @@ PY
     )
     export RUN_DATE RUN_CYCLE FORCE_RUN_DATE="$RUN_DATE" FORCE_RUN_CYCLE="$RUN_CYCLE"
     echo "METBR WRF2: integracao iniciada para o segundo dia: $RUN_DATE $RUN_CYCLE Z"
-  elif [[ "$SOURCE_MODEL" == gfs ]]; then
-    RUN_DATE=""; RUN_CYCLE=""
-    while read -r DATE CYCLE; do
-      URL="https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.$DATE/$CYCLE/atmos/gfs.t${CYCLE}z.pgrb2.0p25.f042"
-      if curl -fsSL --range 0-0 --connect-timeout 15 --max-time 45 -o /dev/null "$URL"; then RUN_DATE="$DATE"; RUN_CYCLE="$CYCLE"; break; fi
-    done < <(python3 - <<'PY'
-import datetime as dt
-now=dt.datetime.now(dt.timezone.utc)
-base=now.replace(hour=(now.hour//6)*6,minute=0,second=0,microsecond=0)
-for n in range(24):
-    candidate=base-dt.timedelta(hours=6*n)
-    print(candidate.strftime('%Y%m%d %H'))
-PY
-)
-    [[ -n "$RUN_DATE" ]] || { echo "Nenhum ciclo GFS com F042 disponível" >&2; exit 25; }
-    export FORCE_RUN_DATE="$RUN_DATE" FORCE_RUN_CYCLE="$RUN_CYCLE"
   else
     export FORCE_RUN_DATE="" FORCE_RUN_CYCLE=""
   fi
  : # checkpoint handled by GitHub Actions artifact
 fi
 
-if [[ "$SOURCE_MODEL" == gfs ]]; then
-  export METBR_COLD_START="$COLD_START" METBR_BOUNDARY_END_HOUR=42
-  bash "$ROOT/wrf/run_metbr_gfs_segment.sh"
-else
-  bash "$ROOT/wrf/run_metbr_source_wrf.sh"
-  if [[ "$SOURCE_MODEL" == icon && -s "$ROOT/icon_run.env" ]]; then source "$ROOT/icon_run.env"; fi
-  if [[ "$SOURCE_MODEL" == ecmwf && -s "$ROOT/ecmwf_run.env" ]]; then source "$ROOT/ecmwf_run.env"; fi
-fi
+[[ "$SOURCE_MODEL" == "icon" ]] || { echo "METBR só aceita ICON" >&2; exit 28; }
+bash "$ROOT/wrf/run_metbr_source_wrf.sh"
+if [[ -s "$ROOT/icon_run.env" ]]; then source "$ROOT/icon_run.env"; fi
 
 [[ "${RUN_DATE:-}" =~ ^[0-9]{8}$ ]] || { echo "RUN_DATE inválido após o runner: ${RUN_DATE:-}" >&2; exit 26; }
 [[ "${RUN_CYCLE:-}" =~ ^(00|06|12|18)$ ]] || { echo "RUN_CYCLE inválido após o runner: ${RUN_CYCLE:-}" >&2; exit 27; }
@@ -100,7 +79,7 @@ ICON_OFFSET_HOURS="${ICON_OFFSET_HOURS:-0}"
 printf 'RUN_DATE=%s\nRUN_CYCLE=%s\nSOURCE_MODEL=%s\nMODEL_VARIANT=%s\nWRF2_TOMORROW=%s\nICON_SOURCE_DATE=%s\nICON_SOURCE_CYCLE=%s\nICON_OFFSET_HOURS=%s\n' "$RUN_DATE" "$RUN_CYCLE" "$SOURCE_MODEL" "$MODEL_VARIANT" "$WRF2_TOMORROW" "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET_HOURS" > metbr-run.env
 
 OUTPUT_DIR="$ROOT/wrf_work/run"
-if [[ "$SOURCE_MODEL" != gfs && "$COLD_START" == "0" ]]; then
+if [[ "$COLD_START" == "0" ]]; then
   OUTPUT_DIR="$ROOT/metbr_segment_output"
 fi
 test -d "$OUTPUT_DIR" || { echo "METBR output directory ausente: $OUTPUT_DIR" >&2; exit 30; }

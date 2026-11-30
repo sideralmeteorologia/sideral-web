@@ -3,10 +3,16 @@ import argparse
 import glob
 import json
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
 import xarray as xr
+
+ROOT = next((p for p in (Path.cwd(), *Path(__file__).resolve().parents) if (p / "runners" / "shared" / "extract_wrf_severe_core.py").is_file()), None)
+if ROOT is None:
+    raise RuntimeError("runners/shared/extract_wrf_severe_core.py ausente")
+sys.path.insert(0, str(ROOT / "runners" / "shared"))
 
 from extract_wrf_severe_core import (
     FIELDS as SEVERE_FIELDS,
@@ -65,9 +71,14 @@ def main():
     severe_history = {name: [] for name in SEVERE_FIELDS}
     severe_methods = dict(SEVERE_METHODS)
     severe_frame_diagnostics = []
-    is_wrf2 = os.environ.get("WRF2_TOMORROW", "0") == "1"
-    model_label = "CIM WRF2 5 KM" if is_wrf2 else "CIM WRF 5 KM"
-    model_key = "cim_wrf2_4km" if is_wrf2 else "cim_wrf_4km"
+    is_wrf2 = os.environ.get("MODEL_VARIANT", "wrf2" if os.environ.get("WRF2_TOMORROW", "0") == "1" else "wrf").lower() == "wrf2"
+    resolution_km = int(os.environ.get("CIM_RESOLUTION_KM", os.environ.get("WRF_TARGET_RESOLUTION_KM", "5")))
+    e_we = int(os.environ.get("WRF_E_WE", "447"))
+    e_sn = int(os.environ.get("WRF_E_SN", "375"))
+    dx_m = int(os.environ.get("WRF_DX_METERS", str(resolution_km * 1000)))
+    dy_m = int(os.environ.get("WRF_DY_METERS", str(resolution_km * 1000)))
+    model_label = f"CIM WRF{'2' if is_wrf2 else ''} {resolution_km} KM"
+    model_key = f"cim_wrf{'2' if is_wrf2 else ''}_{resolution_km}km"
 
     for path in sorted(args.files):
         with Dataset(path) as ds:
@@ -155,11 +166,13 @@ def main():
     manifest = out / "metadata.json"
     manifest.write_text(json.dumps({
         "model": model_label,
-        "resolutionKm": 5,
+        "resolutionKm": resolution_km,
         "modelKey": model_key,
+        "sourceModel": os.environ.get("SOURCE_MODEL", "icon").upper(),
+        "nativeGrid": True,
         "nativeReflectivity": "REFL_10CM",
         "projection": "WRF Lambert",
-        "domain": {"e_we": 447, "e_sn": 375, "dx_m": 5000, "dy_m": 5000, "displayBoundingBox": {"west": -63.6, "east": -41.8, "south": -35.6, "north": -19.4}, "sourceBoundingBox": {"west": -67.0, "east": -39.0, "south": -39.0, "north": -17.0}},
+        "domain": {"e_we": e_we, "e_sn": e_sn, "dx_m": dx_m, "dy_m": dy_m, "massGrid": {"west_east": e_we - 1, "south_north": e_sn - 1}, "staggeredGrid": {"west_east_stag": e_we, "south_north_stag": e_sn}, "displayBoundingBox": {"west": -63.6, "east": -41.8, "south": -35.6, "north": -19.4}, "sourceBoundingBox": {"west": -67.0, "east": -39.0, "south": -39.0, "north": -17.0}},
         "frames": index,
         "severeDiagnostics": {
             "status": "available" if any(entry.get("status") == "available" for entries in severe_history.values() for entry in entries) else "unavailable",

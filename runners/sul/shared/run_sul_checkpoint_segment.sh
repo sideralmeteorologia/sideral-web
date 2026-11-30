@@ -26,14 +26,21 @@ for tool in grib_set grib_copy grib_count; do
   command -v "$tool" >/dev/null || { echo "ecCodes/$tool indisponivel" >&2; exit 10; }
 done
 
-chmod +x runners/sul/shared/run_sul_checkpoint_segment.sh runners/sul/gfs/run_sul_gfs_wrf.sh runners/sul/shared/run_sul_wrf_with_source.sh runners/sul/shared/run_sul_restart_segment.sh
+chmod +x runners/sul/shared/run_sul_checkpoint_segment.sh runners/sul/icon/run_sul_icon_wrf.sh runners/sul/shared/run_sul_wrf_with_source.sh runners/sul/shared/run_sul_restart_segment.sh
 
-export WRF_TARGET_RESOLUTION_KM=4
-export WRF_DX_METERS=4000 WRF_DY_METERS=4000
-export WRF_E_WE=271 WRF_E_SN=335
-export WRF_HISTORY_INTERVAL_MINUTES=60
-export WRF_TIME_STEP=24
-export WRF_MPI_PROCS=4
+export SOURCE_MODEL="${SOURCE_MODEL:-icon}"
+export MODEL_VARIANT="${MODEL_VARIANT:-wrf}"
+export WRF2_TOMORROW="${WRF2_TOMORROW:-0}"
+[[ "$SOURCE_MODEL" == "icon" ]] || { echo "SUL aceita somente ICON como fonte atmosférica" >&2; exit 2; }
+[[ "$MODEL_VARIANT" =~ ^(wrf|wrf2)$ ]] || { echo "MODEL_VARIANT inválida: $MODEL_VARIANT" >&2; exit 2; }
+[[ "$WRF2_TOMORROW" =~ ^[01]$ ]] || { echo "WRF2_TOMORROW inválida" >&2; exit 2; }
+[[ "$MODEL_VARIANT" == "wrf2" || "$WRF2_TOMORROW" == "0" ]] || { echo "WRF1 não pode deslocar o ciclo para amanhã" >&2; exit 2; }
+export WRF_TARGET_RESOLUTION_KM="${WRF_TARGET_RESOLUTION_KM:-4}"
+export WRF_DX_METERS="${WRF_DX_METERS:-4000}" WRF_DY_METERS="${WRF_DY_METERS:-4000}"
+export WRF_E_WE="${WRF_E_WE:-271}" WRF_E_SN="${WRF_E_SN:-335}"
+export WRF_HISTORY_INTERVAL_MINUTES="${WRF_HISTORY_INTERVAL_MINUTES:-60}"
+export WRF_TIME_STEP="${WRF_TIME_STEP:-24}"
+export WRF_MPI_PROCS="${WRF_MPI_PROCS:-4}"
 BOUNDARY_GROUP_END=$(( ((START_HOUR / 3) + 1) * 3 ))
 (( BOUNDARY_GROUP_END > 48 )) && BOUNDARY_GROUP_END=48
 export WRF_BOUNDARY_END_HOUR="$BOUNDARY_GROUP_END"
@@ -44,12 +51,12 @@ export WRF_START_HOUR="$START_HOUR" WRF_END_HOUR="$END_HOUR"
 
 prepare_source() {
   local boundary_only="${1:?Informe 0 para cold start, 1 para LBC de restart}"
-  local model="${SOURCE_MODEL:-gfs}"
+  local model="${SOURCE_MODEL:-icon}"
   local runner rc
 
   case "$model" in
-    gfs) runner="runners/sul/gfs/run_sul_gfs_wrf.sh" ;;
-    *) echo "SOURCE_MODEL invalido no Teste Wrf: $model (somente GFS)" >&2; return 2 ;;
+    icon) runner="runners/sul/icon/run_sul_icon_wrf.sh" ;;
+    *) echo "SOURCE_MODEL inválido no piloto SUL: $model (somente ICON)" >&2; return 2 ;;
   esac
 
   export WRF_BOUNDARY_ONLY="$boundary_only"
@@ -63,7 +70,7 @@ prepare_source() {
   fi
 
   SOURCE_MODEL="$model"
-  printf 'RUN_DATE=%s\nRUN_CYCLE=%s\nSOURCE_MODEL=%s\n' "$RUN_DATE" "$RUN_CYCLE" "$SOURCE_MODEL" > sul-run.env
+  printf 'RUN_DATE=%s\nRUN_CYCLE=%s\nSOURCE_MODEL=%s\nMODEL_VARIANT=%s\nWRF2_TOMORROW=%s\n' "$RUN_DATE" "$RUN_CYCLE" "$SOURCE_MODEL" "$MODEL_VARIANT" "$WRF2_TOMORROW" > sul-run.env
  : # checkpoint handled by GitHub Actions artifact
 }
 
@@ -126,7 +133,14 @@ else
 import datetime as dt, os
 now=dt.datetime.now(dt.timezone.utc)
 run=now.replace(hour=(now.hour//6)*6, minute=0, second=0, microsecond=0)
-open("sul-run.env","w").write(f"RUN_DATE={run:%Y%m%d}\nRUN_CYCLE={run:%H}\nSOURCE_MODEL={os.environ.get('SOURCE_MODEL','gfs')}\n")
+if os.environ.get("WRF2_TOMORROW", "0") == "1":
+    run += dt.timedelta(hours=24)
+open("sul-run.env","w").write(
+    f"RUN_DATE={run:%Y%m%d}\nRUN_CYCLE={run:%H}\n"
+    f"SOURCE_MODEL={os.environ.get('SOURCE_MODEL','icon')}\n"
+    f"MODEL_VARIANT={os.environ.get('MODEL_VARIANT','wrf')}\n"
+    f"WRF2_TOMORROW={os.environ.get('WRF2_TOMORROW','0')}\n"
+)
 PY
   source sul-run.env
  : # checkpoint handled by GitHub Actions artifact
@@ -158,7 +172,7 @@ else
   POST_INPUT="$ROOT/sul_segment_output"
 fi
 if [[ -n "$(find "$POST_INPUT" -maxdepth 1 -type f -name 'wrfout_d01_*' -size +0c -print -quit)" ]]; then
-  python3 -m pip install --disable-pip-version-check -q netCDF4 numpy
+  python3 -m pip install --disable-pip-version-check -q 'numpy>=1.26,<3' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027'
   PRODUCT_DIR="$ROOT/sul_products_$SEGMENT_INDEX"
   rm -rf "$PRODUCT_DIR"
   python3 runners/sul/shared/sul_postprocess.py "$POST_INPUT"/wrfout_d01_* --output-dir "$PRODUCT_DIR"

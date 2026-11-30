@@ -1,22 +1,24 @@
-# Runners meteorológicos Sideral
+# SIDERAL WRF runners
 
-## Entradas independentes no GitHub Actions
+## Runtime layout
 
-- `.github/workflows/wrf2-runner.yml`: WRF2; fonte global selecionada separadamente.
-- `.github/workflows/icon-runner.yml`: WRF principal com fonte ICON.
-- `.github/workflows/gfs-runner.yml`: WRF principal com fonte GFS.
-- `.github/workflows/ecmwf-runner.yml`: WRF principal com fonte ECMWF.
+- `<profile>/icon/`: ICON atmospheric ingestion and WPS Vtable.
+- `<profile>/shared/`: region-specific checkpoint, restart and product handling.
+- `<profile>/wrf2/`: WRF2 product catalog/configuration.
+- `runners/shared/`: one common severe-diagnostics engine, ICON/GFS-soil helpers and WPS tables.
 
-Cada runner tem disparo manual, seleção de domínio e cronogramas próprios. Os cronogramas antigos foram transferidos para essas quatro entradas; os motores de domínio não selecionam mais modelo por horário ou por `SOURCE_MODEL` padrão de schedule. A entrada WRF2 roteia seus ciclos para a fonte ICON, GFS ou ECMWF de acordo com o cronograma original e permite escolher a fonte no disparo manual.
+Active products:
+- CBR 4 km — WRF1 and WRF2, ICON.
+- TARC 3 km — WRF1 and WRF2, ICON.
+- Sudeste 4 km and 5 km — WRF1 and WRF2, ICON.
+- METBR 4 km — WRF1 and WRF2, ICON.
+- CIM 4 km, 5 km and 8 km — WRF1 and WRF2, ICON.
+- Temporary SUL 4 km pilot — WRF1, ICON.
 
-## Motores reutilizáveis e código-fonte
+Atmospheric initial and boundary conditions use ICON only. GFS is retained only as an ancillary soil/surface input for WPS; it is never used as an atmospheric fallback. ECMWF atmospheric adapters and the old root-level `wrf/` payload are retired. Every Actions run rebuilds its isolated `wrf/` runtime from these versioned runner directories.
 
-Os sete workflows de domínio são chamados por `workflow_call` e preservam segmentos/checkpoints. Scripts Shell/Python, catálogos e Vtables estão versionados em `runners/<domínio>/<modelo>/`, separados em `icon/`, `gfs/`, `ecmwf/`, `wrf2/` e `shared/`. Os workflows apenas copiam esses arquivos para os caminhos de execução que os motores já usam.
+The common severe engine declares 35 diagnostics: SBCAPE, MLCAPE, MUCAPE, CIN, LCL, STP/SCP, SRH 0–1/0–3 km, 0–6 km bulk shear/effective-shear proxy, PWAT, theta-e and 850 hPa advection, winds at 850/500 hPa, vorticity, omega, MSLP, thickness, K/Total Totals, 10 m wind maximum and gust where emitted, updraft helicity/vertical velocities, graupel, hail and column-maximum reflectivity. Each product reports per-frame availability and calculation methods/inputs in `metadata.json`; unavailable source fields are not fabricated or silently replaced with zero.
 
-O pacote Python multimodelo 0.5 também fica versionado em `runners/multimodels-05/engine.zip`, fora do YAML.
+`WSPD10MAX` is the maximum 10 m wind speed over the WRF history interval, not an instantaneous surface gust. `GUST/WINDGUST` stays a separate field and is included only when emitted by WRF surface physics.
 
-## Perfis WRF
-
-Os parâmetros físicos de cada domínio ficam em `runners/parameters/`. Há perfis separados para Sudeste 4 km e 5 km. Os executores consomem os parâmetros do perfil e mantêm os valores antigos apenas como fallback quando uma variável não estiver definida.
-
-Perfis incluídos: CBR 4 km, CIM 5 km, CIM 8 km, METBR 4 km, Brasil 21 km, Sudeste 4/5 km e TARC 3 km.
+The new CIM 4 km grid was sized proportionally to retain approximately the CIM 5 km physical footprint: 559×469 staggered points (558×468 mass points). This is a proposed configuration and must pass the first-run WRFOUT grid validation before being treated as operational.

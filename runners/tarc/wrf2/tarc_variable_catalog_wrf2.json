@@ -139,37 +139,37 @@
     [
       "wind10m_max_ms",
       "native",
-      "m�xima do vento a 10 m no intervalo WRF (proxy de pico/rajada; n�o instant�nea) (WSPD10MAX)"
+      "máxima do vento a 10 m no intervalo WRF (proxy de pico/rajada; não instantânea) (WSPD10MAX)"
     ],
     [
       "updraft_helicity_max_m2s2",
       "native",
-      "helicidade m�xima da corrente ascendente (UP_HELI_MAX)"
+      "helicidade máxima da corrente ascendente (UP_HELI_MAX)"
     ],
     [
       "updraft_velocity_max_ms",
       "native",
-      "velocidade vertical m�xima da corrente ascendente (W_UP_MAX)"
+      "velocidade vertical máxima da corrente ascendente (W_UP_MAX)"
     ],
     [
       "downdraft_velocity_max_ms",
       "native",
-      "velocidade vertical m�xima da corrente descendente (W_DN_MAX)"
+      "velocidade vertical máxima da corrente descendente (W_DN_MAX)"
     ],
     [
       "column_mean_vertical_velocity_ms",
       "native",
-      "velocidade vertical m�dia na coluna (W_COLMEAN)"
+      "velocidade vertical média na coluna (W_COLMEAN)"
     ],
     [
       "interval_mean_vertical_velocity_ms",
       "native",
-      "velocidade vertical m�dia no intervalo (W_MEAN)"
+      "velocidade vertical média no intervalo (W_MEAN)"
     ],
     [
       "graupel_column_max_kgm2",
       "native",
-      "m�ximo de graupel integrado na coluna (GRPL_MAX)"
+      "máximo de graupel integrado na coluna (GRPL_MAX)"
     ],
     [
       "graupel_column_integral_kgm2",
@@ -179,22 +179,22 @@
     [
       "hail_diameter_lowest_level_max_m",
       "native",
-      "di�metro m�ximo de granizo no n�vel inferior (HAIL_MAXK1)"
+      "diâmetro máximo de granizo no nível inferior (HAIL_MAXK1)"
     ],
     [
       "hail_diameter_column_max_m",
       "native",
-      "di�metro m�ximo de granizo na coluna (HAIL_MAX2D)"
+      "diâmetro máximo de granizo na coluna (HAIL_MAX2D)"
     ],
     [
       "reflectivity_column_max_dbz",
       "native",
-      "refletividade m�xima derivada na coluna (REFD_MAX)"
+      "refletividade máxima derivada na coluna (REFD_MAX)"
     ],
     [
       "wind_gust_10m_ms",
       "native",
-      "GUST/WINDGUST: rajada de superf�cie emitida pelo WRF quando dispon�vel; n�o � substitu�da pelo m�ximo de vento"
+      "GUST/WINDGUST: rajada de superfície emitida pelo WRF quando disponível; não é substituída pelo máximo de vento"
     ]
   ],
   "additional_diagnostics_from_native_wrf": [
@@ -229,5 +229,47 @@
     "vento U/V 850/700/500/200 hPa",
     "geopotencial 850/700/500/200 hPa"
   ],
-  "note": "Os diagnosticos adicionais dependem de pos-processamento vertical dos wrfout 3D; o pipeline desta branch preserva os wrfout nativos para essa etapa sem inventar campos inexistentes. WRF NWP diagnostics are exported in hourly compact products when present; missing physics fields are omitted and reported rather than replaced with zero. WSPD10MAX is an interval maximum, not an instantaneous gust. NWP fields are included in hourly compact output when present; missing fields remain unavailable. WSPD10MAX is an interval maximum, not an instantaneous gust. GUST/WINDGUST is exported independently when the selected surface physics writes it; WSPD10MAX remains a separate interval-maximum field."
+  "note": "Os diagnosticos adicionais dependem de pos-processamento vertical dos wrfout 3D; o pipeline desta branch preserva os wrfout nativos para essa etapa sem inventar campos inexistentes. WRF NWP diagnostics are exported in hourly compact products when present; missing physics fields are omitted and reported rather than replaced with zero. WSPD10MAX is an interval maximum, not an instantaneous gust. GUST/WINDGUST is exported independently when the selected surface physics writes it; WSPD10MAX remains a separate interval-maximum field.",
+  "sourceModel": "ICON",
+  "severe_diagnostics": [
+    "stp",
+    "scp",
+    "srh01",
+    "srh03",
+    "bulkShear06",
+    "effectiveBulkShear",
+    "lclHeight",
+    "cin",
+    "sbcape",
+    "mlcape",
+    "mucapeWrf2",
+    "pwat",
+    "thetaE850",
+    "thetaEAdvection",
+    "wind850",
+    "wind500",
+    "vorticity500",
+    "omega700",
+    "mslp",
+    "thickness",
+    "dewpoint2m",
+    "kIndex",
+    "totalTotals",
+    "wind10mMax",
+    "windGust10m",
+    "updraftHelicityMax",
+    "updraftVelocityMax",
+    "downdraftVelocityMax",
+    "columnMeanVerticalVelocity",
+    "hourlyMeanVerticalVelocity",
+    "graupelColumnMax",
+    "graupelColumnIntegral",
+    "hailDiameterLowestLevelMax",
+    "hailDiameterColumnMax",
+    "reflectivityColumnMax"
+  ],
+  "severe_diagnostics_catalog": "runners/shared/severe_diagnostics_catalog.json",
+  "gust_note": "GUST/WINDGUST é rajada apenas quando gravada pelo WRF; WSPD10MAX é máximo de vento 10 m no intervalo, não rajada instantânea.",
+  "modelVariant": "wrf2",
+  "modelKey": "tarc_wrf2_3km"
 }

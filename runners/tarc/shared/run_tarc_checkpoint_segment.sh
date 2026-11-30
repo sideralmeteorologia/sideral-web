@@ -26,7 +26,7 @@ for tool in grib_set grib_copy grib_count; do
   command -v "$tool" >/dev/null || { echo "ecCodes/$tool indisponivel" >&2; exit 10; }
 done
 
-chmod +x wrf/run_tarc_checkpoint_segment.sh wrf/run_tarc_icon_wrf.sh wrf/run_tarc_ecmwf_wrf.sh wrf/run_tarc_gfs_wrf.sh wrf/run_tarc_wrf_with_source.sh wrf/run_tarc_restart_segment.sh
+chmod +x wrf/run_tarc_checkpoint_segment.sh wrf/run_tarc_icon_wrf.sh wrf/run_tarc_wrf_with_source.sh wrf/run_tarc_restart_segment.sh
 
 export WRF_TARGET_RESOLUTION_KM=3
 export WRF_DX_METERS=3000 WRF_DY_METERS=3000
@@ -49,9 +49,7 @@ prepare_source() {
 
   case "$model" in
     icon) runner="wrf/run_tarc_icon_wrf.sh" ;;
-    ecmwf) runner="wrf/run_tarc_ecmwf_wrf.sh" ;;
-    gfs) runner="wrf/run_tarc_gfs_wrf.sh" ;;
-    *) echo "SOURCE_MODEL inválido no checkpoint: $model" >&2; return 2 ;;
+    *) echo "SOURCE_MODEL inválido: $model (somente ICON)" >&2; return 2 ;;
   esac
 
   export WRF_BOUNDARY_ONLY="$boundary_only"

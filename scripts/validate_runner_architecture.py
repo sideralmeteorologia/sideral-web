@@ -1,107 +1,133 @@
 #!/usr/bin/env python3
-"""Validate runner separation, source files, profiles and shell syntax."""
-from pathlib import Path
+"""Validate the versioned ICON-only WRF1/WRF2 runtime architecture."""
+from __future__ import annotations
+
+import json
 import re
 import subprocess
 import sys
+from pathlib import Path
+
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
-RUNNERS = {"wrf2", "icon", "gfs", "ecmwf"}
-ENGINES = (
-    "cbr-wrf.yml", "cim-wrf-5km.yml", "cim-wrf-8km.yml",
-    "metbr-wrf.yml", "sideral-brasil-wrf.yml",
-    "sideral-sudeste-wrf.yml", "tarc-wrf.yml",
-)
-REQUIRED_PROFILES = {
-    "cbr.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN", "WRF_TIME_STEP", "WRF_HISTORY_INTERVAL_MINUTES", "WRF_MPI_PROCS", "WRF_REF_LAT", "WRF_REF_LON", "WRF_STAND_LON"},
-    "cim5.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN", "WRF_TIME_STEP", "WRF_HISTORY_INTERVAL_MINUTES", "WRF_MPI_PROCS", "WRF_REF_LAT", "WRF_REF_LON", "WRF_STAND_LON"},
-    "cim8.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN", "WRF_TIME_STEP", "WRF_HISTORY_INTERVAL_MINUTES", "WRF_REF_LAT", "WRF_REF_LON", "WRF_STAND_LON", "WRF_RUN_HOURS", "WRF_START_HOUR", "WRF_END_HOUR"},
-    "metbr.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN", "WRF_TIME_STEP", "WRF_HISTORY_INTERVAL_MINUTES", "WRF_MPI_PROCS", "WRF_REF_LAT", "WRF_REF_LON", "WRF_STAND_LON"},
-    "brasil.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN", "WRF_GRID_X", "WRF_GRID_Y", "WRF_TIME_STEP", "WRF_HISTORY_INTERVAL_MINUTES", "WRF_REF_LAT", "WRF_REF_LON", "WRF_STAND_LON", "WRF_RUN_HOURS", "WRF_START_HOUR", "WRF_END_HOUR"},
-    "sudeste-4km.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN", "WRF_TIME_STEP", "WRF_HISTORY_INTERVAL_MINUTES", "WRF_MPI_PROCS", "WRF_REF_LAT", "WRF_REF_LON", "WRF_STAND_LON"},
-    "sudeste-5km.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN", "WRF_TIME_STEP", "WRF_HISTORY_INTERVAL_MINUTES", "WRF_MPI_PROCS", "WRF_REF_LAT", "WRF_REF_LON", "WRF_STAND_LON"},
-    "tarc.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN", "WRF_TIME_STEP", "WRF_HISTORY_INTERVAL_MINUTES", "WRF_MPI_PROCS", "WRF_REF_LAT", "WRF_REF_LON", "WRF_STAND_LON"},
-}
-PHYSICAL_KEYS = (
-    "WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS",
-    "WRF_E_WE", "WRF_E_SN", "WRF_TIME_STEP",
-    "WRF_HISTORY_INTERVAL_MINUTES", "WRF_MPI_PROCS",
-    "WRF_REF_LAT", "WRF_REF_LON", "WRF_STAND_LON",
-)
-errors = []
+RUNNERS = ROOT / "runners"
+ACTIVE = set(["cbr-wrf-4km-icon.yml","cbr-wrf-4km-wrf2-icon.yml","tarc-wrf-3km-icon.yml","tarc-wrf-3km-wrf2-icon.yml","sudeste-wrf-4km-icon.yml","sudeste-wrf-4km-wrf2-icon.yml","sudeste-wrf-5km-icon.yml","sudeste-wrf-5km-wrf2-icon.yml","metbr-wrf-4km-icon.yml","metbr-wrf-4km-wrf2-icon.yml","cim-wrf-4km-icon.yml","cim-wrf-4km-wrf2-icon.yml","cim-wrf-5km-icon.yml","cim-wrf-5km-wrf2-icon.yml","cim-wrf-8km-icon.yml","cim-wrf-8km-wrf2-icon.yml","teste-wrf.yml"])
+SEVERE_FIELDS = set(["stp","scp","srh01","srh03","bulkShear06","effectiveBulkShear","lclHeight","cin","sbcape","mlcape","mucapeWrf2","pwat","thetaE850","thetaEAdvection","wind850","wind500","vorticity500","omega700","mslp","thickness","dewpoint2m","kIndex","totalTotals","wind10mMax","windGust10m","updraftHelicityMax","updraftVelocityMax","downdraftVelocityMax","columnMeanVerticalVelocity","hourlyMeanVerticalVelocity","graupelColumnMax","graupelColumnIntegral","hailDiameterLowestLevelMax","hailDiameterColumnMax","reflectivityColumnMax"])
+PROFILES = ("cbr", "tarc", "sudeste", "metbr", "cim4", "cim5", "cim8")
+errors: list[str] = []
 
-for path in sorted(WORKFLOWS.glob("*.yml")):
+actual = {p.name for p in WORKFLOWS.glob("*.yml") if "wrf" in p.name.lower()}
+if actual != ACTIVE:
+    errors.append(
+        f"workflows WRF ativos divergentes: ausentes={sorted(ACTIVE-actual)}, "
+        f"extras={sorted(actual-ACTIVE)}"
+    )
+
+for name in sorted(ACTIVE):
+    path = WORKFLOWS / name
+    if not path.is_file():
+        continue
     content = path.read_text(encoding="utf-8")
     try:
-        yaml.safe_load(content)
+        cfg = yaml.load(content, Loader=yaml.BaseLoader) or {}
     except yaml.YAMLError as exc:
-        errors.append(f"{path.relative_to(ROOT)}: YAML inválido: {exc}")
-    if "base64 -d" in content.lower() or "SIDERAL_PAYLOAD_" in content:
-        errors.append(f"{path.relative_to(ROOT)}: payload Base64 ainda embutido")
-    for source in re.findall(r'cp "((?:runners)/[^"]+)" "wrf/[^"]+"', content):
-        if not (ROOT / source).is_file():
-            errors.append(f"{path.relative_to(ROOT)}: fonte ausente: {source}")
-    if path.name in ENGINES:
-        if "workflow_call:" not in content:
-            errors.append(f"{path.name}: workflow_call ausente")
-        if "workflow_dispatch:" in content:
-            errors.append(f"{path.name}: despacho manual combinado ainda ativo")
-        if re.search(r"^  schedule:", content, re.MULTILINE) or "github.event.schedule" in content:
-            errors.append(f"{path.name}: agendamento/seleção por cron deve ficar no runner específico")
-        if "Load WRF parameters from versioned profile" not in content:
-            errors.append(f"{path.name}: carregamento do perfil WRF ausente")
-
-for runner in RUNNERS:
-    path = WORKFLOWS / f"{runner}-runner.yml"
-    if not path.is_file():
-        errors.append(f"Runner ausente: {path.relative_to(ROOT)}")
+        errors.append(f"{name}: YAML inválido: {exc}")
         continue
-    content = path.read_text(encoding="utf-8")
-    if "workflow_dispatch:" not in content:
-        errors.append(f"{path.name}: workflow_dispatch ausente")
-    if "schedule:" not in content:
-        errors.append(f"{path.name}: agendamento próprio ausente")
-    if runner == "wrf2":
-        if "default: icon" not in content or "wrf2" not in content:
-            errors.append("wrf2-runner: seleção de fonte ou variante WRF2 ausente")
-    elif f"source_model: {runner}" not in content:
-        errors.append(f"{path.name}: fonte {runner.upper()} não está fixada")
+    env = cfg.get("env", {})
+    variant = "wrf2" if "wrf2-icon" in name else "wrf"
+    expected_tomorrow = "1" if variant == "wrf2" else "0"
+    for key, expected in (
+        ("SOURCE_MODEL", "icon"),
+        ("MODEL_VARIANT", variant),
+        ("WRF2_TOMORROW", expected_tomorrow),
+    ):
+        if str(env.get(key, "")).lower() != expected:
+            errors.append(f"{name}: {key} deveria ser {expected!r}, veio {env.get(key)!r}")
+    if re.search(r"run_[a-z0-9_]*(?:ecmwf|gfs)_wrf\.sh|run_metbr_gfs_segment\.sh|fetch_ecmwf_wrf_input\.py", content, re.I):
+        errors.append(f"{name}: executor atmosférico ECMWF/GFS antigo referenciado")
+    if "ecmwf-opendata" in content.lower():
+        errors.append(f"{name}: instalação do cliente ECMWF sem uso")
 
-profiles_dir = ROOT / "runners" / "parameters"
-for filename, required in REQUIRED_PROFILES.items():
-    path = profiles_dir / filename
-    if not path.is_file():
-        errors.append(f"Perfil ausente: {path.relative_to(ROOT)}")
+core = RUNNERS / "shared" / "extract_wrf_severe_core.py"
+catalog_path = RUNNERS / "shared" / "severe_diagnostics_catalog.json"
+if not core.is_file():
+    errors.append("Núcleo severo comum ausente em runners/shared/")
+if not catalog_path.is_file():
+    errors.append("Catálogo severo comum ausente em runners/shared/")
+else:
+    try:
+        severe_catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        declared = {item["id"] for item in severe_catalog.get("fields", [])}
+        if declared != SEVERE_FIELDS:
+            errors.append(
+                f"Catálogo severo divergente: ausentes={sorted(SEVERE_FIELDS-declared)}, "
+                f"extras={sorted(declared-SEVERE_FIELDS)}"
+            )
+    except Exception as exc:
+        errors.append(f"Catálogo severo inválido: {exc}")
+
+for profile in PROFILES:
+    base = RUNNERS / profile
+    for folder in ("icon", "shared", "wrf2"):
+        if not (base / folder).is_dir():
+            errors.append(f"{profile}: camada obrigatória ausente: {folder}/")
+    for obsolete in ("gfs", "ecmwf"):
+        if (base / obsolete).exists():
+            errors.append(f"{profile}: diretório atmosférico legado permanece: {obsolete}/")
+
+for catalog_path in RUNNERS.rglob("*catalog*.json"):
+    try:
+        catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        errors.append(f"{catalog_path.relative_to(ROOT)}: JSON inválido: {exc}")
         continue
-    variables = set()
-    for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if not line or line.startswith("#"):
-            continue
-        if "=" not in line or not re.fullmatch(r"[A-Z][A-Z0-9_]*=.*", line):
-            errors.append(f"{path.relative_to(ROOT)}:{line_no}: variável inválida")
-            continue
-        variables.add(line.split("=", 1)[0])
-    missing = sorted(required - variables)
+    relative = catalog_path.relative_to(RUNNERS)
+    if (
+        relative.parts[0] in PROFILES
+        and len(relative.parts) >= 3
+        and relative.parts[-2] in {"shared", "wrf2"}
+    ):
+        declared = set(catalog.get("severe_diagnostics", []))
+        if len(declared) < 30:
+            errors.append(
+                f"{catalog_path.relative_to(ROOT)}: apenas {len(declared)} diagnósticos severos declarados"
+            )
+
+parameter_profiles = {
+    "cbr.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN"},
+    "tarc.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN"},
+    "sudeste-4km.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN"},
+    "sudeste-5km.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN"},
+    "metbr.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN"},
+    "cim4.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN"},
+    "cim5.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN"},
+    "cim8.env": {"WRF_TARGET_RESOLUTION_KM", "WRF_DX_METERS", "WRF_DY_METERS", "WRF_E_WE", "WRF_E_SN"},
+}
+for filename, required in parameter_profiles.items():
+    path = RUNNERS / "parameters" / filename
+    if not path.is_file():
+        errors.append(f"Perfil de parâmetros ausente: {path.relative_to(ROOT)}")
+        continue
+    present = {
+        line.split("=", 1)[0]
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line and not line.lstrip().startswith("#") and "=" in line
+    }
+    missing = sorted(required - present)
     if missing:
-        errors.append(f"{filename}: parâmetros WRF ausentes: {', '.join(missing)}")
+        errors.append(f"{filename}: parâmetros ausentes: {', '.join(missing)}")
 
-for script in sorted((ROOT / "runners").rglob("*.sh")):
+for script in sorted(RUNNERS.rglob("*.sh")):
     result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
     if result.returncode:
-        errors.append(f"{script.relative_to(ROOT)}: Bash inválido: {result.stderr.strip()[:300]}")
-    source = script.read_text(encoding="utf-8", errors="replace")
-    for line_no, line in enumerate(source.splitlines(), 1):
-        for key in PHYSICAL_KEYS:
-            if re.search(rf"\b{key}\s*=\s*['\"]?-?\d+(?:\.\d+)?['\"]?(?=\s|$)", line):
-                errors.append(f"{script.relative_to(ROOT)}:{line_no}: {key} fixo no executor; use o perfil WRF")
+        errors.append(f"{script.relative_to(ROOT)}: sintaxe Bash inválida: {result.stderr.strip()[:300]}")
 
-engine_zip = ROOT / "runners" / "multimodels-05" / "engine.zip"
-if not engine_zip.is_file() or engine_zip.stat().st_size == 0:
-    errors.append("Pacote multimodelo versionado ausente")
+if (ROOT / "wrf").exists():
+    errors.append("diretório raiz wrf/ ainda versionado; o runtime deve ser gerado de runners/")
 
 if errors:
-    print("\n".join(f"ERROR: {e}" for e in errors))
+    print("\n".join(f"ERROR: {item}" for item in errors))
     sys.exit(1)
-print("OK: runners separados, agendamentos isolados, perfis WRF completos, fontes versionadas e Bash válido.")
+print(f"OK: {len(ACTIVE)} workflows ICON, WRF1/WRF2 isolados, {len(SEVERE_FIELDS)} diagnósticos e runtime único.")

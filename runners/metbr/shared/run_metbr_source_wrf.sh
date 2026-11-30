@@ -7,7 +7,7 @@ WRF_START_HOUR="${WRF_START_HOUR:-0}"
 WRF_END_HOUR="${WRF_END_HOUR:-$WRF_RUN_HOURS}"
 WRF_RUN_HOURS="${WRF_RUN_HOURS:-$((WRF_END_HOUR-WRF_START_HOUR))}"
 SOURCE_MODEL="${SOURCE_MODEL:-icon}"
-case "$SOURCE_MODEL" in icon|ecmwf) ;; *) echo "Fonte METBR inválida: $SOURCE_MODEL" >&2; exit 2 ;; esac
+case "$SOURCE_MODEL" in icon) ;; *) echo "Fonte METBR inválida: $SOURCE_MODEL" >&2; exit 2 ;; esac
 export SOURCE_MODEL WRF_INPUT_MODEL="${SOURCE_MODEL^^}" WRF_DATA_SOURCE="${SOURCE_MODEL^^}"
 export WRF_INITIALIZATION_MODEL="${SOURCE_MODEL^^}" WRF_NO_FALLBACK=true
 export WRF_REFLECTIVITY_SOURCE=REFL_10CM_NATIVE WRF_NATIVE_GRID=true
@@ -32,7 +32,7 @@ python3 "$ROOT/wrf/prepare_restart_segment.py" --start-hour "$WRF_START_HOUR" --
 
 case "$SOURCE_MODEL" in
   icon) LEGACY="$ROOT/wrf/run_icon_wrf.sh" ;;
-  ecmwf) LEGACY="$ROOT/wrf/run_ecmwf_wrf.sh" ;;
+  *) echo "Fonte atmosférica inválida para METBR: $SOURCE_MODEL" >&2; exit 2 ;;
 esac
 chmod +x "$LEGACY"
 

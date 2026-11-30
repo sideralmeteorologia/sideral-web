@@ -1,0 +1,1995 @@
+name: SIDERAL | WRF Sudeste 5 km | ICON | WRF
+
+on:
+  workflow_dispatch:
+  # # schedule:
+  #   - cron: '0 19 * * *'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: sideral-sudeste-5km-wrf-icon-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  SIDERAL_CHECKPOINT_PREFIX: 'sideral-wrf-sudeste-5km-checkpoint'
+  FAMILY: sideral-sudeste
+  RESOLUTION_KM: '5'
+  MODEL_VARIANT: wrf
+  WRF2_TOMORROW: '0'
+  SOURCE_MODEL: icon
+  __WRF_TOMORROW_FLAG__: '1'
+  WRF_MPI_PROCS: 4
+  WRF_TARGET_RESOLUTION_KM: '5'
+  WRF_DX_METERS: '5000'
+  WRF_DY_METERS: '5000'
+  WRF_E_WE: '269'
+  WRF_E_SN: '401'
+  WRF_TIME_STEP: '24'
+  WRF_HISTORY_INTERVAL_MINUTES: 60
+  WRF_ICON_ONLY: '0'
+  WRF_SCHEDULED_CYCLE: ${{ (github.event.schedule == '0 7 * * *' || github.event.schedule == '20 7 * * *' || github.event.schedule == '40 7 * * *') && '00' || (github.event.schedule == '0 16 * * *' || github.event.schedule == '20 16 * * *' || github.event.schedule == '40 16 * * *' || github.event.schedule == '30 16 * * *' || github.event.schedule == '0 17 * * *' || github.event.schedule == '20 17 * * *' || github.event.schedule == '0 19 * * *' || github.event.schedule == '20 19 * * *' || github.event.schedule == '40 19 * * *') && '12' || '' }}
+  WRF_REF_LAT: -23.0
+  WRF_REF_LON: -45.5
+  WRF_STAND_LON: -45.5
+
+jobs:
+
+  seg00:
+    name: SIDERAL 5 KM wrf icon F000-F003
+    runs-on: ubuntu-22.04
+    timeout-minutes: 480
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (1)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Embed Sudeste executors and GitHub artifact helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$(dirname 'wrf/run_tarc_checkpoint_segment.sh')"
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          mkdir -p "$(dirname 'wrf/run_tarc_icon_wrf.sh')"
+          chmod +x wrf/run_tarc_icon_wrf.sh
+          mkdir -p "$(dirname 'wrf/run_tarc_restart_segment.sh')"
+          chmod +x wrf/run_tarc_restart_segment.sh
+          mkdir -p "$(dirname 'wrf/run_tarc_wrf_with_source.sh')"
+          chmod +x wrf/run_tarc_wrf_with_source.sh
+          mkdir -p "$(dirname 'wrf/prepare_restart_segment.py')"
+          chmod +x wrf/prepare_restart_segment.py
+          mkdir -p "$(dirname 'wrf/ensure_eccodes_tools.sh')"
+          chmod +x wrf/ensure_eccodes_tools.sh
+          mkdir -p "$(dirname 'wrf/fetch_gfs_land_support.py')"
+          chmod +x wrf/fetch_gfs_land_support.py
+          mkdir -p "$(dirname 'wrf/fetch_icon_wrf_step.py')"
+          chmod +x wrf/fetch_icon_wrf_step.py
+          mkdir -p "$(dirname 'wrf/select_tarc_icon_run.py')"
+          chmod +x wrf/select_tarc_icon_run.py
+          mkdir -p "$(dirname 'wrf/tarc_postprocess.py')"
+          chmod +x wrf/tarc_postprocess.py
+          mkdir -p "$(dirname 'wrf/tarc_variable_catalog.json')"
+          chmod +x wrf/tarc_variable_catalog.json
+          mkdir -p "$(dirname 'wrf/extract_wrf_severe_core.py')"
+          chmod +x wrf/extract_wrf_severe_core.py
+          mkdir -p "$(dirname 'wrf/Vtable.GFS_SOIL')"
+          chmod +x wrf/Vtable.GFS_SOIL
+          mkdir -p "$(dirname 'wrf/Vtable.ICONp')"
+          chmod +x wrf/ensure_metbr_wrf_runtime.sh
+          chmod +x wrf/sideral_wrf_5km_2_sudeste_variable_catalog.json
+          chmod +x wrf/sideral_wrf_5km_sudeste_variable_catalog.json
+          chmod +x wrf/sideral_wrf_4km_2_sudeste_variable_catalog.json
+          chmod +x wrf/sideral_wrf_4km_sudeste_variable_catalog.json
+          chmod +x wrf/Vtable.ICONp
+          mkdir -p wrf/bin
+          chmod +x wrf/*.sh
+      - name: Configure the selected Sudeste grid and catalog
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          km=int(os.environ['RESOLUTION_KM'])
+          expected=(337,501) if km==4 else (269,401)
+          p=Path('wrf/tarc_variable_catalog.json')
+          m=json.loads(p.read_text(encoding='utf-8'))
+          d=m['domain']
+          actual=(int(d['e_we']),int(d['e_sn']))
+          if actual not in ((361,445),expected):
+              raise SystemExit(f'grid base incompatible: {actual}')
+          d['e_we'],d['e_sn']=expected
+          d['dx_m']=km*1000; d['dy_m']=km*1000
+          m['resolutionKm']=km
+          variant=os.environ.get('MODEL_VARIANT','wrf')
+          suffix='2' if variant=='wrf' else ''
+          m['model']=f'WRF SIDERAL{suffix} {km} KM SUDESTE'
+          m['modelKey']=f'sideral_wrf{suffix}_{km}km_sudeste'
+          m['modelVariant']=variant
+          m['sourceModel']='ICON'
+          m['severe_diagnostics']=[
+             'stp','scp','srh01','srh03','bulkShear06','effectiveBulkShear','lclHeight','cin',
+             'sbcape','mlcape','mucapeWrf2','pwat','thetaE850','thetaEAdvection','wind850','wind500',
+             'vorticity500','omega700','mslp','thickness','dewpoint2m','kIndex','totalTotals',
+             'wind10mMax','windGust10m','updraftHelicityMax','updraftVelocityMax','downdraftVelocityMax',
+             'columnMeanVerticalVelocity','hourlyMeanVerticalVelocity','graupelColumnMax',
+             'graupelColumnIntegral','hailDiameterLowestLevelMax','hailDiameterColumnMax','reflectivityColumnMax'
+          ]
+          p.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          PY
+      - name: Validate embedded Sudeste scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n wrf/run_tarc_checkpoint_segment.sh wrf/run_tarc_icon_wrf.sh   wrf/run_tarc_restart_segment.sh wrf/run_tarc_wrf_with_source.sh
+          python3 -m py_compile wrf/prepare_restart_segment.py  wrf/fetch_gfs_land_support.py wrf/fetch_icon_wrf_step.py wrf/select_tarc_icon_run.py wrf/tarc_postprocess.py wrf/extract_wrf_severe_core.py
+      - name: Cache Sudeste code only
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        run: echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+          grep -Fq ' -e WRF_BOUNDARY_ONLY="${WRF_BOUNDARY_ONLY:-0}"' wrf/run_tarc_wrf_with_source.sh || { echo "ERRO: WRF_BOUNDARY_ONLY nao esta sendo passado ao container; isso executa WRF duplicado." >&2; exit 1; }
+          grep -Fq 'if [[ "${WRF_BOUNDARY_ONLY:-0}" == "1" ]]; then' wrf/run_tarc_wrf_with_source.sh || { echo "ERRO: guarda de boundary-only ausente." >&2; exit 1; }
+          grep -Fq -- '--start-hour "$WRF_START_HOUR" --max-hour "$BOUNDARY_END_HOUR"' wrf/run_tarc_wrf_with_source.sh || { echo "ERRO: suporte de solo ainda baixa horas repetidas." >&2; exit 1; }
+          grep -Fq 'p.add_argument("--start-hour", type=int, default=0' wrf/fetch_gfs_land_support.py || { echo "ERRO: seletor de horas GFS ausente." >&2; exit 1; }
+          python3 -m py_compile wrf/fetch_icon_wrf_step.py  wrf/select_tarc_icon_run.py wrf/fetch_gfs_land_support.py wrf/extract_wrf_severe_core.py wrf/extract_wrf_severe.py wrf/tarc_postprocess.py
+          echo "ShellCheck e sintaxe Python dos fallbacks validados."
+      - name: Executar F000-F003
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 0 3 0 1
+      - name: Bundle WRF artifact safely (1)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-001.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-001.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg01:
+    name: SIDERAL 5 KM wrf icon F003-F006
+    runs-on: ubuntu-22.04
+    needs: seg00
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg00-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F003-F006
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 3 6 1 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg02:
+    name: SIDERAL 5 KM wrf icon F006-F009
+    runs-on: ubuntu-22.04
+    needs: seg01
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg01-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F006-F009
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 6 9 2 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg03:
+    name: SIDERAL 5 KM wrf icon F009-F012
+    runs-on: ubuntu-22.04
+    needs: seg02
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg02-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F009-F012
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 9 12 3 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg04:
+    name: SIDERAL 5 KM wrf icon F012-F015
+    runs-on: ubuntu-22.04
+    needs: seg03
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg03-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F012-F015
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 12 15 4 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg05:
+    name: SIDERAL 5 KM wrf icon F015-F018
+    runs-on: ubuntu-22.04
+    needs: seg04
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg04-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F015-F018
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 15 18 5 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg06:
+    name: SIDERAL 5 KM wrf icon F018-F021
+    runs-on: ubuntu-22.04
+    needs: seg05
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg05-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F018-F021
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 18 21 6 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg07:
+    name: SIDERAL 5 KM wrf icon F021-F024
+    runs-on: ubuntu-22.04
+    needs: seg06
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg06-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F021-F024
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 21 24 7 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg08:
+    name: SIDERAL 5 KM wrf icon F024-F027
+    runs-on: ubuntu-22.04
+    needs: seg07
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg07-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F024-F027
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 24 27 8 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg09:
+    name: SIDERAL 5 KM wrf icon F027-F030
+    runs-on: ubuntu-22.04
+    needs: seg08
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg08-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F027-F030
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 27 30 9 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg10:
+    name: SIDERAL 5 KM wrf icon F030-F033
+    runs-on: ubuntu-22.04
+    needs: seg09
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg09-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F030-F033
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 30 33 10 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg11:
+    name: SIDERAL 5 KM wrf icon F033-F036
+    runs-on: ubuntu-22.04
+    needs: seg10
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg10-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F033-F036
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 33 36 11 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg12:
+    name: SIDERAL 5 KM wrf icon F036-F039
+    runs-on: ubuntu-22.04
+    needs: seg11
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg11-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F036-F039
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 36 39 12 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg13:
+    name: SIDERAL 5 KM wrf icon F039-F042
+    runs-on: ubuntu-22.04
+    needs: seg12
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg12-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F039-F042
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 39 42 13 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg14:
+    name: SIDERAL 5 KM wrf icon F042-F045
+    runs-on: ubuntu-22.04
+    needs: seg13
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg13-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F042-F045
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 42 45 14 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  seg15:
+    name: SIDERAL 5 KM wrf icon F045-F048
+    runs-on: ubuntu-22.04
+    needs: seg14
+    timeout-minutes: 480
+    steps:
+      - name: Restaurar checkpoint do segmento anterior
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-seg14-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/d001
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/d001
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_restart_input'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (2)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Restore embedded Sudeste runtime
+        uses: actions/cache@v4
+        with:
+          path: wrf
+          key: ${{ runner.os }}-sideral-sudeste-runtime-${{ github.sha }}
+      - name: Expose WRF helper adapter to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/wrf/bin" >> "$GITHUB_PATH"
+      - name: Pré-validar scripts Bash e ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find wrf -maxdepth 1 -type f -name '*.sh' -print | sort)
+          test "${#scripts[@]}" -gt 0
+          if grep -nIl $'\r' "${scripts[@]}"; then
+            echo "ERRO: existe CRLF em script wrf/*.sh; converta para LF." >&2
+            exit 1
+          fi
+          # Normalize checkout permissions: helpers are explicitly run with bash.
+          chmod +x "${scripts[@]}"
+          for f in "${scripts[@]}"; do
+            test -x "$f" || { echo "ERRO: script não executável após chmod: $f" >&2; exit 1; }
+            bash -n "$f"
+          done
+          shellcheck -S error -s bash "${scripts[@]}"
+      - name: Executar F045-F048
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+          RUN_DATE: ''
+          RUN_CYCLE: ''
+          FORCE_RUN_DATE: ''
+          FORCE_RUN_CYCLE: ''
+        run: |
+          chmod +x wrf/run_tarc_checkpoint_segment.sh
+          bash wrf/run_tarc_checkpoint_segment.sh 45 48 15 0
+      - name: Bundle WRF artifact safely (2)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*restart*/**
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+            **/*-run.env
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-002.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Salvar checkpoint e produtos desta etapa
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-sudeste-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+          path: |
+            .wrf-artifact-safe/wrf-payload-002.tar
+          if-no-files-found: error
+          retention-days: 1
+  complete:
+    name: WRF Sudeste 5 km wrf icon F000-F048 completo e pós-processado
+    runs-on: ubuntu-22.04
+    needs: [seg00, seg01, seg02, seg03, seg04, seg05, seg06, seg07, seg08, seg09, seg10, seg11, seg12, seg13, seg14, seg15]
+    timeout-minutes: 480
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Restore WRF artifacts after checkout (complete)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF artifacts after checkout (complete)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF artifacts after checkout (complete)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF artifacts after checkout (complete)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Baixar artifacts dos 16 segmentos WRF Sudeste
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wrf-sudeste-${{ env.RESOLUTION_KM }}km-${{ env.MODEL_VARIANT }}-${{ env.SOURCE_MODEL }}-seg??-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf-downloads/sudeste-segments
+          merge-multiple: false
+      - name: Register WRF artifact restore target
+        shell: bash
+        env:
+          WRF_ARTIFACT_DOWNLOAD_DIR: ${{ runner.temp }}/wrf-downloads/sudeste-segments
+          WRF_ARTIFACT_RESTORE_TO: 'tarc_segment_artifacts'
+        run: |
+          mkdir -p "$WRF_ARTIFACT_DOWNLOAD_DIR"
+          printf '%s\n' "$WRF_ARTIFACT_RESTORE_TO" > "$WRF_ARTIFACT_DOWNLOAD_DIR/.restore-to"
+      - name: Restore WRF artifacts after checkout (9)
+        shell: bash
+        run: |
+          if [[ -f ".github/scripts/wrf_artifact_bundle.py" ]]; then
+            python3 .github/scripts/wrf_artifact_bundle.py unpack-downloads \
+              --downloads-root "$RUNNER_TEMP/wrf-downloads" \
+              --workspace "$GITHUB_WORKSPACE"
+          fi
+      - name: Restore WRF runtime files from runners catalog
+        shell: bash
+        run: python3 .github/scripts/restore_wrf_runtime.py
+      - name: Reunir WRFOUTs locais da rodada completa
+        env:
+          SOURCE_MODEL: ${{ env.SOURCE_MODEL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf tarc_all_wrfout tarc_products tarc_severe
+          mkdir -p tarc_all_wrfout
+          mapfile -t files < <(find tarc_segment_artifacts -type f \( -name 'wrfout_d01_*' -o -name 'tarc-wrfout-*' \) -size +0c -print | sort)
+          ((${#files[@]} >= 49)) || { echo "Sudeste: esperados ao menos 49 WRFOUTs dos 16 artifacts; encontrados ${#files[@]}" >&2; exit 3; }
+          for f in "${files[@]}"; do
+            name="${f##*/}"
+            if [[ "$name" == tarc-wrfout-* ]]; then
+              name="$(printf '%s' "$name" | sed -E 's/^tarc-wrfout-[0-9]+-//')"
+            fi
+            name="$(printf '%s' "$name" | sed -E 's/_([0-9]{2})[.]([0-9]{2})[.]([0-9]{2})$/_\1:\2:\3/')"
+            [[ "$name" == wrfout_d01_* ]] || { echo "Nome WRFOUT inválido no artifact: $f" >&2; exit 4; }
+            cp -f "$f" "tarc_all_wrfout/$name"
+          done
+          mapfile -t outputs < <(find tarc_all_wrfout -maxdepth 1 -type f -name 'wrfout_d01_*' -size +0c -print | sort)
+          ((${#outputs[@]} == 49)) || { echo "Sudeste: esperados 49 horários únicos F000-F048; encontrados ${#outputs[@]}" >&2; exit 5; }
+          run_env="$(find tarc_segment_artifacts -type f -name 'tarc-run.env' -size +0c -print | sort | head -n 1)"
+          test -n "$run_env" && test -s "$run_env" || { echo "tarc-run.env não foi recuperado dos artifacts" >&2; exit 6; }
+          cp -f "$run_env" tarc-run.env
+          source tarc-run.env
+          export SOURCE_MODEL
+          echo "Sudeste: 16 segmentos restaurados, 49 WRFOUTs horários prontos para pós-processamento."
+      - name: Instalar dependências
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --disable-pip-version-check 'numpy>=2.0,<3' 'netCDF4>=1.7,<2' 'xarray>=2024.1,<2027'
+      - name: Gerar produtos principais
+        env:
+          WRF_PRODUCT_MODEL: "WRF SIDERAL 5 KM SUDESTE"
+        run: |
+          python wrf/tarc_postprocess.py tarc_all_wrfout/wrfout_d01_* --output-dir tarc_products
+          test -s tarc_products/metadata.json
+          test -n "$(find tarc_products -type f -name '*.npz' -size +0c -print -quit)"
+          case "${RESOLUTION_KM}:${MODEL_VARIANT}" in
+            4:wrf) CATALOG_PATH=wrf/sideral_wrf_4km_sudeste_variable_catalog.json ;;
+            4:wrf) CATALOG_PATH=wrf/sideral_wrf_4km_2_sudeste_variable_catalog.json ;;
+            5:wrf) CATALOG_PATH=wrf/sideral_wrf_5km_sudeste_variable_catalog.json ;;
+            5:wrf) CATALOG_PATH=wrf/sideral_wrf_5km_2_sudeste_variable_catalog.json ;;
+            *) echo "Catálogo Sudeste inválido" >&2; exit 2 ;;
+          esac
+          echo "CATALOG_PATH=$CATALOG_PATH" >> "$GITHUB_ENV"
+          cp -f "$CATALOG_PATH" tarc_products/variable_catalog.json
+      - name: Garantir extrator de diagnósticos severos
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p wrf
+          if [[ ! -s wrf/extract_wrf_severe.py ]]; then
+            test -s wrf/extract_wrf_severe.py
+          fi
+          if [[ ! -s wrf/extract_wrf_severe_core.py ]]; then
+            test -s wrf/extract_wrf_severe_core.py
+          fi
+          python3 -m py_compile wrf/extract_wrf_severe.py wrf/extract_wrf_severe_core.py
+      - name: Gerar diagnósticos severos
+        env:
+          WRF_DX_METERS: '5000'
+          WRF_PRODUCT_LABEL: "WRF SIDERAL 5 KM SUDESTE ICON"
+        run: |
+          python wrf/extract_wrf_severe.py --run-dir tarc_all_wrfout --run-env tarc-run.env --output-dir tarc_severe --grid-x "$WRF_E_WE" --grid-y "$WRF_E_SN" --model "${SOURCE_MODEL:-icon}" --interval-hours 3 --expected-start 0 --expected-end 48
+          test -s tarc_severe/metadata.json
+          test -s tarc_severe/diagnostics.json
+      - name: Validar grade e produtos
+        env:
+          WRF_PRODUCT_MODEL: "WRF SIDERAL 5 KM SUDESTE"
+        run: |
+          python - <<'PY'
+          import json, pathlib, os
+          m=json.loads(pathlib.Path('tarc_products/metadata.json').read_text(encoding='utf-8'))
+          assert m['model']==os.environ['WRF_PRODUCT_MODEL']
+          assert m['resolutionKm']==int(os.environ['RESOLUTION_KM'])
+          assert m['nativeReflectivity']=='REFL_10CM'
+          assert m['domain']['e_we']==int(os.environ['WRF_E_WE']) and m['domain']['e_sn']==int(os.environ['WRF_E_SN'])
+          assert len(m['frames'])==49, f"Esperados 49 horários F000-F048; encontrados {len(m['frames'])}"
+          valid_times=[str(frame.get('time','')) for frame in m['frames']]
+          assert len(set(valid_times))==49, 'TARC contém horários duplicados ou inválidos'
+          s=json.loads(pathlib.Path('tarc_severe/metadata.json').read_text(encoding='utf-8'))
+          required = ('sbcape', 'mlcape', 'mucapeWrf2', 'cin', 'stp', 'scp', 'srh01', 'srh03', 'bulkShear06', 'pwat', 'thetaE850')
+          assert s.get('status') == 'complete', f"Diagnosticos severos incompletos: {s.get('status')}"
+          assert s['frameCount'] == 17, f"Esperados 17 frames severos F000-F048 de 3 em 3 h; encontrados {s.get('frameCount')}"
+          variables = s.get('variables', {})
+          unavailable = [name for name in required if variables.get(name, {}).get('status') != 'available']
+          assert not unavailable, f"Diagnosticos WRF ausentes: {unavailable}"
+          cape_incomplete = [name for name in ('sbcape', 'mlcape', 'mucapeWrf2', 'cin') if variables.get(name, {}).get('availableFrames') != s['frameCount']]
+          assert not cape_incomplete, f"CAPE/CIN ausentes em alguns frames: {cape_incomplete}"
+          print('TARC principal:', len(m['frames']), 'frames')
+          print('TARC severo:', s['frameCount'], 'frames')
+          print('Status severo:', s['status'])
+          PY
+      - name: Publicar produtos no Release
+        env:
+          CHECKPOINT_TAG: sideral-wrf-5km-wrf-sudeste-checkpoint-${{ github.run_id }}
+          SOURCE_MODEL: icon
+          WRF_NO_FALLBACK: '1'
+        run: |
+          set -euo pipefail
+          tar -czf "sideral-wrf-${RESOLUTION_KM}km-${MODEL_VARIANT}-sudeste-products.tar.gz" -C tarc_products .
+          tar -czf "sideral-wrf-${RESOLUTION_KM}km-${MODEL_VARIANT}-sudeste-severe.tar.gz" -C tarc_severe .
+          test -s "sideral-wrf-${RESOLUTION_KM}km-${MODEL_VARIANT}-sudeste-products.tar.gz"
+          test -s "sideral-wrf-${RESOLUTION_KM}km-${MODEL_VARIANT}-sudeste-severe.tar.gz"
+          : # artifact-only workflow
+          case "${RESOLUTION_KM}:${MODEL_VARIANT}" in
+            4:wrf) CATALOG_PATH=wrf/sideral_wrf_4km_sudeste_variable_catalog.json ;;
+            4:wrf) CATALOG_PATH=wrf/sideral_wrf_4km_2_sudeste_variable_catalog.json ;;
+            5:wrf) CATALOG_PATH=wrf/sideral_wrf_5km_sudeste_variable_catalog.json ;;
+            5:wrf) CATALOG_PATH=wrf/sideral_wrf_5km_2_sudeste_variable_catalog.json ;;
+            *) echo "Combinação de catálogo Sudeste inválida: $RESOLUTION_KM/$MODEL_VARIANT" >&2; exit 2 ;;
+          esac
+          test -s "$CATALOG_PATH"
+          : # artifact-only workflow
+      - name: Bundle WRF artifact safely (9)
+        shell: bash
+        env:
+          WRF_ARTIFACT_PATTERNS: |
+            **/*products*/**
+            **/*publish*/**
+            **/*.json
+            **/*.npz
+            **/*.tar.gz
+            **/wrfout_d01_*
+          WRF_ARTIFACT_OUTPUT: .wrf-artifact-safe/wrf-payload-009.tar
+        run: |
+          if [[ ! -f .github/scripts/wrf_artifact_bundle.py ]]; then
+            mkdir -p .github/scripts
+            curl -fsSL https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/main/.github/scripts/wrf_artifact_bundle.py -o .github/scripts/wrf_artifact_bundle.py
+          fi
+          python3 .github/scripts/wrf_artifact_bundle.py pack \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/$WRF_ARTIFACT_OUTPUT"
+      - name: Publicar JSON em GitHub Release e espelho raw (direto no workflow)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          SOURCE_WORKFLOW_PATH: .github/workflows/sudeste-wrf-5km-icon.yml
+          SOURCE_WORKFLOW_NAME: ${{ github.workflow }}
+          SOURCE_COMMIT_SHA: ${{ github.sha }}
+          SOURCE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          SOURCE_ARTIFACTS_DIR: ${{ runner.temp }}/model-artifacts
+          RELEASE_ASSETS_DIR: ${{ runner.temp }}/release-assets
+          FINAL_PRODUCT_TAR: .wrf-artifact-safe/wrf-payload-009.tar
+          FINAL_PRODUCT_DIR: wrf-final-sudeste-wrf-5km-wrf-icon-${{ github.job }}-${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$GITHUB_WORKSPACE/$FINAL_PRODUCT_TAR"
+          product_dir="$SOURCE_ARTIFACTS_DIR/$FINAL_PRODUCT_DIR"
+          rm -rf "$product_dir"
+          mkdir -p "$product_dir"
+          tar -xf "$GITHUB_WORKSPACE/$FINAL_PRODUCT_TAR" -C "$product_dir"
+          export SOURCE_COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python3 .github/scripts/publish_model_release.py publish
+      - name: Confirmar manifesto e assets da GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          SOURCE_WORKFLOW_PATH: .github/workflows/sudeste-wrf-5km-icon.yml
+          SOURCE_WORKFLOW_NAME: ${{ github.workflow }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          MODEL_VARIANT: ${{ env.MODEL_VARIANT }}
+          SOURCE_MODEL: ${{ env.SOURCE_MODEL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_BRANCH" == "main" ]] || { echo "Release pública somente no main; branch=$SOURCE_BRANCH"; exit 0; }
+          product_key="sudeste-wrf-5km-wrf-icon"
+          tag="sideral-data-$product_key-latest"
+          mkdir -p "$RUNNER_TEMP/release-verify"
+          gh release download "$tag" --repo "$SOURCE_REPOSITORY" --pattern manifest.json --dir "$RUNNER_TEMP/release-verify"
+          python3 - "$RUNNER_TEMP/release-verify/manifest.json" "$product_key" <<'PY'
+          import json, sys
+          from pathlib import Path
+          manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          assert manifest.get("productId") == sys.argv[2], manifest.get("productId")
+          assert int(manifest.get("fileCount", 0)) > 0, manifest
+          assert int(manifest.get("assetCount", 0)) > 0, manifest
+          assert manifest.get("rawManifestUrl"), "rawManifestUrl ausente"
+          print(f"GitHub Release validada: {manifest['productId']} / {manifest['fileCount']} arquivos")
+          PY
+
+
+

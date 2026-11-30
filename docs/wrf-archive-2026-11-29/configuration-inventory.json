@@ -949,8 +949,9 @@
       "resolutionKm": 4,
       "variant": "WRF pilot",
       "source": "GFS",
-      "decision": "ARCHIVE_AND_RETIRE_FROM_ACTIONS",
-      "wrf2Tomorrow": false
+      "decision": "KEEP_ACTIVE_ICON_WRF1_PILOT",
+      "wrf2Tomorrow": false,
+      "reason": "Reativado como piloto temporário SUL 4 km, ICON atmosférico, WRF1; GFS permanece apenas como auxiliar de solo WPS."
     },
     {
       "path": ".github/workflows/validate-wrf-runner-clones.yml",

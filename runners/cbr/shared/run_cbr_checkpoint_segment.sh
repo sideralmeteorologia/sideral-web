@@ -25,7 +25,7 @@ for tool in grib_set grib_copy grib_count; do
   command -v "$tool" >/dev/null || { echo "ecCodes/$tool indisponivel" >&2; exit 10; }
 done
 
-chmod +x wrf/run_cbr_checkpoint_segment.sh wrf/run_cbr_icon_wrf.sh wrf/run_cbr_ecmwf_wrf.sh wrf/run_cbr_gfs_wrf.sh wrf/run_cbr_wrf_with_source.sh wrf/run_cbr_restart_segment.sh
+chmod +x wrf/run_cbr_checkpoint_segment.sh wrf/run_cbr_icon_wrf.sh wrf/run_cbr_wrf_with_source.sh wrf/run_cbr_restart_segment.sh
 
 export WRF_TARGET_RESOLUTION_KM="${WRF_TARGET_RESOLUTION_KM:-4}"
 export WRF_DX_METERS="${WRF_DX_METERS:-4000}" WRF_DY_METERS="${WRF_DY_METERS:-4000}"
@@ -44,9 +44,7 @@ prepare_source() {
 
   case "$model" in
     icon) runner="wrf/run_cbr_icon_wrf.sh" ;;
-    ecmwf) runner="wrf/run_cbr_ecmwf_wrf.sh" ;;
-    gfs) runner="wrf/run_cbr_gfs_wrf.sh" ;;
-    *) echo "SOURCE_MODEL inválido no checkpoint CBR: $model" >&2; return 2 ;;
+    *) echo "SOURCE_MODEL inválido: $model (somente ICON)" >&2; return 2 ;;
   esac
 
   export WRF_BOUNDARY_ONLY="$boundary_only"

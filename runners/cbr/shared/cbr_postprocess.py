@@ -3,10 +3,18 @@ import argparse
 import glob
 import json
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
+import xarray as xr
 from netCDF4 import Dataset
+
+ROOT = next((p for p in (Path.cwd(), *Path(__file__).resolve().parents) if (p / "runners" / "shared" / "extract_wrf_severe_core.py").is_file()), None)
+if ROOT is None:
+    raise RuntimeError("runners/shared/extract_wrf_severe_core.py ausente")
+sys.path.insert(0, str(ROOT / "runners" / "shared"))
+from extract_wrf_severe_core import FIELDS as SEVERE_FIELDS, METHODS as SEVERE_METHODS, compute as compute_severe
 
 EPS = 0.622
 
@@ -57,6 +65,9 @@ def main():
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)
     index = []
+    severe_counts = {name: 0 for name in SEVERE_FIELDS}
+    severe_frame_diagnostics = []
+    severe_methods = dict(SEVERE_METHODS)
     grid_shape = None
 
     for path in sorted(args.files):
@@ -135,6 +146,25 @@ def main():
                     variables["wind_gust_10m_ms"] = gust.astype(np.float32, copy=False)
                     break
 
+            with xr.open_dataset(path, engine="netcdf4", decode_times=False) as xds:
+                severe_fields, _severe_variables, frame_methods, diagnostics = compute_severe(
+                    xds, np.arange(lat.shape[0]), np.arange(lat.shape[1])
+                )
+            available = []
+            for field in SEVERE_FIELDS:
+                values = np.asarray(severe_fields[field], dtype=np.float32)
+                variables["severe_" + field] = values
+                if np.isfinite(values).any():
+                    available.append(field)
+                    severe_counts[field] += 1
+            severe_methods = frame_methods
+            severe_frame_diagnostics.append({
+                "time": stamp,
+                "available": available,
+                "unavailable": [field for field in SEVERE_FIELDS if field not in available],
+                "inputs": diagnostics,
+            })
+
             safe = stamp.replace("-", "").replace(":", "").replace(".", "_")
             output = out / (safe + ".npz")
             np.savez_compressed(output, **variables)
@@ -144,7 +174,8 @@ def main():
                 "product": output.name,
                 "shape": list(lat.shape) if lat is not None else None,
                 "variables": sorted(variables.keys()),
-                "nwpDiagnostics": ([key for _, key, _ in [["WSPD10MAX","wind10m_max_ms","máxima do vento a 10 m no intervalo de histórico; proxy de pico/rajada, não rajada instantânea"],["UP_HELI_MAX","updraft_helicity_max_m2s2","helicidade máxima da corrente ascendente"],["W_UP_MAX","updraft_velocity_max_ms","velocidade vertical máxima da corrente ascendente"],["W_DN_MAX","downdraft_velocity_max_ms","velocidade vertical máxima da corrente descendente"],["W_COLMEAN","column_mean_vertical_velocity_ms","velocidade vertical média na coluna"],["W_MEAN","interval_mean_vertical_velocity_ms","velocidade vertical média no intervalo de diagnóstico"],["GRPL_MAX","graupel_column_max_kgm2","máximo de graupel integrado na coluna"],["GRPL_COLINT","graupel_column_integral_kgm2","graupel integrado na coluna"],["HAIL_MAXK1","hail_diameter_lowest_level_max_m","diâmetro máximo de granizo no nível inferior"],["HAIL_MAX2D","hail_diameter_column_max_m","diâmetro máximo de granizo na coluna"],["REFD_MAX","reflectivity_column_max_dbz","refletividade máxima derivada na coluna"]] if key in variables] + (["wind_gust_10m_ms"] if "wind_gust_10m_ms" in variables else [])),
+                "severeDiagnostics": {"available": available, "unavailable": [field for field in SEVERE_FIELDS if field not in available]},
+                "nwpDiagnostics: ([key for _, key, _ in [["WSPD10MAX","wind10m_max_ms","máxima do vento a 10 m no intervalo de histórico; proxy de pico/rajada, não rajada instantânea"],["UP_HELI_MAX","updraft_helicity_max_m2s2","helicidade máxima da corrente ascendente"],["W_UP_MAX","updraft_velocity_max_ms","velocidade vertical máxima da corrente ascendente"],["W_DN_MAX","downdraft_velocity_max_ms","velocidade vertical máxima da corrente descendente"],["W_COLMEAN","column_mean_vertical_velocity_ms","velocidade vertical média na coluna"],["W_MEAN","interval_mean_vertical_velocity_ms","velocidade vertical média no intervalo de diagnóstico"],["GRPL_MAX","graupel_column_max_kgm2","máximo de graupel integrado na coluna"],["GRPL_COLINT","graupel_column_integral_kgm2","graupel integrado na coluna"],["HAIL_MAXK1","hail_diameter_lowest_level_max_m","diâmetro máximo de granizo no nível inferior"],["HAIL_MAX2D","hail_diameter_column_max_m","diâmetro máximo de granizo na coluna"],["REFD_MAX","reflectivity_column_max_dbz","refletividade máxima derivada na coluna"]] if key in variables] + (["wind_gust_10m_ms"] if "wind_gust_10m_ms" in variables else [])),
             })
 
     manifest = out / "metadata.json"
@@ -153,6 +184,20 @@ def main():
         "resolutionKm": 4,
         "nativeReflectivity": "REFL_10CM",
         "sourceModel": os.environ.get("SOURCE_MODEL", "icon").upper(),
+        "modelVariant": os.environ.get("MODEL_VARIANT", "wrf"),
+        "modelKey": "cbr_wrf2_4km" if os.environ.get("MODEL_VARIANT", "wrf").lower() == "wrf2" else "cbr_wrf_4km",
+        "severeDiagnostics": {
+            "fields": {
+                field: {
+                    "status": "available" if severe_counts[field] else "unavailable",
+                    "availableFrames": severe_counts[field],
+                    "totalFrames": len(index),
+                    "method": severe_methods.get(field),
+                } for field in SEVERE_FIELDS
+            },
+            "frames": severe_frame_diagnostics,
+            "note": "Diagnósticos derivados dos campos 3D nativos. Ausências permanecem indisponíveis. GUST/WINDGUST é separado de WSPD10MAX."
+        },
         "projection": "WRF Lambert",
         "grid": (
             {"nx": int(grid_shape[1]), "ny": int(grid_shape[0])}

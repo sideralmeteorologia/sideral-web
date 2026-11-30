@@ -2,6 +2,7 @@
 set -euo pipefail
 
 : "$SOURCE_MODEL"
+[[ "$SOURCE_MODEL" == "icon" ]] || { echo "SUL aceita somente ICON como fonte atmosférica" >&2; exit 2; }
 : "$RUN_DATE"
 : "$RUN_CYCLE"
 : "$WRF_START_HOUR"
@@ -41,9 +42,9 @@ if [[ "$SOURCE_VTABLE" == "__WPS_GFS__" ]]; then
 else
   cp -f "$SOURCE_VTABLE" "$WORK/Vtable.source"
 fi
-cp -f "$ROOT/runners/sul/gfs/Vtable.GFS_SOIL" "$WORK/Vtable.soil"
+cp -f "$ROOT/runners/shared/Vtable.GFS_SOIL" "$WORK/Vtable.soil"
 
-python3 "$ROOT/runners/sul/gfs/fetch_gfs_land_support.py" --date "$RUN_DATE" --cycle "$RUN_CYCLE" --start-hour "$WRF_START_HOUR" --max-hour "$BOUNDARY_END_HOUR" --output-dir "$WORK/soil"
+python3 "$ROOT/runners/shared/fetch_gfs_land_support.py" --date "$RUN_DATE" --cycle "$RUN_CYCLE" --start-hour "$WRF_START_HOUR" --max-hour "$BOUNDARY_END_HOUR" --output-dir "$WORK/soil"
 
 START_ISO="$(date -u -d "$RUN_DATE $RUN_CYCLE:00 UTC +$WRF_START_HOUR hours" +%Y-%m-%d_%H:%M:%S)"
 END_ISO="$(date -u -d "$RUN_DATE $RUN_CYCLE:00 UTC +$WRF_END_HOUR hours" +%Y-%m-%d_%H:%M:%S)"

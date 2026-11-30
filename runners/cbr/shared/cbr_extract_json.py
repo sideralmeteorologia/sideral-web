@@ -6,10 +6,18 @@ import datetime as dt
 import gzip
 import json
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
+import xarray as xr
 from netCDF4 import Dataset
+
+ROOT = next((p for p in (Path.cwd(), *Path(__file__).resolve().parents) if (p / "runners" / "shared" / "extract_wrf_severe_core.py").is_file()), None)
+if ROOT is None:
+    raise RuntimeError("runners/shared/extract_wrf_severe_core.py ausente")
+sys.path.insert(0, str(ROOT / "runners" / "shared"))
+from extract_wrf_severe_core import FIELDS as SEVERE_FIELDS, METHODS as SEVERE_METHODS, compute as compute_severe
 
 EPS = 0.622
 
@@ -213,6 +221,19 @@ def frame_payload(path, source_model='icon'):
                 fields[product_name] = flatten(value, decimals)
 
 
+        with xr.open_dataset(path, engine="netcdf4", decode_times=False) as xds:
+            ny, nx = lat.shape
+            severe, _severe_variables, severe_methods, severe_diagnostics = compute_severe(
+                xds, np.arange(ny), np.arange(nx)
+            )
+        severe_available = []
+        for name in SEVERE_FIELDS:
+            values = severe.get(name)
+            if values is not None:
+                fields["severe_" + name] = flatten(values, 2)
+                if np.isfinite(np.asarray(values, dtype=np.float32)).any():
+                    severe_available.append(name)
+
         valid = read_time(ds)
         if valid is None:
             raise RuntimeError(f"Tempo Times ausente/invalido em {path.name}")
@@ -235,6 +256,12 @@ def frame_payload(path, source_model='icon'):
             "modelKey": model_key,
             "sourceModel": source_model.upper(),
             "fields": fields,
+            "severeDiagnostics": {
+                "available": severe_available,
+                "unavailable": [name for name in SEVERE_FIELDS if name not in severe_available],
+                "methods": severe_methods,
+                "inputs": severe_diagnostics,
+            },
             "ranges": {
                 key: scalar_meta(np.asarray(value, dtype=np.float32).reshape(lat.shape))
                 for key, value in (
@@ -322,7 +349,7 @@ def main():
     run_env_path = Path(args.run_env)
     init = read_run_init(run_env_path)
     source_model = read_source_model(run_env_path)
-    if source_model not in {'icon', 'ecmwf', 'gfs'}:
+    if source_model != 'icon':
         raise SystemExit(f'[CBR] SOURCE_MODEL invalido no checkpoint: {source_model!r}')
     if init is None:
         if args.expected_start != 0:
@@ -337,6 +364,7 @@ def main():
         )
 
     frames = []
+    severe_counts = {name: 0 for name in SEVERE_FIELDS}
 
     for valid, path in selected:
         delta_hours = (valid - init).total_seconds() / 3600.0
@@ -367,6 +395,11 @@ def main():
         payload["forecastHour"] = fh
         payload["nativeReflectivity"] = "REFL_10CM"
         payload["nativeGrid"] = True
+        payload["sourceModel"] = source_model.upper()
+        payload["modelVariant"] = os.environ.get("MODEL_VARIANT", "wrf").lower()
+        payload["modelKey"] = "cbr_wrf2_4km" if payload["modelVariant"] == "wrf2" else "cbr_wrf_4km"
+        for name in payload.get("severeDiagnostics", {}).get("available", []):
+            severe_counts[name] += 1
 
         target = frames_dir / f"f{fh:03d}.json.gz"
         with target.open("wb") as raw:
@@ -379,6 +412,7 @@ def main():
             "file": f"frames/f{fh:03d}.json.gz",
             "grid": payload["grid"],
             "ranges": payload["ranges"],
+            "severeDiagnostics": payload.get("severeDiagnostics", {}),
         })
 
     expected = list(range(args.expected_start, args.expected_end + 1))
@@ -389,7 +423,8 @@ def main():
     metadata = {
         "schemaVersion": "sideral-cbr-wrf-4km-v1",
         "model": "WRF CBR 4 KM",
-        "modelKey": "cbr_wrf_4km",
+        "modelKey": "cbr_wrf2_4km" if os.environ.get("MODEL_VARIANT", "wrf").lower() == "wrf2" else "cbr_wrf_4km",
+        "modelVariant": os.environ.get("MODEL_VARIANT", "wrf").lower(),
         "sourceModel": source_model.upper(),
         "resolutionKm": 4,
         "forecastHours": [args.expected_start, args.expected_end],
@@ -413,8 +448,20 @@ def main():
             "psfcHpa", "slpHpa",
             "raincMm", "rainncMm", "rainshMm", "rainTotalMm",
             "snowncMm", "graupelncMm", "hailncMm", "cloudFraction",
-            "windGust10mMs", "wind10mMaxMs", "updraftHelicityMaxM2s2", "updraftVelocityMaxMs", "downdraftVelocityMaxMs", "columnMeanVerticalVelocityMs", "intervalMeanVerticalVelocityMs", "graupelColumnMaxKgM2", "graupelColumnIntegralKgM2", "hailDiameterLowestLevelMaxM", "hailDiameterColumnMaxM", "reflectivityColumnMaxDbz"
+            "windGust10mMs", "wind10mMaxMs", "updraftHelicityMaxM2s2", "updraftVelocityMaxMs", "downdraftVelocityMaxMs", "columnMeanVerticalVelocityMs", "intervalMeanVerticalVelocityMs", "graupelColumnMaxKgM2", "graupelColumnIntegralKgM2", "hailDiameterLowestLevelMaxM", "hailDiameterColumnMaxM", "reflectivityColumnMaxDbz",
+            *["severe_" + name for name in SEVERE_FIELDS]
         ],
+        "severeDiagnostics": {
+            "fields": {
+                name: {
+                    "status": "available" if severe_counts[name] else "unavailable",
+                    "availableFrames": severe_counts[name],
+                    "totalFrames": len(frames),
+                    "method": SEVERE_METHODS.get(name),
+                } for name in SEVERE_FIELDS
+            },
+            "note": "Cada índice é calculado somente quando os campos-fonte verticais estão disponíveis; ausência não é convertida em zero."
+        },
         "windGust10mNote": "GUST/WINDGUST é campo de rajada física emitido pela configuração de superfície, quando disponível; nunca substituído por WSPD10MAX.",
         "wind10mMaxNote": "WSPD10MAX é máximo no intervalo de histórico do WRF; proxy de pico/rajada, não rajada instantânea.",
         "frames": frames,

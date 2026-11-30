@@ -10,8 +10,12 @@ import numpy as np
 import xarray as xr
 from netCDF4 import Dataset
 
-# Reuse exactly the same diagnostic implementation used by WRF1/WRF2.
-# METBR must expose the same diagnostic set instead of maintaining a divergent copy.
+# Reuse the one canonical severe-diagnostics implementation shared by all profiles.
+ROOT = next((p for p in (Path.cwd(), *Path(__file__).resolve().parents) if (p / "runners" / "shared" / "extract_wrf_severe_core.py").is_file()), None)
+if ROOT is None:
+    raise RuntimeError("runners/shared/extract_wrf_severe_core.py ausente")
+sys.path.insert(0, str(ROOT / "runners" / "shared"))
+
 try:
     from extract_wrf_severe_core import FIELDS as SEVERE_FIELDS, METHODS as SEVERE_METHODS, compute as compute_severe
 except Exception as exc:
