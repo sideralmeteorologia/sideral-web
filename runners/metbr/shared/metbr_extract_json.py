@@ -259,6 +259,12 @@ def main():
         "temporalResolutionMinutes": 60,
         "reflectivitySource": sorted(sources),
         "nativeGrid": True,
+        "verticalProfile": {
+            "file": "vertical-f000.npz",
+            "grid": "grid.json",
+            "forecastHour": 0,
+            "levels": "all native WRF mass levels",
+        },
         "initTime": init_time,
     }
 
