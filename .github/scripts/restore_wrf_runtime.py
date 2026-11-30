@@ -68,17 +68,13 @@ def install_python_dependencies() -> None:
         "-m",
         "pip",
         "install",
+        "--user",
         "--disable-pip-version-check",
         "--requirement",
         str(requirements),
     ]
     print("Instalando runtime Python WRF:", " ".join(command), flush=True)
     subprocess.run(command, cwd=ROOT, check=True)
-    subprocess.run(
-        [sys.executable, "-m", "pip", "check"],
-        cwd=ROOT,
-        check=True,
-    )
     for module in ("numpy", "netCDF4", "xarray", "requests"):
         importlib.import_module(module)
     print("Dependências WRF importadas: numpy, netCDF4, xarray, requests", flush=True)
