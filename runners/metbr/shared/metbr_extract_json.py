@@ -119,6 +119,7 @@ def write_native_grid(path, output_dir, model, model_key, model_variant):
     with Dataset(path) as ds:
         latitude = native_field(ds, "XLAT")
         longitude = native_field(ds, "XLONG")
+        valid_time = read_time(ds) if "Times" in ds.variables else ""
     if latitude.ndim != 2 or longitude.shape != latitude.shape:
         raise RuntimeError(f"Grade nativa inválida: lat={latitude.shape}, lon={longitude.shape}")
     if not np.isfinite(latitude).any() or not np.isfinite(longitude).any():
@@ -144,7 +145,7 @@ def write_native_grid(path, output_dir, model, model_key, model_variant):
         "longitude": clean_array(longitude, nx * ny, digits=5),
         "bounds": bounds,
         "sourceFile": Path(path).name,
-        "validTime": read_time(ds) if "Times" in ds.variables else "",
+        "validTime": valid_time,
     }
     (Path(output_dir) / "grid.json").write_text(
         json.dumps(grid, separators=(",", ":"), allow_nan=False), encoding="utf-8"
