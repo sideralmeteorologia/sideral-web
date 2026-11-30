@@ -238,6 +238,11 @@ def main() -> int:
                     errors.append(f"{path.name}: {job_id} não depende do segmento anterior")
             if set(jobs.get("publish", {}).get("needs", [])) != expected_needs:
                 errors.append(f"{path.name}: publicação não depende de todos os segmentos")
+            publish_steps = jobs.get("publish", {}).get("steps", [])
+            if not any(".github/scripts/publish_model_release.py publish" in str(step.get("run", "")) for step in publish_steps):
+                errors.append(f"{path.name}: workflow não publica JSON/NPZ em GitHub Release")
+            if not any(str(step.get("uses", "")).startswith("actions/download-artifact@") for step in publish_steps):
+                errors.append(f"{path.name}: publicação não consolida os produtos dos segmentos")
             errors.extend(validate_runner(product_id, base_id, variant))
 
     reusable_path = WORKFLOWS / "wrf-pilot-segment.yml"
