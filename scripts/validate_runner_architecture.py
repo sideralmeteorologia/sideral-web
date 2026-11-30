@@ -205,23 +205,35 @@ for script in sorted(RUNNERS.rglob("*wrf_with_source.sh")):
     if not re.search(r"(?im)^\s*do_radar_ref\s*=\s*1\s*,?", source):
         errors.append(f"{script.relative_to(ROOT)}: namelist.input sem do_radar_ref=1")
 
-for relative in (
-    "shared/wrf_vertical_profile.py",
+# Parse every versioned Python source in every active and shared runner.
+# A hand-maintained allowlist previously missed the Sudeste copy of tarc_postprocess.py.
+python_files = sorted(RUNNERS.rglob("*.py"))
+if not python_files:
+    errors.append("Nenhum script Python foi encontrado em runners/")
+for script in python_files:
+    try:
+        source = script.read_text(encoding="utf-8")
+        compile(source, str(script.relative_to(ROOT)), "exec")
+    except (OSError, UnicodeError, SyntaxError) as exc:
+        errors.append(
+            f"{script.relative_to(ROOT)}: Python inválido ou ilegível: {exc}"
+        )
+
+required_python_runtime = (
     "shared/extract_wrf_severe_core.py",
+    "shared/wrf_vertical_profile.py",
     "cbr/shared/cbr_postprocess.py",
     "cbr/shared/cbr_extract_json.py",
     "tarc/shared/tarc_postprocess.py",
+    "sudeste/shared/tarc_postprocess.py",
     "cim4/shared/cim4_postprocess.py",
+    "cim5/shared/cim4_postprocess.py",
+    "cim8/shared/cim4_postprocess.py",
     "metbr/shared/metbr_extract_json.py",
-):
-    script = RUNNERS / relative
-    if not script.is_file():
-        errors.append(f"script Python compartilhado ausente: {relative}")
-        continue
-    try:
-        compile(script.read_text(encoding="utf-8"), str(script), "exec")
-    except SyntaxError as exc:
-        errors.append(f"{relative}: sintaxe Python inválida: {exc}")
+)
+for relative in required_python_runtime:
+    if not (RUNNERS / relative).is_file():
+        errors.append(f"script Python requerido ausente: runners/{relative}")
 
 for script in sorted(RUNNERS.rglob("*.sh")):
     result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
