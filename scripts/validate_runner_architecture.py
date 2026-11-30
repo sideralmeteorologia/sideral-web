@@ -45,6 +45,18 @@ for name in sorted(ACTIVE):
     ):
         if str(env.get(key, "")).lower() != expected:
             errors.append(f"{name}: {key} deveria ser {expected!r}, veio {env.get(key)!r}")
+    if name.startswith(("tarc-", "sudeste-")):
+        for asset in ("tarc_products/grid.json", "tarc_products/vertical-f000.npz"):
+            if asset not in content:
+                errors.append(f"{name}: não valida o asset nativo {asset}")
+    if name.startswith(("cbr-", "cim-")):
+        for asset in ("grid.json", "vertical-f000.npz"):
+            if asset not in content:
+                errors.append(f"{name}: não reúne o asset F000 {asset}")
+    if name.startswith("metbr-"):
+        for asset in ("metbr_products/grid.json", "metbr_products/vertical-f000.npz"):
+            if asset not in content:
+                errors.append(f"{name}: não valida o asset nativo {asset}")
     if re.search(r"run_[a-z0-9_]*(?:ecmwf|gfs)_wrf\.sh|run_metbr_gfs_segment\.sh|fetch_ecmwf_wrf_input\.py", content, re.I):
         errors.append(f"{name}: executor atmosférico ECMWF/GFS antigo referenciado")
     if "ecmwf-opendata" in content.lower():
@@ -170,6 +182,24 @@ for script in sorted(RUNNERS.rglob("*wrf_with_source.sh")):
         errors.append(f"{script.relative_to(ROOT)}: namelist.input sem nwp_diagnostics=1")
     if not re.search(r"(?im)^\s*do_radar_ref\s*=\s*1\s*,?", source):
         errors.append(f"{script.relative_to(ROOT)}: namelist.input sem do_radar_ref=1")
+
+for relative in (
+    "shared/wrf_vertical_profile.py",
+    "shared/extract_wrf_severe_core.py",
+    "cbr/shared/cbr_postprocess.py",
+    "cbr/shared/cbr_extract_json.py",
+    "tarc/shared/tarc_postprocess.py",
+    "cim4/shared/cim4_postprocess.py",
+    "metbr/shared/metbr_extract_json.py",
+):
+    script = RUNNERS / relative
+    if not script.is_file():
+        errors.append(f"script Python compartilhado ausente: {relative}")
+        continue
+    try:
+        compile(script.read_text(encoding="utf-8"), str(script), "exec")
+    except SyntaxError as exc:
+        errors.append(f"{relative}: sintaxe Python inválida: {exc}")
 
 for script in sorted(RUNNERS.rglob("*.sh")):
     result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
