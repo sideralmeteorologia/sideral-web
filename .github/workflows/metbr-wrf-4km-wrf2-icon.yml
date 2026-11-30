@@ -3323,16 +3323,30 @@ jobs:
           test -s metbr_products/grid.json
           test -s metbr_products/vertical-f000.npz
           python3 - <<'PY'
-          import json
+          import json, os
           from pathlib import Path
+          import numpy as np
+          variant=os.environ.get('MODEL_VARIANT','wrf').lower()
+          expected_model='METBR WRF2 4 km' if variant=='wrf2' else 'METBR WRF 4 km'
+          expected_key='metbr_wrf2_4km' if variant=='wrf2' else 'metbr_wrf_4km'
           m=json.loads(Path('metbr_products/metadata.json').read_text(encoding='utf-8'))
           g=m['grid']
-          assert m['model']=='METBR WRF 4 km'
+          grid=json.loads(Path('metbr_products/grid.json').read_text(encoding='utf-8'))
+          assert m['model']==expected_model, m['model']
+          assert m['modelKey']==expected_key, m.get('modelKey')
+          assert m['modelVariant']==variant, m.get('modelVariant')
           assert m['resolutionKm']==4 and m['nativeGrid'] is True
           assert int(g['nx'])==300 and int(g['ny'])==360, g
+          assert int(grid['nx'])==300 and int(grid['ny'])==360, grid
+          assert grid['modelKey']==expected_key and grid['modelVariant']==variant
+          with np.load('metbr_products/vertical-f000.npz', allow_pickle=False) as profile:
+              required={'pressure_pa','temperature_c','dewpoint_c','height_agl_m','u_ms','v_ms','latitude','longitude'}
+              assert required.issubset(profile.files), sorted(required-set(profile.files))
+              assert profile['pressure_pa'].ndim==3
+              assert profile['pressure_pa'].shape==profile['temperature_c'].shape==profile['dewpoint_c'].shape
           assert m['frameCount']>=40, m['frameCount']
           assert m['reflectivitySource']
-          print(f"METBR validado: {m['frameCount']} quadros; grade {g['nx']}x{g['ny']}")
+          print(f"METBR {variant} validado: {m['frameCount']} quadros; grade {g['nx']}x{g['ny']}")
           PY
       - name: Preparar produtos METBR para o publicador comum
         shell: bash
@@ -3345,10 +3359,12 @@ jobs:
           ROOT="$root" python3 - <<'PY'
           import json, os
           from pathlib import Path
+          variant = os.environ.get("MODEL_VARIANT", "wrf").lower()
+          model_label = "METBR WRF2 4 km" if variant == "wrf2" else "METBR WRF 4 km"
           p = Path(os.environ["ROOT"]) / "metbr-run.json"
           p.write_text(json.dumps({
-              "model": "METBR WRF 4 km",
-              "variant": os.environ.get("MODEL_VARIANT", "wrf"),
+              "model": model_label,
+              "variant": variant,
               "source_model": os.environ.get("SOURCE_MODEL", "icon"),
               "run_id": int(os.environ["GITHUB_RUN_ID"]),
               "commit": os.environ["GITHUB_SHA"],
