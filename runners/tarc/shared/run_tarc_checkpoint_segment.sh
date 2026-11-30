@@ -171,7 +171,7 @@ else
   POST_INPUT="$ROOT/tarc_segment_output"
 fi
 if [[ -n "$(find "$POST_INPUT" -maxdepth 1 -type f -name 'wrfout_d01_*' -size +0c -print -quit)" ]]; then
-  python3 -m pip install --disable-pip-version-check -q netCDF4 numpy
+  python3 -c "import numpy, netCDF4, xarray, requests"
   PRODUCT_DIR="$ROOT/tarc_products_$SEGMENT_INDEX"
   rm -rf "$PRODUCT_DIR"
   python3 wrf/tarc_postprocess.py "$POST_INPUT"/wrfout_d01_* --output-dir "$PRODUCT_DIR"
