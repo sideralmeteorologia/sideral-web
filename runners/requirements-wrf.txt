@@ -1,0 +1,6 @@
+# Python runtime shared by all ICON WRF1/WRF2 regional profiles.
+# Keep NumPy on 1.x until all native NetCDF dependencies are validated against NumPy 2.
+numpy==1.26.4
+netCDF4>=1.7,<2
+xarray>=2024.1,<2027
+requests>=2.31,<3
