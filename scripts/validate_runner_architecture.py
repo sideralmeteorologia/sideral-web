@@ -58,6 +58,7 @@ REQUIRED_FILES = (
     "shared/test_wrf_vertical_profile.py",
     "shared/test_artifact_bundle.py",
     "shared/test_wrf_postprocess.py",
+    "shared/test_merge_products.py",
     "shared/validate_runner.py",
     "catalogs/wrf.json",
     "catalogs/wrf2.json",

@@ -31,7 +31,7 @@ def main():
     metas=sorted(artifacts.rglob(f"{p}-products-*.json"))
     if len(metas)!=expected_segments:
         raise SystemExit(f"{p}: esperados {expected_segments} JSONs de segmento; encontrados {len(metas)}")
-    frames=[]; seen=set(); severe_counts={}; severe_methods={}; severe_frames=[]; products={}
+    frames=[]; seen=set(); severe_methods={}; severe_frames_by_time={}; severe_available_times={}; severe_field_names=set(); products={}
     model=key=variant=source=None; vertical_copied=False
     for meta_path in metas:
         meta=json.loads(meta_path.read_text(encoding="utf-8"))
@@ -64,12 +64,20 @@ def main():
             item=dict(frame); item["product"]="frames/"+target.name
             frames.append(item)
         severe=meta.get("severeDiagnostics") or {}
-        for name,data in (severe.get("fields") or {}).items():
-            row=severe_counts.setdefault(name,{"availableFrames":0,"method":data.get("method")})
-            row["availableFrames"]+=int(data.get("availableFrames",0) or 0)
-            row["method"]=row.get("method") or data.get("method")
-        severe_frames.extend(severe.get("frames") or [])
+        severe_fields=severe.get("fields") or {}
+        severe_field_names.update(severe_fields)
         severe_methods.update(severe.get("methods") or {})
+        frame_diagnostics={str(item.get("time","")):item for item in (severe.get("frames") or [])}
+        if len(frame_diagnostics) != len(meta.get("frames") or []):
+            raise SystemExit(f"Diagnósticos severos incompletos em {meta_path.name}")
+        for frame in meta.get("frames") or []:
+            stamp=str(frame.get("time",""))
+            diagnostic=frame_diagnostics.get(stamp)
+            if diagnostic is None:
+                raise SystemExit(f"Diagnóstico severo ausente para {stamp} em {meta_path.name}")
+            severe_frames_by_time.setdefault(stamp,diagnostic)
+            for field in diagnostic.get("available") or []:
+                severe_available_times.setdefault(field,set()).add(stamp)
         products.update(meta.get("products") or {})
         if idx=="0" and not vertical_copied:
             for asset in ("grid.json","vertical-f000.npz"):
@@ -82,10 +90,15 @@ def main():
     catalog=runner/"catalogs"/(variant+".json")
     if not catalog.is_file(): raise SystemExit(f"Catálogo da variante ausente: {catalog}")
     shutil.copy2(catalog,out/"variable_catalog.json")
-    severe={"status":"available" if any(x["availableFrames"] for x in severe_counts.values()) else "unavailable",
-            "fields":{name:{"status":"available" if data["availableFrames"] else "unavailable","availableFrames":data["availableFrames"],"totalFrames":len(frames),"method":data.get("method")} for name,data in severe_counts.items()},
-            "methods":severe_methods,"frames":severe_frames,
-            "note":"Diagnósticos severos derivados dos campos nativos disponíveis. Ausências não são convertidas em zero; GUST/WINDGUST é distinto de WSPD10MAX."}
+    severe_counts={name:len(severe_available_times.get(name,set())) for name in severe_field_names}
+    severe={"status":"available" if any(severe_counts.values()) else "unavailable",
+            "fields":{
+                name:{"status":"available" if count else "unavailable","availableFrames":count,
+                      "totalFrames":len(frames),"method":severe_methods.get(name)}
+                for name,count in sorted(severe_counts.items())},
+            "methods":severe_methods,
+            "frames":[severe_frames_by_time[stamp] for stamp in sorted(severe_frames_by_time)],
+            "note":"Diagnósticos severos contados por horário único após remover fronteiras repetidas entre segmentos. Ausências não são convertidas em zero; GUST/WINDGUST é distinto de WSPD10MAX."}
     domain={"e_we":e_we,"e_sn":e_sn,"dx_m":dx,"dy_m":dy,
             "massGrid":{"west_east":e_we-1,"south_north":e_sn-1},
             "staggeredGrid":{"west_east_stag":e_we,"south_north_stag":e_sn},

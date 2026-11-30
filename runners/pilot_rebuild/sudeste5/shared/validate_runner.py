@@ -10,7 +10,7 @@ REQUIRED=[
  "shared/artifact_bundle.py","shared/merge_products.py","shared/grid.py","shared/ensure_eccodes_tools.sh",
  "shared/ensure_wrf_runtime.sh","shared/fetch_gfs_land_support.py","shared/Vtable.GFS_SOIL",
  "shared/wrf_vertical_profile.py","shared/extract_wrf_severe_core.py","shared/severe_diagnostics_catalog.json",
- "shared/test_wrf_vertical_profile.py","shared/test_artifact_bundle.py","shared/test_wrf_postprocess.py",
+ "shared/test_wrf_vertical_profile.py","shared/test_artifact_bundle.py","shared/test_wrf_postprocess.py","shared/test_merge_products.py",
  "catalogs/wrf.json","catalogs/wrf2.json"
 ]
 def read_env():
