@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -17,7 +18,15 @@ if ROOT is None:
 sys.path.insert(0, str(ROOT / "runners" / "shared"))
 
 try:
-    from extract_wrf_severe_core import FIELDS as SEVERE_FIELDS, METHODS as SEVERE_METHODS, compute as compute_severe
+    from extract_wrf_severe_core import (
+        FIELDS as SEVERE_FIELDS,
+        METHODS as SEVERE_METHODS,
+        G,
+        K,
+        compute as compute_severe,
+        qs as saturation_mixing_ratio,
+        td as dewpoint_k,
+    )
 except Exception as exc:
     raise RuntimeError(f"Nao foi possivel carregar extract_wrf_severe_core.py: {exc}") from exc
 
@@ -87,6 +96,156 @@ def grid_shape(ds):
     if shape != np.asarray(lon[:]).shape[-2:]:
         raise RuntimeError("XLAT/XLONG com grades diferentes")
     return int(shape[1]), int(shape[0])
+
+
+def native_field(ds, name, required=True):
+    """Read one native WRF variable and remove only its leading Time dimension."""
+    if name not in ds.variables:
+        if required:
+            raise RuntimeError(f"Variável WRF necessária ausente: {name}")
+        return None
+    variable = ds.variables[name]
+    raw = np.ma.asarray(variable[:])
+    if np.ma.isMaskedArray(raw):
+        raw = raw.filled(np.nan)
+    array = np.asarray(raw, dtype=np.float32)
+    if variable.dimensions and variable.dimensions[0].lower() == "time":
+        array = array[0]
+    return array
+
+
+def write_native_grid(path, output_dir, model, model_key, model_variant):
+    """Write the native 2-D WRF latitude/longitude grid for the browser."""
+    with Dataset(path) as ds:
+        latitude = native_field(ds, "XLAT")
+        longitude = native_field(ds, "XLONG")
+    if latitude.ndim != 2 or longitude.shape != latitude.shape:
+        raise RuntimeError(f"Grade nativa inválida: lat={latitude.shape}, lon={longitude.shape}")
+    if not np.isfinite(latitude).any() or not np.isfinite(longitude).any():
+        raise RuntimeError("Grade nativa sem coordenadas finitas")
+    ny, nx = latitude.shape
+    bounds = {
+        "south": round(float(np.nanmin(latitude)), 5),
+        "west": round(float(np.nanmin(longitude)), 5),
+        "north": round(float(np.nanmax(latitude)), 5),
+        "east": round(float(np.nanmax(longitude)), 5),
+    }
+    grid = {
+        "schemaVersion": "1.0",
+        "model": model,
+        "modelKey": model_key,
+        "modelVariant": model_variant,
+        "nx": int(nx),
+        "ny": int(ny),
+        "shape": [int(ny), int(nx)],
+        "coordinateOrder": "row-major",
+        "nativeGrid": True,
+        "latitude": clean_array(latitude, nx * ny, digits=5),
+        "longitude": clean_array(longitude, nx * ny, digits=5),
+        "bounds": bounds,
+        "sourceFile": Path(path).name,
+        "validTime": read_time(ds) if "Times" in ds.variables else "",
+    }
+    (Path(output_dir) / "grid.json").write_text(
+        json.dumps(grid, separators=(",", ":"), allow_nan=False), encoding="utf-8"
+    )
+
+
+def write_native_vertical_f000(path, output_dir):
+    """Persist the full native 3-D mass-grid profile used by Skew-T/hodograph."""
+    with Dataset(path) as ds:
+        pressure = native_field(ds, "P") + native_field(ds, "PB")
+        theta = native_field(ds, "T") + np.float32(300.0)
+        qvapor = native_field(ds, "QVAPOR")
+        geopotential_stag = native_field(ds, "PH") + native_field(ds, "PHB")
+        u_stag = native_field(ds, "U")
+        v_stag = native_field(ds, "V")
+        terrain = native_field(ds, "HGT")
+        latitude = native_field(ds, "XLAT")
+        longitude = native_field(ds, "XLONG")
+        u10 = native_field(ds, "U10")
+        v10 = native_field(ds, "V10")
+        t2 = native_field(ds, "T2", required=False)
+        q2 = native_field(ds, "Q2", required=False)
+        psfc = native_field(ds, "PSFC", required=False)
+        cosalpha = native_field(ds, "COSALPHA", required=False)
+        sinalpha = native_field(ds, "SINALPHA", required=False)
+        valid_time = read_time(ds)
+
+    if pressure.ndim != 3:
+        raise RuntimeError(f"Pressão WRF deveria ser 3-D, veio {pressure.shape}")
+    nz, ny, nx = pressure.shape
+    expected = (nz, ny, nx)
+    if theta.shape != expected or qvapor.shape != expected:
+        raise RuntimeError("P/PB, T ou QVAPOR com dimensões verticais divergentes")
+    if geopotential_stag.shape != (nz + 1, ny, nx):
+        raise RuntimeError(f"PH/PHB incompatível com a grade de massa: {geopotential_stag.shape}")
+    if u_stag.shape != (nz, ny, nx + 1):
+        raise RuntimeError(f"U escalonado incompatível: {u_stag.shape}")
+    if v_stag.shape != (nz, ny + 1, nx):
+        raise RuntimeError(f"V escalonado incompatível: {v_stag.shape}")
+    if terrain.shape != (ny, nx) or latitude.shape != (ny, nx) or longitude.shape != (ny, nx):
+        raise RuntimeError("HGT/XLAT/XLONG não correspondem à grade vertical")
+
+    temperature = theta * np.power(np.maximum(pressure, 1.0) / 100000.0, K)
+    dewpoint = dewpoint_k(qvapor, pressure)
+    saturation = saturation_mixing_ratio(pressure, temperature)
+    relative_humidity = np.divide(
+        qvapor * 100.0,
+        saturation,
+        out=np.full_like(qvapor, np.nan, dtype=np.float32),
+        where=np.isfinite(qvapor) & np.isfinite(saturation) & (saturation > 0.0),
+    )
+    relative_humidity = np.clip(relative_humidity, 0.0, 100.0)
+
+    height_stag = geopotential_stag / np.float32(G)
+    height = 0.5 * (height_stag[:-1] + height_stag[1:])
+    height_agl = height - terrain[None, :, :]
+    u = 0.5 * (u_stag[:, :, :-1] + u_stag[:, :, 1:])
+    v = 0.5 * (v_stag[:, :-1, :] + v_stag[:, 1:, :])
+
+    # Rotate grid-relative WRF winds into earth-relative east/north components
+    # when the projection rotation fields are available.
+    if cosalpha is not None and sinalpha is not None:
+        if cosalpha.shape != (ny, nx) or sinalpha.shape != (ny, nx):
+            raise RuntimeError("COSALPHA/SINALPHA não correspondem à grade")
+        u_earth = u * cosalpha[None, :, :] - v * sinalpha[None, :, :]
+        v_earth = v * cosalpha[None, :, :] + u * sinalpha[None, :, :]
+    else:
+        u_earth, v_earth = u, v
+
+    speed = np.hypot(u_earth, v_earth)
+    direction = np.mod(np.degrees(np.arctan2(-u_earth, -v_earth)) + 360.0, 360.0)
+    arrays = {
+        "pressure_pa": pressure,
+        "pressure_hpa": pressure / 100.0,
+        "temperature_k": temperature,
+        "temperature_c": temperature - 273.15,
+        "dewpoint_k": dewpoint,
+        "dewpoint_c": dewpoint - 273.15,
+        "specific_humidity_kgkg": qvapor,
+        "relative_humidity_pct": relative_humidity,
+        "height_m": height,
+        "height_agl_m": height_agl,
+        "u_ms": u_earth,
+        "v_ms": v_earth,
+        "wind_speed_ms": speed,
+        "wind_direction_deg": direction,
+        "latitude": latitude,
+        "longitude": longitude,
+        "terrain_m": terrain,
+        "u10_ms": u10,
+        "v10_ms": v10,
+        "valid_time": np.asarray(valid_time),
+    }
+    if t2 is not None:
+        arrays["t2_c"] = t2 - 273.15
+    if q2 is not None:
+        arrays["q2_kgkg"] = q2
+    if psfc is not None:
+        arrays["psfc_hpa"] = psfc / 100.0
+    target = Path(output_dir) / "vertical-f000.npz"
+    np.savez_compressed(target, **{key: np.asarray(value, dtype=np.float32) if key != "valid_time" else value for key, value in arrays.items()})
 
 
 def clean_array(a, expected_size=None, digits=4):
@@ -166,6 +325,12 @@ def main():
     ap.add_argument("--output-dir", required=True)
     args = ap.parse_args()
 
+    model_variant = os.environ.get("MODEL_VARIANT", "wrf").strip().lower()
+    if model_variant not in {"wrf", "wrf2"}:
+        raise SystemExit(f"MODEL_VARIANT inválido para METBR: {model_variant!r}")
+    model_label = "METBR WRF2 4 km" if model_variant == "wrf2" else "METBR WRF 4 km"
+    model_key = "metbr_wrf2_4km" if model_variant == "wrf2" else "metbr_wrf_4km"
+
     files = sorted(Path(args.run_dir).glob("wrfout_d01_*"))
     if not files:
         raise SystemExit("Nenhum wrfout_d01 encontrado")
@@ -215,11 +380,14 @@ def main():
         })
 
     validate_frames(frames, nx, ny)
+    write_native_grid(files[0], out, model_label, model_key, model_variant)
+    write_native_vertical_f000(files[0], out)
 
     payload = {
-        "schemaVersion": "1.1",
-        "model": "METBR WRF 4 km",
-        "modelKey": "metbr_wrf",
+        "schemaVersion": "1.2",
+        "model": model_label,
+        "modelKey": model_key,
+        "modelVariant": model_variant,
         "resolutionKm": 4,
         "grid": {"nx": nx, "ny": ny},
         "variables": list(SEVERE_FIELDS),
@@ -232,9 +400,10 @@ def main():
         "initTime": init_time,
     }
     metadata = {
-        "schemaVersion": "1.1",
-        "model": "METBR WRF 4 km",
-        "modelKey": "metbr_wrf",
+        "schemaVersion": "1.2",
+        "model": model_label,
+        "modelKey": model_key,
+        "modelVariant": model_variant,
         "resolutionKm": 4,
         "grid": {"nx": nx, "ny": ny},
         "variables": list(SEVERE_FIELDS),
