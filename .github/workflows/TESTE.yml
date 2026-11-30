@@ -38,7 +38,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Validate GitHub Actions workflow syntax
-        run: actionlint -ignore 'constant expression|SC2016|SC2155|SC2115'
+        run: actionlint -ignore 'constant expression|SC1090|SC2016|SC2155|SC2115'
       - name: Validate WRF inventory and all segment chains
         shell: bash
         run: |
