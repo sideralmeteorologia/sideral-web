@@ -43,4 +43,4 @@ O núcleo copiado dentro de cada runner declara 35 diagnósticos, incluindo SBCA
 
 `runners/sul` permanece como piloto original WRF Teste. `runners/shared` continua para esse piloto; os 16 novos clones possuem cópias locais dos componentes de execução.
 
-Os antigos executores regionais foram retirados. Os catálogos JSON antigos permanecem temporariamente nos diretórios regionais para compatibilidade de leitura enquanto as Releases dos novos runners passam pela validação operacional. A CI valida a arquitetura, sintaxe, catálogos, checkpoint TAR e fixture NetCDF; isso não substitui a conclusão de uma previsão real nem a publicação da Release.
+Os antigos executores regionais e seus catálogos duplicados foram removidos dos diretórios operacionais. O inventário e os metadados antigos permanecem somente no arquivo histórico de auditoria. A CI valida a arquitetura, sintaxe, catálogos, checkpoint TAR e fixture NetCDF; isso não substitui a conclusão de uma previsão real nem a publicação da Release.
