@@ -211,6 +211,12 @@ def main():
             if grid_shape is not None else None
         ),
         "gridDefinition": "WRF mass points (unstaggered); e_we-1 by e_sn-1",
+        "verticalProfile": {
+            "file": "vertical-f000.npz",
+            "grid": "grid.json",
+            "forecastHour": 0,
+            "levels": "all native WRF mass levels",
+        } if out.name == "cbr_products_0" else None,
         "domain": {"e_we": 401, "e_sn": 501, "approxLon": [-50.1, -29.9], "approxLat": [-21.2, 0.9]},
         "frames": index,
         "products": {
