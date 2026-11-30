@@ -176,6 +176,12 @@ def main():
         "nativeGrid": True,
         "nativeReflectivity": "REFL_10CM",
         "projection": "WRF Lambert",
+        "verticalProfile": {
+            "file": "vertical-f000.npz",
+            "grid": "grid.json",
+            "forecastHour": 0,
+            "levels": "all native WRF mass levels",
+        } if out.name == "cim4_products_0" else None,
         "domain": {"e_we": e_we, "e_sn": e_sn, "dx_m": dx_m, "dy_m": dy_m, "massGrid": {"west_east": e_we - 1, "south_north": e_sn - 1}, "staggeredGrid": {"west_east_stag": e_we, "south_north_stag": e_sn}, "displayBoundingBox": {"west": -63.6, "east": -41.8, "south": -35.6, "north": -19.4}, "sourceBoundingBox": {"west": -67.0, "east": -39.0, "south": -39.0, "north": -17.0}},
         "frames": index,
         "severeDiagnostics": {
