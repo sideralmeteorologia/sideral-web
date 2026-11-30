@@ -58,7 +58,7 @@ jobs:
 
           inventory = json.loads(Path("docs/wrf-archive-2026-11-29/configuration-inventory.json").read_text(encoding="utf-8"))
           assert len(inventory["workflows"]) == 52, "original WRF workflow inventory must remain complete"
-          assert len(inventory["profiles"]) == 8, "all eight original domain profiles must remain archived"
+          assert len(inventory["profiles"]) == 9, "all nine archived profiles, including the temporary pilot, must remain recorded"
 
           expected = {
               "cbr-wrf-4km-icon.yml",
@@ -103,7 +103,7 @@ jobs:
               else:
                   assert not present, f"retired WRF workflow is still active: {filename}"
 
-          print("Archived inventory preserved; 16 ICON WRF1/WRF2 regional products plus the ICON SUL WRF1 pilot are active.")
+          print("Archived inventory of 52 workflows and 9 profiles preserved; 16 ICON WRF1/WRF2 products plus the ICON SUL WRF1 pilot are active.")
           PY
 
       - name: Validate refactored runner architecture

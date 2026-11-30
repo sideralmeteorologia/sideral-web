@@ -337,8 +337,8 @@
           -22
         ]
       },
-      "sourceModel": "GFS (test only)",
-      "note": "This successful pilot is not one of the desired operational ICON/WRF2 runners."
+      "sourceModel": "ICON (atmosphere); GFS soil-only",
+      "note": "Temporary WRF1 pilot converted to ICON atmospheric initial/boundary conditions. GFS is retained only as ancillary soil/surface input for WPS."
     }
   ],
   "sourceFiles": {
