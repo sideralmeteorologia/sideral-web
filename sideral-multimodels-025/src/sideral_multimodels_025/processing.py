@@ -470,6 +470,8 @@ def process_run(
     }
 
     fields_dir = output_dir / "fields"
+    if fields_dir.exists():
+        shutil.rmtree(fields_dir)
     fields_dir.mkdir(parents=True, exist_ok=True)
     file_records: list[dict[str, Any]] = []
     for hour_index, lead in enumerate(hours):
