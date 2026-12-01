@@ -1,0 +1,140 @@
+name: SIDERAL — MULTIMODELS 0.25° | JSONs independentes
+
+on:
+  schedule:
+    - cron: "15 1,13 * * *"
+  workflow_dispatch:
+    inputs:
+      run_date:
+        description: "Data UTC YYYYMMDD; vazio = seleção automática"
+        required: false
+        type: string
+      run_cycle:
+        description: "Ciclo UTC 00, 06, 12 ou 18"
+        required: false
+        type: choice
+        options: ["auto", "00", "06", "12", "18"]
+        default: "auto"
+      forecast_hours:
+        description: "Leads separados por vírgula; vazio = 0 a 168 h de 6 em 6"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sideral-multimodels-025
+  cancel-in-progress: false
+
+jobs:
+  multimodels:
+    name: Baixar, processar e publicar Multimodels 0.25°
+    runs-on: ubuntu-24.04
+    timeout-minutes: 480
+    steps:
+      - name: Checkout do código-fonte normal
+        uses: actions/checkout@v4
+
+      - name: Instalar ecCodes do sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes0 libeccodes-tools
+
+      - name: Preparar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: sideral-multimodels-025/requirements.txt
+
+      - name: Instalar motor versionado e dependências
+        working-directory: sideral-multimodels-025
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]"
+
+      - name: Validar sintaxe e testes unitários
+        working-directory: sideral-multimodels-025
+        run: |
+          python -m compileall -q src tests
+          python -m pytest -q
+
+      - name: Verificar ambiente
+        working-directory: sideral-multimodels-025
+        run: python -m sideral_multimodels_025 doctor --config config.json
+
+      - name: Executar download e consenso em 0,25°
+        working-directory: sideral-multimodels-025
+        env:
+          RUN_DATE: ${{ inputs.run_date }}
+          RUN_CYCLE: ${{ inputs.run_cycle }}
+          FORECAST_HOURS: ${{ inputs.forecast_hours }}
+          GFS_REQUEST_DELAY_SECONDS: "10"
+          LOG_LEVEL: INFO
+        shell: bash
+        run: |
+          set -euo pipefail
+          DATE_ARG=()
+          CYCLE_ARG=()
+          HOURS_ARG=()
+          if [[ -n "${RUN_DATE:-}" ]]; then DATE_ARG=(--date "$RUN_DATE"); fi
+          if [[ -n "${RUN_CYCLE:-}" && "$RUN_CYCLE" != "auto" ]]; then CYCLE_ARG=(--cycle "$RUN_CYCLE"); fi
+          if [[ -n "${FORECAST_HOURS:-}" ]]; then HOURS_ARG=(--hours "$FORECAST_HOURS"); fi
+          python -m sideral_multimodels_025 run \
+            --config config.json \
+            --raw-dir data/raw \
+            --output-dir output \
+            "${DATE_ARG[@]}" "${CYCLE_ARG[@]}" "${HOURS_ARG[@]}"
+
+      - name: Validar todos os JSONs de saída
+        working-directory: sideral-multimodels-025
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          roots = sorted(Path("output").glob("20*"))
+          if not roots:
+              raise SystemExit("Nenhuma rodada foi gerada.")
+          for root in roots:
+              manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+              if manifest.get("resolutionDegrees") != 0.25:
+                  raise SystemExit(f"Resolução inesperada em {root}: {manifest.get('resolutionDegrees')}")
+              files = list((root / "fields").glob("*.json"))
+              if len(files) != manifest.get("fileCount"):
+                  raise SystemExit(f"Contagem divergente em {root}")
+              for path in files:
+                  payload = json.loads(path.read_text(encoding="utf-8"))
+                  if (payload.get("grid", {}).get("rows"), payload.get("grid", {}).get("columns")) != (721, 1440):
+                      raise SystemExit(f"Grade incorreta em {path}")
+                  arrays = payload.get("arrays", {})
+                  if set(arrays) != {"values", "spread", "nmodels", "agreement"}:
+                      raise SystemExit(f"Arrays ausentes em {path}")
+                  for name, matrix in arrays.items():
+                      if len(matrix) != 721 or any(len(row) != 1440 for row in matrix):
+                          raise SystemExit(f"Matriz {name} incorreta em {path}")
+          print("JSONs validados: grade 721x1440, arrays e resolução 0,25°.")
+          PY
+
+      - name: Publicar Release e espelho raw legível pelo navegador
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          SOURCE_WORKFLOW_PATH: .github/workflows/sideral-multimodels-025.yml
+          SOURCE_WORKFLOW_NAME: ${{ github.workflow }}
+          SOURCE_COMMIT_SHA: ${{ github.sha }}
+          SOURCE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          SOURCE_ARTIFACTS_DIR: ${{ runner.temp }}/model-artifacts
+          RELEASE_ASSETS_DIR: ${{ runner.temp }}/release-assets
+          FINAL_PRODUCT_DIR: sideral-multimodels-025-${{ github.run_id }}-${{ github.run_attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${GITHUB_REF_NAME}" = "main"
+          mkdir -p "${SOURCE_ARTIFACTS_DIR}/${FINAL_PRODUCT_DIR}"
+          cp -a sideral-multimodels-025/output/. "${SOURCE_ARTIFACTS_DIR}/${FINAL_PRODUCT_DIR}/"
+          export SOURCE_COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python3 .github/scripts/publish_model_release.py publish

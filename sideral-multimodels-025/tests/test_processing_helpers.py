@@ -1,7 +1,8 @@
+import json
 import numpy as np
 import pytest
 
-from sideral_multimodels.processing import _precip_steps, _to_canonical_units
+from sideral_multimodels_025.processing import _precip_steps, _to_canonical_units
 
 
 def test_precip_step_range_parsing():
@@ -16,9 +17,8 @@ def test_temperature_and_pressure_units():
     np.testing.assert_allclose(pressure, [1000.0])
 
 
-
 def test_common_model_surface_field_aliases():
-    from sideral_multimodels.processing import _canonical_field
+    from sideral_multimodels_025.processing import _canonical_field
 
     assert _canonical_field("2t", {}) == "t2m"
     assert _canonical_field("2d", {}) == "d2m"
@@ -29,10 +29,19 @@ def test_common_model_surface_field_aliases():
 
 
 def test_icon_downloader_skips_leads_beyond_native_horizon_without_network(monkeypatch, tmp_path):
-    from sideral_multimodels.providers import downloaders
+    from sideral_multimodels_025.providers import downloaders
 
-    # For 06Z/18Z, ICON Global ends at F120. Leads beyond that point must be
-    # omitted before any directory listing or GRIB request is attempted.
     monkeypatch.setattr(downloaders, "_session", lambda: None)
     downloaders.download_icon("20261026", "06", [126, 132, 138, 144], tmp_path)
     assert not (tmp_path / "icon" / "2026102606").exists()
+
+
+def test_matrix_json_writer_never_emits_nan_or_infinity(tmp_path):
+    from sideral_multimodels_025.processing import _write_matrix_json
+
+    path = tmp_path / "matrix.json"
+    matrix = np.array([[1.25, np.nan], [3.5, np.inf]], dtype=np.float32)
+    with path.open("w", encoding="utf-8") as stream:
+        _write_matrix_json(stream, matrix)
+    parsed = json.loads(path.read_text(encoding="utf-8"))
+    assert parsed == [[1.25, None], [3.5, None]]

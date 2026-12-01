@@ -2,6 +2,7 @@
 """Publish final model products to GitHub Releases and a CORS-readable raw branch."""
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import mimetypes
@@ -19,7 +20,9 @@ from urllib.request import Request, urlopen
 # GitHub git repositories reject individual files >100 MiB. Keep raw assets
 # below 50 MiB so Git blobs remain portable and reliable.
 MAX_CHUNK_BYTES = 45 * 1024 * 1024
-MAX_ASSETS = 900
+MAX_RELEASE_ASSETS = 850
+MAX_RAW_BRANCH_BYTES = 350 * 1024 * 1024
+MAX_RAW_BRANCH_FILES = 250
 SKIP_PARTS = {
     "restart", "restarts", "checkpoint", "checkpoints", "rsl", "raw",
     "input", "inputs", "logs", "log", "__pycache__", "wrf_diagnostics",
@@ -67,7 +70,7 @@ def product_key(path: str, name: str) -> str:
     if "global-nwp" in lowered or "global nwp" in workflow_name:
         return "global-nwp"
     if "multimodel" in lowered or "multimodel" in workflow_name:
-        return "multimodels-05"
+        return "multimodels-025"
 
     # Generic/manual entry points share the same model-specific Release tags
     # as their dedicated source workflows instead of creating a competing
@@ -211,38 +214,21 @@ def write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def publish_raw_branch(repo: str, branch: str, output: Path,
-                       manifest: dict, manifest_path: Path) -> str:
-    stage = output.parent / "raw-branch"
+def publish_raw_branch(repo: str, branch: str, asset_paths: list[Path],
+                       manifest: dict) -> str:
+    """Publish one bounded CORS-readable snapshot branch containing its assigned chunks."""
+    stage = Path(get("RELEASE_ASSETS_DIR", "release-assets")).resolve().parent / f"raw-{slug(branch)}"
     if stage.exists():
         shutil.rmtree(stage)
     (stage / "assets").mkdir(parents=True)
+    for asset in asset_paths:
+        target = stage / "assets" / asset.name
+        try:
+            os.link(asset, target)
+        except OSError:
+            shutil.copy2(asset, target)
 
-    for asset in sorted(output.iterdir()):
-        if asset.is_file() and asset.name != "manifest.json":
-            target = stage / "assets" / asset.name
-            # Same-runner hardlinks avoid a second full physical copy of every
-            # Release asset. Git still stores its own objects when committing.
-            try:
-                os.link(asset, target)
-            except OSError:
-                shutil.copy2(asset, target)
-
-    # Branch is intentionally a one-commit snapshot: force-updating the
-    # product-specific branch keeps only the latest model cycle accessible.
-    branch_manifest = dict(manifest)
-    branch_manifest["storage"] = "raw.githubusercontent.com"
-    branch_manifest["rawBaseUrl"] = (
-        f"https://raw.githubusercontent.com/{repo}/{branch}"
-    )
-    for record in branch_manifest["files"]:
-        for part in record["parts"]:
-            part["url"] = (
-                f"{branch_manifest['rawBaseUrl']}/assets/{quote(part['name'])}"
-            )
-    branch_manifest["manifestUrl"] = f"{branch_manifest['rawBaseUrl']}/manifest.json"
-    write_json(stage / "manifest.json", branch_manifest)
-
+    write_json(stage / "manifest.json", manifest)
     command(["gh", "auth", "setup-git"])
     command(["git", "init", str(stage)])
     command(["git", "-C", str(stage), "config", "user.name", "github-actions[bot]"])
@@ -251,27 +237,31 @@ def publish_raw_branch(repo: str, branch: str, output: Path,
         "41898282+github-actions[bot]@users.noreply.github.com",
     ])
     command(["git", "-C", str(stage), "add", "-A"])
-    command(["git", "-C", str(stage), "commit", "-m", f"Publish latest {manifest['productId']} data"])
+    command(["git", "-C", str(stage), "commit", "-m", f"Publish latest {manifest['productId']} raw shard"])
     command(["git", "-C", str(stage), "remote", "add", "origin", f"https://github.com/{repo}.git"])
     command(["git", "-C", str(stage), "push", "--force", "origin", f"HEAD:refs/heads/{branch}"])
 
-    # Verify the public manifest and cross-origin header from the actual branch.
     manifest_url = f"https://raw.githubusercontent.com/{repo}/{branch}/manifest.json"
     request = Request(
         manifest_url,
         headers={"Origin": "https://sideral-browser-check.example", "Cache-Control": "no-cache"},
         method="GET",
     )
-    with urlopen(request, timeout=40) as response:
+    with urlopen(request, timeout=60) as response:
         body = response.read()
         cors = response.headers.get("Access-Control-Allow-Origin", "")
         if response.status != 200:
-            raise RuntimeError(f"Raw manifest returned HTTP {response.status}")
+            raise RuntimeError(f"Raw manifest returned HTTP {response.status} for {branch}")
         if cors != "*":
             raise RuntimeError(f"raw.githubusercontent.com CORS header is not '*': {cors!r}")
         check = json.loads(body.decode("utf-8"))
         if check.get("productId") != manifest["productId"]:
-            raise RuntimeError("Downloaded raw manifest has a different productId.")
+            raise RuntimeError(f"Downloaded raw manifest has a different productId in {branch}")
+    if asset_paths:
+        asset_url = f"https://raw.githubusercontent.com/{repo}/{branch}/assets/{quote(asset_paths[0].name)}"
+        with urlopen(Request(asset_url, headers={"Origin": "https://sideral-browser-check.example"}), timeout=60) as response:
+            if response.status != 200 or response.headers.get("Access-Control-Allow-Origin", "") != "*":
+                raise RuntimeError(f"Raw asset CORS/HTTP verification failed: {asset_url}")
     return manifest_url
 
 
@@ -334,6 +324,89 @@ def check() -> int:
     return 0
 
 
+def expand_json_gzip(files: list[tuple[Path, str]], work_dir: Path) -> list[tuple[Path, str]]:
+    """Preserve .json.gz and add a plain .json twin for direct browser JSON parsing."""
+    result = list(files)
+    existing = {logical for _, logical in files}
+    work_dir.mkdir(parents=True, exist_ok=True)
+    for source, logical in files:
+        if not logical.lower().endswith(".json.gz"):
+            continue
+        plain_logical = logical[:-3]
+        if plain_logical in existing:
+            continue
+        target = work_dir / Path(plain_logical)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with gzip.open(source, "rb") as reader, target.open("wb") as writer:
+            shutil.copyfileobj(reader, writer, length=4 * 1024 * 1024)
+        result.append((target, plain_logical))
+        existing.add(plain_logical)
+    return sorted(result, key=lambda item: item[1])
+
+
+def release_tag_for_index(root_tag: str, index: int) -> str:
+    if index == 0:
+        return root_tag
+    return f"{root_tag.removesuffix('-latest')}-part-{index + 1:03d}"
+
+
+def group_release_assets(asset_paths: list[Path]) -> list[list[Path]]:
+    return [asset_paths[start:start + MAX_RELEASE_ASSETS]
+            for start in range(0, len(asset_paths), MAX_RELEASE_ASSETS)]
+
+
+def group_raw_assets(asset_paths: list[Path]) -> list[list[Path]]:
+    groups: list[list[Path]] = []
+    current: list[Path] = []
+    current_bytes = 0
+    for asset in asset_paths:
+        size = asset.stat().st_size
+        if current and (
+            current_bytes + size > MAX_RAW_BRANCH_BYTES
+            or len(current) >= MAX_RAW_BRANCH_FILES
+        ):
+            groups.append(current)
+            current, current_bytes = [], 0
+        current.append(asset)
+        current_bytes += size
+    if current:
+        groups.append(current)
+    return groups
+
+
+def cleanup_stale_release_shards(repo: str, root_tag: str, keep_tags: set[str]) -> None:
+    prefix = f"{root_tag.removesuffix('-latest')}-part-"
+    result = subprocess.run(
+        ["gh", "release", "list", "--repo", repo, "--limit", "1000", "--json", "tagName"],
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    if result.returncode != 0:
+        print(f"::warning::Could not list old Release shards: {result.stderr.strip()}")
+        return
+    for item in json.loads(result.stdout):
+        tag = str(item.get("tagName", ""))
+        if tag.startswith(prefix) and tag not in keep_tags:
+            command(["gh", "release", "delete", tag, "--repo", repo, "--cleanup-tag", "--yes"])
+
+
+def cleanup_stale_raw_shards(repo: str, root_branch: str, keep_branches: set[str]) -> None:
+    prefix = f"refs/heads/{root_branch}-raw-"
+    result = subprocess.run(
+        ["git", "ls-remote", "--heads", f"https://github.com/{repo}.git", f"{prefix}*"],
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    if result.returncode != 0:
+        print(f"::warning::Could not list old raw branches: {result.stderr.strip()}")
+        return
+    for line in result.stdout.splitlines():
+        fields = line.split()
+        if len(fields) != 2:
+            continue
+        branch = fields[1].removeprefix("refs/heads/")
+        if branch.startswith(f"{root_branch}-raw-") and branch not in keep_branches:
+            command(["git", "push", f"https://github.com/{repo}.git", "--delete", branch])
+
+
 def run() -> int:
     repo = get("SOURCE_REPOSITORY", get("GITHUB_REPOSITORY"))
     run_id = get("SOURCE_RUN_ID")
@@ -355,6 +428,13 @@ def run() -> int:
         raise RuntimeError(
             f"No final product files found for {path or name}; refusing to report a successful Release."
         )
+
+    output = Path(get("RELEASE_ASSETS_DIR", "release-assets")).resolve()
+    if output.exists():
+        shutil.rmtree(output)
+    (output / "assets").mkdir(parents=True)
+    files = expand_json_gzip(files, output.parent / "expanded-json")
+
     json_products = [
         logical for _, logical in files
         if Path(logical).suffix.lower() in {".json", ".geojson"}
@@ -363,49 +443,97 @@ def run() -> int:
         raise RuntimeError(
             f"No JSON products found for {path or name}; refusing to publish a data-only Release."
         )
-    for logical in json_products:
-        source = next(source for source, chosen in files if chosen == logical)
-        try:
-            json.loads(source.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as exc:
-            raise RuntimeError(
-                f"Invalid JSON product before Release publication: {logical}: {exc}"
-            ) from exc
-    print(f"Validated {len(json_products)} JSON product(s) among {len(files)} final files.")
+    for source, logical in files:
+        lower = logical.lower()
+        if lower.endswith(".json.gz"):
+            try:
+                with gzip.open(source, "rt", encoding="utf-8") as stream:
+                    json.load(stream)
+            except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                raise RuntimeError(f"Invalid gzip JSON product: {logical}: {exc}") from exc
+        elif Path(logical).suffix.lower() in {".json", ".geojson"}:
+            try:
+                with source.open("r", encoding="utf-8") as stream:
+                    json.load(stream)
+            except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                raise RuntimeError(f"Invalid JSON product: {logical}: {exc}") from exc
+    print(f"Validated {len(json_products)} browser-readable JSON product(s) among {len(files)} final files.")
 
     key = product_key(path, name)
     tag = f"sideral-data-{key}-latest"
     title = f"SIDERAL DATA | {key} | latest"
-    branch = f"sideral-data-{key}-latest"
-    output = Path(get("RELEASE_ASSETS_DIR", "release-assets")).resolve()
-    if output.exists():
-        shutil.rmtree(output)
-    (output / "assets").mkdir(parents=True)
+    branch = tag
 
-    records, release_assets = [], []
+    records: list[dict] = []
+    release_assets: list[Path] = []
     for source, logical in files:
         parts, record = split_file(source, logical, output / "assets")
         records.append(record)
         release_assets.extend(output / "assets" / part["name"] for part in parts)
+    if not release_assets:
+        raise RuntimeError("No data assets prepared for Release or browser mirror.")
 
-    if len(release_assets) + 1 > MAX_ASSETS:
-        raise RuntimeError(
-            f"Release would contain {len(release_assets) + 1} assets; "
-            f"publisher safety limit is {MAX_ASSETS}."
-        )
+    release_groups = group_release_assets(release_assets)
+    release_shards = [
+        {
+            "index": index + 1,
+            "tag": release_tag_for_index(tag, index),
+            "url": f"https://github.com/{repo}/releases/tag/{release_tag_for_index(tag, index)}",
+            "assetCount": len(group),
+        }
+        for index, group in enumerate(release_groups)
+    ]
+    release_map: dict[str, dict] = {}
+    for index, group in enumerate(release_groups):
+        shard_tag = release_tag_for_index(tag, index)
+        release_base = f"https://github.com/{repo}/releases/download/{shard_tag}"
+        for asset in group:
+            release_map[asset.name] = {
+                "tag": shard_tag,
+                "url": f"{release_base}/{quote(asset.name)}",
+            }
 
-    release_base = f"https://github.com/{repo}/releases/download/{tag}"
-    for record in records:
-        for part in record["parts"]:
-            part["releaseUrl"] = f"{release_base}/{quote(part['name'])}"
+    raw_groups = group_raw_assets(release_assets)
+    raw_shards: list[dict] = []
+    raw_branch_map: dict[str, str] = {}
+    for index, group in enumerate(raw_groups):
+        raw_branch = branch if index == 0 else f"{branch}-raw-{index + 1:03d}"
+        raw_shards.append({
+            "index": index + 1,
+            "branch": raw_branch,
+            "manifestUrl": f"https://raw.githubusercontent.com/{repo}/{raw_branch}/manifest.json",
+            "assetCount": len(group),
+            "bytes": sum(item.stat().st_size for item in group),
+        })
+        for asset in group:
+            raw_branch_map[asset.name] = raw_branch
+
+    release_meta_by_name = {
+        part["name"]: part for record in records for part in record["parts"]
+    }
+    if len(release_meta_by_name) != len(release_assets):
+        raise RuntimeError("Duplicate asset names generated; refusing an ambiguous manifest.")
+
+    for asset in release_assets:
+        part = release_meta_by_name[asset.name]
+        shard_release = release_map[asset.name]
+        raw_branch = raw_branch_map[asset.name]
+        raw_base = f"https://raw.githubusercontent.com/{repo}/{raw_branch}"
+        part["releaseTag"] = shard_release["tag"]
+        part["releaseUrl"] = shard_release["url"]
+        part["rawBranch"] = raw_branch
+        part["url"] = f"{raw_base}/assets/{quote(asset.name)}"
 
     manifest = {
-        "schema": "sideral-model-release-v1",
+        "schema": "sideral-model-release-v2",
         "productId": key,
         "releaseTag": tag,
         "releaseUrl": f"https://github.com/{repo}/releases/tag/{tag}",
         "releaseApiUrl": f"https://api.github.com/repos/{repo}/releases/tags/{tag}",
         "rawBranch": branch,
+        "rawManifestUrl": f"https://raw.githubusercontent.com/{repo}/{branch}/manifest.json",
+        "releaseShards": release_shards,
+        "rawShards": raw_shards,
         "workflow": {
             "name": name,
             "path": path,
@@ -420,52 +548,58 @@ def run() -> int:
         "assetCount": len(release_assets),
         "files": records,
         "notes": [
-            "Os arquivos finais são publicados em uma GitHub Release pública.",
-            "Para fetch() no navegador, use os URLs raw.githubusercontent.com presentes em parts.",
-            "Os nomes dos ativos são seguros para Windows; timestamps WRF originais ficam dentro dos arquivos.",
+            "Cada arquivo final é listado individualmente com SHA-256, tamanho, MIME type e partes.",
+            "Arquivos .json.gz são preservados e também publicados como .json sem compressão para leitura direta no navegador.",
             "Arquivos grandes são divididos em partes de até 45 MiB, descritas em parts.",
-            "A branch de dados é específica para este produto e mantém apenas a versão mais recente.",
+            "Os ativos são distribuídos em várias Releases quando necessário; consulte releaseShards.",
+            "O espelho raw usa branches limitadas por volume; parts[].url aponta para a branch que contém cada parte.",
+            "O publicador preserva os outros arquivos de dados sem modificar o conteúdo meteorológico.",
         ],
     }
-
     manifest_path = output / "manifest.json"
     write_json(manifest_path, manifest)
+    raw_manifest_url = manifest["rawManifestUrl"]
 
-    raw_manifest_url = publish_raw_branch(
-        repo=repo,
-        branch=branch,
-        output=output / "assets",
-        manifest=manifest,
-        manifest_path=manifest_path,
-    )
+    keep_raw_branches = {item["branch"] for item in raw_shards}
+    for index, group in enumerate(raw_groups):
+        shard_branch = raw_shards[index]["branch"]
+        publish_raw_branch(repo, shard_branch, group, manifest)
 
     notes = output / "release-notes.md"
-    notes.write_text(
-        "\n".join([
-            f"# {title}", "",
-            "Publicação automática dos produtos finais do Sideral Meteorologia.", "",
-            f"- Workflow: {name}",
-            f"- Execução: {get('SOURCE_RUN_URL')}",
-            f"- Commit: {get('SOURCE_COMMIT_SHA')}",
-            f"- Arquivos: {len(records)}",
-            f"- Manifesto para navegador: {raw_manifest_url}",
-            f"- Manifesto anexado ao Release: {release_base}/manifest.json",
-            f"- API pública: https://api.github.com/repos/{repo}/releases/tags/{tag}",
-            "",
-            "A branch raw por produto é o endpoint de leitura JavaScript; a Release é o canal de download/arquivo.",
-        ]) + "\n",
-        encoding="utf-8",
-    )
+    keep_release_tags = set()
+    for index, group in enumerate(release_groups):
+        shard_tag = release_tag_for_index(tag, index)
+        keep_release_tags.add(shard_tag)
+        shard_title = title if index == 0 else f"{title} | parte {index + 1:03d}"
+        notes.write_text(
+            "\n".join([
+                f"# {shard_title}", "",
+                "Publicação automática dos produtos finais do Sideral Meteorologia.", "",
+                f"- Workflow: {name}",
+                f"- Execução: {get('SOURCE_RUN_URL')}",
+                f"- Commit: {get('SOURCE_COMMIT_SHA')}",
+                f"- Arquivos lógicos: {len(records)}",
+                f"- Ativos nesta Release: {len(group)}",
+                f"- Manifesto para navegador: {raw_manifest_url}",
+                f"- Release principal: https://github.com/{repo}/releases/tag/{tag}",
+                f"- Releases adicionais: {len(release_groups) - 1}",
+                f"- Branches raw de dados: {len(raw_groups)}",
+                "",
+                "Use o manifesto principal para localizar todos os arquivos e URLs públicas CORS.",
+            ]) + "\n",
+            encoding="utf-8",
+        )
+        assets = list(group)
+        if index == 0:
+            assets.append(manifest_path)
+        publish_release(repo, shard_tag, shard_title, notes, assets, get("SOURCE_COMMIT_SHA"))
 
-    # Keep the Release manifest aligned with the browser-readable mirror.
-    manifest["rawManifestUrl"] = raw_manifest_url
-    write_json(manifest_path, manifest)
-    release_assets.append(manifest_path)
-    publish_release(repo, tag, title, notes, release_assets, get("SOURCE_COMMIT_SHA"))
+    cleanup_stale_release_shards(repo, tag, keep_release_tags)
+    cleanup_stale_raw_shards(repo, branch, keep_raw_branches)
 
     print(
-        f"Published {key}: {len(records)} products, raw manifest={raw_manifest_url}, "
-        f"Release=https://github.com/{repo}/releases/tag/{tag}"
+        f"Published {key}: {len(records)} logical files, {len(release_assets)} assets, "
+        f"{len(release_groups)} Releases, {len(raw_groups)} raw branches, manifest={raw_manifest_url}"
     )
     return 0
 

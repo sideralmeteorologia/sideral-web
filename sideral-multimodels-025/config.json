@@ -1,0 +1,83 @@
+{
+  "project": {
+    "name": "SIDERAL MULTIMODELS 0.25",
+    "version": "1.0.0",
+    "description": "Consenso determinístico global de ECMWF, GFS e ICON em grade de 0,25 grau."
+  },
+  "grid": {
+    "resolution_degrees": 0.25,
+    "longitude_min": -180,
+    "longitude_max": 179.75,
+    "latitude_min": -90,
+    "latitude_max": 90,
+    "interpolation_regular": "linear",
+    "interpolation_unstructured": "nearest"
+  },
+  "forecast": {
+    "interval_hours": 6,
+    "max_hour": 168,
+    "minimum_models_per_cell": 2,
+    "automatic_cycle_delay_hours": 12,
+    "models": [
+      "ecmwf",
+      "gfs",
+      "icon"
+    ]
+  },
+  "variables": {
+    "t2m": {
+      "label": "Temperatura a 2 m",
+      "units": "degC",
+      "agreement_scale": 4
+    },
+    "d2m": {
+      "label": "Ponto de orvalho a 2 m",
+      "units": "degC",
+      "agreement_scale": 5
+    },
+    "u10": {
+      "label": "Componente zonal do vento a 10 m",
+      "units": "m s-1",
+      "agreement_scale": 5
+    },
+    "v10": {
+      "label": "Componente meridional do vento a 10 m",
+      "units": "m s-1",
+      "agreement_scale": 5
+    },
+    "msl": {
+      "label": "Pressão ao nível médio do mar",
+      "units": "hPa",
+      "agreement_scale": 8
+    },
+    "tp6h": {
+      "label": "Precipitação em 6 horas",
+      "units": "mm",
+      "agreement_scale": 8
+    }
+  },
+  "models": {
+    "ecmwf": {
+      "enabled": true,
+      "name": "ECMWF IFS Open Data 0.25°",
+      "source": "https://data.ecmwf.int/forecasts/",
+      "license": "CC-BY-4.0; preservar atribuição e termos ECMWF",
+      "precipitation_default": "cumulative"
+    },
+    "gfs": {
+      "enabled": true,
+      "name": "NOAA GFS 0.25°",
+      "source": "https://nomads.ncep.noaa.gov/",
+      "license": "NOAA/NCEP; respeitar diretrizes NOMADS",
+      "precipitation_default": "cumulative",
+      "request_delay_seconds": 10
+    },
+    "icon": {
+      "enabled": true,
+      "name": "DWD ICON Global",
+      "source": "https://opendata.dwd.de/weather/nwp/icon/grib/",
+      "license": "Respeitar termos e atribuição DWD",
+      "precipitation_default": "cumulative"
+    }
+  }
+}

@@ -1,42 +1,41 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 from pathlib import Path
 import sys
 
-import yaml
 
-from sideral_multimodels import __version__
-from sideral_multimodels.core import MODEL_IDS, limit_hours_to_common_horizon, parse_hours, resolve_run
-from sideral_multimodels.providers.downloaders import download_all
-from sideral_multimodels.processing import process_run
+from sideral_multimodels_025 import __version__
+from sideral_multimodels_025.core import MODEL_IDS, limit_hours_to_common_horizon, parse_hours, resolve_run
+from sideral_multimodels_025.providers.downloaders import download_all
+from sideral_multimodels_025.processing import process_run
 
 
 def _config(path: str) -> dict:
     config_path = Path(path)
     if not config_path.exists():
         raise FileNotFoundError(f"Arquivo de configuração não encontrado: {config_path}")
-    with config_path.open("r", encoding="utf-8") as stream:
-        data = yaml.safe_load(stream) or {}
+    data = json.loads(config_path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
-        raise ValueError("A raiz de config.yml deve ser um objeto YAML")
+        raise ValueError("A raiz de config.json deve ser um objeto JSON")
     return data
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="sideral-multimodels",
-        description="SIDERAL MULTIMODELS 0.5 — download, regrade e consenso de três modelos.",
+        description="SIDERAL MULTIMODELS 0.25 — download, regrade e consenso de três modelos.",
     )
     parser.add_argument("--version", action="version", version=f"SIDERAL MULTIMODELS {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     doctor = sub.add_parser("doctor", help="Verifica dependências e configuração sem baixar dados")
-    doctor.add_argument("--config", default="config.yml")
+    doctor.add_argument("--config", default="config.json")
     for command in ("download", "process", "run"):
         cmd = sub.add_parser(command, help={"download": "Baixa campos GRIB2 dos três modelos", "process": "Regride e combina GRIB2 já baixados", "run": "Executa download e processamento"}[command])
-        cmd.add_argument("--config", default="config.yml")
+        cmd.add_argument("--config", default="config.json")
         cmd.add_argument("--date", default=None, help="Data da rodada UTC em YYYYMMDD; em branco = seleção automática com margem de disponibilidade")
         cmd.add_argument("--cycle", default=None, help="Ciclo UTC: 00, 06, 12 ou 18")
         cmd.add_argument("--hours", default=None, help="Horas separadas por vírgula; padrão é 0,6,...,168")
@@ -52,10 +51,10 @@ def _log_setup() -> None:
 def _doctor(config: dict) -> int:
     print(f"SIDERAL MULTIMODELS {__version__}")
     print("Modelos configurados: " + ", ".join(config.get("forecast", {}).get("models", list(MODEL_IDS))))
-    print("Grade: %.2f°" % float(config.get("grid", {}).get("resolution_degrees", 0.5)))
+    print("Grade: %.2f°" % float(config.get("grid", {}).get("resolution_degrees", 0.25)))
     print("Python: " + sys.version.split()[0])
     missing = []
-    modules = ("numpy", "scipy", "xarray", "cfgrib", "eccodes", "requests", "yaml", "ecmwf.opendata", "netCDF4", "matplotlib")
+    modules = ("numpy", "scipy", "xarray", "cfgrib", "eccodes", "requests", "ecmwf.opendata")
     import importlib.util
     for module in modules:
         root = module.split(".")[0]
@@ -81,7 +80,7 @@ def main() -> None:
     _log_setup()
     args = _parser().parse_args()
     try:
-        config = _config(getattr(args, "config", "config.yml"))
+        config = _config(getattr(args, "config", "config.json"))
         if args.command == "doctor":
             raise SystemExit(_doctor(config))
         fc = config.get("forecast", {})
@@ -99,7 +98,7 @@ def main() -> None:
             configured_max_hour=configured_max_hour,
         )
         if len(hours) < len(requested_hours):
-            logging.getLogger("sideral_multimodels").warning(
+            logging.getLogger("sideral_multimodels_025").warning(
                 "Horizonte solicitado termina em F%03d, mas o horizonte comum para %sZ e %d modelo(s) termina em F%03d; leads posteriores serão omitidos.",
                 requested_hours[-1], cycle, minimum_models, hours[-1],
             )

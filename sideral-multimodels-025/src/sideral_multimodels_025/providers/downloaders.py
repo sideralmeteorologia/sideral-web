@@ -15,10 +15,10 @@ from urllib.parse import urljoin
 
 import requests
 
-from sideral_multimodels.core import MODEL_IDS, icon_grid_path, native_forecast_horizon, raw_path
+from sideral_multimodels_025.core import MODEL_IDS, icon_grid_path, native_forecast_horizon, raw_path
 
-LOG = logging.getLogger("sideral_multimodels.download")
-USER_AGENT = "Sideral-MultiModels-0.5/0.1 (meteorological research; contact: sideralmeteorologia@gmail.com)"
+LOG = logging.getLogger("sideral_multimodels_025.download")
+USER_AGENT = "Sideral-MultiModels-0.25/0.1 (meteorological research; contact: sideralmeteorologia@gmail.com)"
 TIMEOUT = (20, 180)
 
 # O DWD distribui estes parâmetros em diretórios separados. Cada campo é convertido

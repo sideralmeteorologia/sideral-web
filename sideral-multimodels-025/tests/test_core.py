@@ -1,7 +1,10 @@
 import numpy as np
 import pytest
 
-from sideral_multimodels.core import MODEL_IDS, combine_arrays, limit_hours_to_common_horizon, make_target_grid, native_forecast_horizon, parse_hours, resolve_run
+from sideral_multimodels_025.core import (
+    MODEL_IDS, combine_arrays, limit_hours_to_common_horizon, make_target_grid,
+    native_forecast_horizon, parse_hours, resolve_run,
+)
 
 
 def test_parse_hours_default_includes_zero_and_max():
@@ -20,12 +23,12 @@ def test_parse_hours_rejects_missing_zero_and_duplicates():
         parse_hours("0,5")
 
 
-def test_target_grid_is_global_half_degree():
-    lat, lon = make_target_grid(0.5)
-    assert len(lat) == 361
-    assert len(lon) == 720
+def test_target_grid_is_global_quarter_degree():
+    lat, lon = make_target_grid(0.25)
+    assert len(lat) == 721
+    assert len(lon) == 1440
     assert lat[0] == -90 and lat[-1] == 90
-    assert lon[0] == -180 and lon[-1] == 179.5
+    assert lon[0] == -180 and lon[-1] == 179.75
 
 
 def test_combine_arrays_tracks_count_spread_and_agreement():
@@ -67,9 +70,7 @@ def test_06z_consensus_is_limited_to_two_model_horizon_not_icon_horizon():
         requested, cycle="06", models=MODEL_IDS, minimum_models=2, configured_max_hour=168
     )
     assert effective[-1] == 144
-    assert 120 in effective
-    assert 126 in effective
-    assert 144 in effective
+    assert 120 in effective and 126 in effective and 144 in effective
     assert 150 not in effective
 
 

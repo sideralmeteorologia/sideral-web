@@ -105,7 +105,7 @@ def resolve_run(date_text: str | None, cycle_text: str | None, delay_hours: int 
     return run.strftime("%Y%m%d"), run.strftime("%H")
 
 
-def make_target_grid(resolution: float = 0.5) -> tuple[np.ndarray, np.ndarray]:
+def make_target_grid(resolution: float = 0.25) -> tuple[np.ndarray, np.ndarray]:
     if resolution <= 0:
         raise ValueError("A resolução deve ser positiva")
     latitudes = np.round(np.arange(-90.0, 90.0 + resolution / 2, resolution), 6)

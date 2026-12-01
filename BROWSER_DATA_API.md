@@ -1,47 +1,47 @@
 # Publicação de dados meteorológicos para o navegador
 
-Cada execução concluída com sucesso na branch `main` de um workflow de produto é processada por `.github/workflows/publish-model-releases.yml`.
+Cada workflow de produto publica sua saída final como GitHub Release pública e como espelho raw por produto. O endpoint raw é o destino recomendado para JavaScript `fetch()`, pois oferece CORS sem token.
 
-São incluídos os workflows WRF de CBR, CIM, METBR, Sudeste, TARC e Brasil (todas as resoluções, variantes WRF/WRF2 e fontes existentes), o Global NWP e o Sideral Multimodels.
-
-## Dois destinos com finalidades diferentes
-
-- **GitHub Release público:** download e arquivo dos dados, com tag estável `sideral-data-<produto>-latest`.
-- **Branch raw por produto:** leitura direta via JavaScript `fetch()`, sem token, em `raw.githubusercontent.com`. A branch tem o mesmo nome da tag e mantém apenas o snapshot mais recente daquele produto.
-
-Os dois destinos usam os mesmos dados e manifesto. Os arquivos são divididos em partes de até 45 MiB. O manifesto lista o nome original, tamanho, SHA-256, MIME type e URLs das partes. Os nomes publicados são seguros para Windows; timestamps WRF originais permanecem preservados dentro dos arquivos.
-
-## Descobrir os produtos no navegador
-
-A lista de Releases públicos pode ser obtida pela API pública do GitHub:
+## Descobrir produtos
 
 ```js
-const releases = await fetch(
+const response = await fetch(
   "https://api.github.com/repos/sideralmeteorologia/sideral-web/releases?per_page=100"
-).then(response => {
-  if (!response.ok) throw new Error(`GitHub API: ${response.status}`);
-  return response.json();
-});
+);
+if (!response.ok) throw new Error(`GitHub API: ${response.status}`);
+const releases = await response.json();
 
 const products = releases
   .filter(release => /^sideral-data-.+-latest$/.test(release.tag_name))
-  .map(release => ({
-    tag: release.tag_name,
-    manifestUrl:
-      `https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/${release.tag_name}/manifest.json`
-  }));
-
-const manifests = await Promise.all(
-  products.map(product =>
-    fetch(product.manifestUrl).then(response => {
-      if (!response.ok) throw new Error(`Manifesto indisponível: ${product.tag}`);
-      return response.json();
-    })
-  )
-);
+  .map(release => ({ tag: release.tag_name, releaseUrl: release.html_url }));
 ```
 
-Para ler um produto, localize o registro em `manifest.files`. Para arquivos não divididos, baixe `file.parts[0].url`. Para arquivos divididos, baixe todas as URLs em `file.parts` em ordem crescente de `part` e concatene os bytes.
+Use o Release principal, cuja tag termina em `-latest`. Releases `-part-002`, `-part-003` etc. são partes do mesmo produto e são indexadas no manifesto principal.
+
+## Obter manifesto e JSON individual
+
+```js
+const tag = "sideral-data-global-nwp-latest"; // ou sideral-data-multimodels-025-latest
+const manifestUrl =
+  `https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/${tag}/manifest.json`;
+
+const response = await fetch(manifestUrl, { cache: "no-cache" });
+if (!response.ok) throw new Error(`Manifesto indisponível: HTTP ${response.status}`);
+const manifest = await response.json();
+
+const file = manifest.files.find(item => item.path.endsWith(".json"));
+if (!file) throw new Error("JSON não encontrado no manifesto");
+const part = [...file.parts].sort((a, b) => a.part - b.part)[0];
+
+if (file.parts.length === 1) {
+  const jsonResponse = await fetch(part.url);
+  if (!jsonResponse.ok) throw new Error(`JSON indisponível: HTTP ${jsonResponse.status}`);
+  const data = await jsonResponse.json();
+  console.log(data);
+}
+```
+
+Para arquivos divididos, baixe as partes em ordem e concatene os bytes antes de decodificar UTF-8:
 
 ```js
 async function fetchModelFile(file) {
@@ -49,23 +49,35 @@ async function fetchModelFile(file) {
     [...file.parts].sort((a, b) => a.part - b.part).map(async part => {
       const response = await fetch(part.url);
       if (!response.ok) throw new Error(`Download falhou: ${part.name}`);
-      return response.arrayBuffer();
+      return new Uint8Array(await response.arrayBuffer());
     })
   );
-
   const size = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
-  const result = new Uint8Array(size);
+  const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) {
-    result.set(new Uint8Array(chunk), offset);
+    bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return result;
+  return JSON.parse(new TextDecoder("utf-8").decode(bytes));
 }
 ```
 
-A cada publicação, o publicador testa o acesso ao manifesto em `raw.githubusercontent.com` com HTTP 200 e `Access-Control-Allow-Origin: *`. A API de Releases é usada para descobrir produtos; os dados meteorológicos são lidos do branch raw, não do endpoint de download dos Release assets.
+## Grandes publicações NWP
 
-## Retenção
+O publicador divide os ativos em várias GitHub Releases, com até 850 ativos por Release. O manifesto principal inclui:
 
-Artifacts do Actions continuam sendo transporte temporário entre jobs. Os produtos finais são preservados no Release público e a versão atual permanece no branch raw específico do produto.
+- `releaseShards`: tags e URLs de todas as Releases;
+- `rawShards`: branches raw de dados e os manifestos publicados nelas;
+- `files`: arquivo lógico, SHA-256, tamanho, MIME type e partes;
+- `parts[].url`: URL raw com CORS para leitura no navegador;
+- `parts[].releaseUrl`: URL do ativo correspondente na Release;
+- `parts[].releaseTag` e `parts[].rawBranch`: localização da parte.
+
+Quando a entrada contém `.json.gz`, o publicador preserva o original e também publica uma cópia `.json` descompactada para `response.json()`/ `JSON.parse()`. NetCDF, GRIB, NPZ, CSV, Parquet e imagens são preservados nas extensões de origem.
+
+Cada parte tem até 45 MiB. O espelho raw é distribuído em branches limitadas por volume, em vez de empurrar todos os arquivos NWP em um único commit. Cada branch contém um manifesto completo; cada `parts[].url` aponta para a branch que guarda a parte.
+
+## SIDERAL MULTIMODELS 0.25°
+
+O produto `multimodels-025` publica um JSON por variável e lead, com grade global 721 × 1440, passo de 0,25°, valores ausentes como `null` e matrizes de consenso/diagnóstico. Os JSONs podem ser consumidos separadamente; não existe mais motor YAML único ou payload Base64.
