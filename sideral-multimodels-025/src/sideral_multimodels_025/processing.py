@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -376,93 +377,94 @@ def process_run(
     models: list[str] | None = None,
     precipitation_modes: dict[str, str] | None = None,
 ) -> Path:
+    """Process one model/lead at a time and stream field JSONs to disk."""
     raw_root = Path(raw_root)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     selected_models = models or list(MODEL_IDS)
     regridder = Regridder(resolution)
-    all_model_fields: dict[str, dict[int, dict[str, dict[str, Any]]]] = {}
+
+    # Regridded inputs are staged as NPY files; all validity grids are never
+    # held in RAM together. Precipitation accumulation is the only per-model
+    # multi-lead memory buffer required by the interval-difference algorithm.
+    cache_dir = output_dir / ".regrid_cache"
+    if cache_dir.exists():
+        shutil.rmtree(cache_dir)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    model_paths: dict[str, dict[int, dict[str, Path]]] = {}
 
     for model in selected_models:
-        model_data: dict[int, dict[str, dict[str, Any]]] = {}
-        LOG.info("Processando campos do modelo %s", model.upper())
+        model_paths[model] = {}
+        model_cache = cache_dir / model
+        model_cache.mkdir(parents=True, exist_ok=True)
+        precipitation_inputs: dict[int, dict[str, dict[str, Any]]] = {}
+        has_temperature = False
         icon_grid: tuple[np.ndarray, np.ndarray] | None = None
+
         if model == "icon":
             grid_path = icon_grid_path(raw_root, date, cycle)
             if grid_path.exists() and grid_path.stat().st_size > 100:
                 icon_grid = _load_icon_grid(grid_path)
             else:
-                LOG.warning(
-                    "Grade ICON (CLAT/CLON) ausente em %s; campos nativos sem lat/lon serão ignorados",
-                    grid_path,
+                raise FileNotFoundError(
+                    f"Grade ICON CLAT/CLON ausente ou vazia: {grid_path}"
                 )
+
         for lead in hours:
-            path = raw_path(raw_root, model, date, cycle, lead)
-            if not path.exists() or path.stat().st_size < 100:
-                LOG.warning("Arquivo ausente para %s F%03d: %s", model.upper(), lead, path)
+            source_path = raw_path(raw_root, model, date, cycle, lead)
+            if not source_path.exists() or source_path.stat().st_size < 100:
+                LOG.warning(
+                    "Arquivo ausente para %s F%03d: %s",
+                    model.upper(), lead, source_path,
+                )
                 continue
-            model_data[lead] = _read_fields(path, lead, regridder, icon_grid=icon_grid)
-        if not model_data or not any("t2m" in item for item in model_data.values()):
+
+            fields = _read_fields(source_path, lead, regridder, icon_grid=icon_grid)
+            model_paths[model][lead] = {}
+            if "t2m" in fields:
+                has_temperature = True
+            if "tp" in fields:
+                precipitation_inputs[lead] = {"tp": fields["tp"]}
+
+            for field, entry in fields.items():
+                npy_path = model_cache / f"f{lead:03d}_{field}.npy"
+                np.save(
+                    npy_path,
+                    np.asarray(entry["values"], dtype=np.float32),
+                    allow_pickle=False,
+                )
+                model_paths[model][lead][field] = npy_path
+            del fields
+
+        if not has_temperature:
             raise RuntimeError(
                 f"Nenhum campo de temperatura a 2 m reconhecido para {model.upper()}; "
                 "o produto exige os modelos selecionados"
             )
-        all_model_fields[model] = model_data
 
-    target_lat, target_lon = make_target_grid(resolution)
-    output_data: dict[str, list[np.ndarray]] = {field: [] for field in FIELD_NAMES}
-    qc: dict[str, dict[str, Any]] = {field: {"hours": {}, "available_models": []} for field in FIELD_NAMES}
-    normalized_by_model: dict[str, dict[int, dict[str, np.ndarray]]] = {}
-
-    for model, per_hour in all_model_fields.items():
-        normalized: dict[int, dict[str, np.ndarray]] = {hour: {} for hour in hours}
         mode = (precipitation_modes or {}).get(model, "cumulative")
-        precip_by_hour = _precipitation_intervals(
-            model, hours, per_hour, mode,
+        precipitation_6h = _precipitation_intervals(
+            model,
+            hours,
+            precipitation_inputs,
+            mode,
             (regridder.target_lat.size, regridder.target_lon.size),
         )
-        for lead in hours:
-            fields = per_hour.get(lead, {})
-            for field in ("t2m", "d2m", "u10", "v10", "msl"):
-                if field in fields:
-                    normalized[lead][field] = fields[field]["values"]
-            if lead in precip_by_hour and "tp" in per_hour.get(lead, {}):
-                normalized[lead]["tp6h"] = precip_by_hour[lead]
-        normalized_by_model[model] = normalized
+        for lead, values in precipitation_6h.items():
+            raw_tp_path = model_paths[model].get(lead, {}).get("tp")
+            if raw_tp_path is None:
+                continue
+            raw_tp_path.unlink(missing_ok=True)
+            output_tp_path = model_cache / f"f{lead:03d}_tp6h.npy"
+            np.save(output_tp_path, np.asarray(values, dtype=np.float32), allow_pickle=False)
+            model_paths[model][lead].pop("tp", None)
+            model_paths[model][lead]["tp6h"] = output_tp_path
 
-    diagnostics: dict[str, dict[str, list[np.ndarray]]] = {}
-    for lead in hours:
-        for field in FIELD_NAMES:
-            arrays = [
-                normalized_by_model[model][lead][field]
-                for model in selected_models
-                if field in normalized_by_model[model].get(lead, {})
-            ]
-            if arrays:
-                combined = combine_arrays(arrays, minimum_models, AGREEMENT_SCALES[field])
-            else:
-                empty_shape = (target_lat.size, target_lon.size)
-                combined = {
-                    "mean": np.full(empty_shape, np.nan, dtype=np.float32),
-                    "spread": np.full(empty_shape, np.nan, dtype=np.float32),
-                    "nmodels": np.zeros(empty_shape, dtype=np.uint8),
-                    "agreement": np.full(empty_shape, np.nan, dtype=np.float32),
-                }
-            output_data[field].append(combined["mean"])
-            finite_counts = [int(np.isfinite(array).sum()) for array in arrays]
-            qc[field]["hours"][str(lead)] = {
-                "contributing_models": len(arrays),
-                "finite_cells_per_source": finite_counts,
-                "cells_with_minimum_models": int(np.isfinite(combined["mean"]).sum()),
-            }
-            for model in selected_models:
-                if field in normalized_by_model[model].get(lead, {}) and model not in qc[field]["available_models"]:
-                    qc[field]["available_models"].append(model)
-            diagnostics.setdefault(field, {"spread": [], "nmodels": [], "agreement": []})
-            for diagnostic in ("spread", "nmodels", "agreement"):
-                diagnostics[field][diagnostic].append(combined[diagnostic])
+        del precipitation_inputs, precipitation_6h, icon_grid
 
-    from datetime import datetime, timezone, timedelta
+    target_lat, target_lon = make_target_grid(resolution)
+    from datetime import datetime, timedelta, timezone
+
     init = datetime.strptime(date + cycle, "%Y%m%d%H").replace(tzinfo=timezone.utc)
     valid_times = [
         (init + timedelta(hours=lead)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -483,11 +485,53 @@ def process_run(
     if fields_dir.exists():
         shutil.rmtree(fields_dir)
     fields_dir.mkdir(parents=True, exist_ok=True)
+
+    qc: dict[str, dict[str, Any]] = {
+        field: {"hours": {}, "available_models": []}
+        for field in FIELD_NAMES
+    }
     file_records: list[dict[str, Any]] = []
+
+    # Each iteration reads only one lead's source matrices, combines them,
+    # writes six independent field files, and releases those matrices.
     for hour_index, lead in enumerate(hours):
         for field in FIELD_NAMES:
-            path = fields_dir / f"{field}_f{lead:03d}.json"
-            values = output_data[field][hour_index]
+            arrays: list[np.ndarray] = []
+            contributing_models: list[str] = []
+
+            for model in selected_models:
+                npy_path = model_paths.get(model, {}).get(lead, {}).get(field)
+                if npy_path is None or not npy_path.is_file():
+                    continue
+                arrays.append(np.load(npy_path, mmap_mode="r", allow_pickle=False))
+                contributing_models.append(model)
+
+            if arrays:
+                combined = combine_arrays(
+                    arrays, minimum_models, AGREEMENT_SCALES[field]
+                )
+            else:
+                shape = (target_lat.size, target_lon.size)
+                combined = {
+                    "mean": np.full(shape, np.nan, dtype=np.float32),
+                    "spread": np.full(shape, np.nan, dtype=np.float32),
+                    "nmodels": np.zeros(shape, dtype=np.uint8),
+                    "agreement": np.full(shape, np.nan, dtype=np.float32),
+                }
+
+            valid_cells = int(np.isfinite(combined["mean"]).sum())
+            qc[field]["hours"][str(lead)] = {
+                "contributing_models": len(contributing_models),
+                "models": contributing_models,
+                "finite_cells_per_source": [
+                    int(np.isfinite(array).sum()) for array in arrays
+                ],
+                "cells_with_minimum_models": valid_cells,
+            }
+            for model in contributing_models:
+                if model not in qc[field]["available_models"]:
+                    qc[field]["available_models"].append(model)
+
             metadata = {
                 "schema": "sideral-multimodels-field-v1",
                 "product": "SIDERAL MULTIMODELS 0.25",
@@ -501,35 +545,42 @@ def process_run(
                 "units": FIELD_UNITS[field],
                 "gridResolutionDegrees": float(resolution),
                 "grid": grid_info,
-                "models": selected_models,
+                "models": contributing_models,
                 "minimumModelsPerCell": int(minimum_models),
-                "validCells": int(np.isfinite(values).sum()),
-                "qualityControl": qc[field]["hours"].get(str(lead), {}),
+                "validCells": valid_cells,
+                "qualityControl": qc[field]["hours"][str(lead)],
             }
             matrices = {
-                "values": values,
-                "spread": diagnostics[field]["spread"][hour_index],
-                "nmodels": diagnostics[field]["nmodels"][hour_index],
-                "agreement": diagnostics[field]["agreement"][hour_index],
+                "values": combined["mean"],
+                "spread": combined["spread"],
+                "nmodels": combined["nmodels"],
+                "agreement": combined["agreement"],
             }
-            with path.open("w", encoding="utf-8", newline="\\n") as stream:
-                encoded = json.dumps(metadata, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+            output_path = fields_dir / f"{field}_f{lead:03d}.json"
+            with output_path.open("w", encoding="utf-8", newline="\n") as stream:
+                encoded = json.dumps(
+                    metadata, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+                )
                 stream.write(encoded[:-1])
                 stream.write(',"arrays":{')
                 for array_index, (array_name, matrix) in enumerate(matrices.items()):
                     if array_index:
                         stream.write(",")
                     stream.write(json.dumps(array_name) + ":")
-                    _write_matrix_json(stream, matrix, integer=(array_name == "nmodels"))
+                    _write_matrix_json(
+                        stream, matrix, integer=(array_name == "nmodels")
+                    )
                 stream.write("}}")
+
             file_records.append({
-                "path": f"fields/{path.name}",
+                "path": f"fields/{output_path.name}",
                 "field": field,
                 "forecastHour": int(lead),
                 "validTime": valid_times[hour_index],
                 "units": FIELD_UNITS[field],
-                "size": path.stat().st_size,
+                "size": output_path.stat().st_size,
             })
+            del arrays, combined, matrices
 
     manifest = {
         "schema": "sideral-multimodels-manifest-v1",
@@ -552,19 +603,24 @@ def process_run(
         "methodNotes": [
             "Um JSON independente é publicado por variável e horário de previsão.",
             "Cada matriz tem 721 x 1440 células na grade global de 0,25°.",
-            "Grades regulares usam interpolação linear e a grade nativa irregular do ICON usa vizinho mais próximo.",
-            "spread é o desvio padrão entre modelos; agreement é descritivo e não probabilístico calibrado.",
+            "Grades regulares usam interpolação linear; a grade nativa irregular do ICON usa vizinho mais próximo.",
+            "spread é o desvio padrão entre modelos; agreement é um índice descritivo, não uma probabilidade calibrada.",
             "Valores sem modelos suficientes são null; campos ausentes não são preenchidos com zero.",
-            "tp6h só é calculado quando os metadados GRIB permitem determinar uma janela de seis horas.",
+            "tp6h só é calculado quando os metadados GRIB permitem identificar o intervalo temporal.",
+            "As grades regradeadas são armazenadas temporariamente em NPY e processadas lead por lead.",
         ],
     }
-    (output_dir / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n",
+
+    # Remove staging grids before a caller copies the directory to public artifacts.
+    shutil.rmtree(cache_dir)
+    manifest_path = output_dir / "manifest.json"
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     (output_dir / "qc.json").write_text(
-        json.dumps(qc, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(qc, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     LOG.info("Generated %d independent field JSON files in %s", len(file_records), fields_dir)
-    return output_dir / "manifest.json"
+    return manifest_path
