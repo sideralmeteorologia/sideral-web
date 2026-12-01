@@ -339,7 +339,7 @@ def _precipitation_intervals(
 
 
 def _write_matrix_json(stream, matrix: np.ndarray, integer: bool = False) -> None:
-    """Write a 2-D matrix as strict JSON; non-finite floats become null."""
+    """Write float32 values using their shortest round-trip JSON representation."""
     values = np.asarray(matrix)
     if values.ndim != 2:
         raise ValueError(f"Expected a 2-D matrix, received {values.shape}")
@@ -347,13 +347,23 @@ def _write_matrix_json(stream, matrix: np.ndarray, integer: bool = False) -> Non
     for row_index, row in enumerate(values):
         if row_index:
             stream.write(",")
-        if integer:
-            json.dump([int(value) for value in row], stream, separators=(",", ":"))
-        else:
-            safe_row = [float(value) if np.isfinite(value) else None for value in row]
-            json.dump(safe_row, stream, separators=(",", ":"), allow_nan=False)
+        stream.write("[")
+        for column_index, value in enumerate(row):
+            if column_index:
+                stream.write(",")
+            if integer:
+                stream.write(str(int(value)))
+            elif not np.isfinite(value):
+                stream.write("null")
+            else:
+                # NumPy's unique positional formatter emits the shortest decimal
+                # that round-trips to this float32, unlike float(value)+json.dump
+                # which promotes it and writes up to 17 significant digits.
+                stream.write(np.format_float_positional(
+                    np.float32(value), unique=True, trim="-"
+                ))
+        stream.write("]")
     stream.write("]")
-
 
 def process_run(
     date: str,
