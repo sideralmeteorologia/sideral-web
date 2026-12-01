@@ -361,7 +361,7 @@ def process_run(
     hours: list[int],
     raw_root: str | Path,
     output_dir: str | Path,
-    resolution: float = 0.5,
+    resolution: float = 0.25,
     minimum_models: int = 2,
     models: list[str] | None = None,
     precipitation_modes: dict[str, str] | None = None,
@@ -393,7 +393,10 @@ def process_run(
                 continue
             model_data[lead] = _read_fields(path, lead, regridder, icon_grid=icon_grid)
         if not model_data or not any("t2m" in item for item in model_data.values()):
-            raise RuntimeError(f"Nenhum campo de temperatura a 2 m reconhecido para {model.upper()}; o produto exige os modelos selecionados")
+            raise RuntimeError(
+                f"Nenhum campo de temperatura a 2 m reconhecido para {model.upper()}; "
+                "o produto exige os modelos selecionados"
+            )
         all_model_fields[model] = model_data
 
     target_lat, target_lon = make_target_grid(resolution)
@@ -404,7 +407,10 @@ def process_run(
     for model, per_hour in all_model_fields.items():
         normalized: dict[int, dict[str, np.ndarray]] = {hour: {} for hour in hours}
         mode = (precipitation_modes or {}).get(model, "cumulative")
-        precip_by_hour = _precipitation_intervals(model, hours, per_hour, mode, (regridder.target_lat.size, regridder.target_lon.size))
+        precip_by_hour = _precipitation_intervals(
+            model, hours, per_hour, mode,
+            (regridder.target_lat.size, regridder.target_lon.size),
+        )
         for lead in hours:
             fields = per_hour.get(lead, {})
             for field in ("t2m", "d2m", "u10", "v10", "msl"):
@@ -414,54 +420,82 @@ def process_run(
                 normalized[lead]["tp6h"] = precip_by_hour[lead]
         normalized_by_model[model] = normalized
 
-    # O consenso é calculado ponto a ponto usando somente modelos com dados finitos.
     diagnostics: dict[str, dict[str, list[np.ndarray]]] = {}
     for lead in hours:
         for field in FIELD_NAMES:
-            arrays = [normalized_by_model[m][lead][field] for m in selected_models if field in normalized_by_model[m].get(lead, {})]
-            if not arrays:
-                combined = {
-                    "mean": np.full((target_lat.size, target_lon.size), np.nan, dtype=np.float32),
-                    "spread": np.full((target_lat.size, target_lon.size), np.nan, dtype=np.float32),
-                    "nmodels": np.zeros((target_lat.size, target_lon.size), dtype=np.uint8),
-                    "agreement": np.full((target_lat.size, target_lon.size), np.nan, dtype=np.float32),
-                }
-            else:
+            arrays = [
+                normalized_by_model[model][lead][field]
+                for model in selected_models
+                if field in normalized_by_model[model].get(lead, {})
+            ]
+            if arrays:
                 combined = combine_arrays(arrays, minimum_models, AGREEMENT_SCALES[field])
+            else:
+                empty_shape = (target_lat.size, target_lon.size)
+                combined = {
+                    "mean": np.full(empty_shape, np.nan, dtype=np.float32),
+                    "spread": np.full(empty_shape, np.nan, dtype=np.float32),
+                    "nmodels": np.zeros(empty_shape, dtype=np.uint8),
+                    "agreement": np.full(empty_shape, np.nan, dtype=np.float32),
+                }
             output_data[field].append(combined["mean"])
             finite_counts = [int(np.isfinite(array).sum()) for array in arrays]
             qc[field]["hours"][str(lead)] = {
-            from datetime import datetime, timezone, timedelta
+                "contributing_models": len(arrays),
+                "finite_cells_per_source": finite_counts,
+                "cells_with_minimum_models": int(np.isfinite(combined["mean"]).sum()),
+            }
+            for model in selected_models:
+                if field in normalized_by_model[model].get(lead, {}) and model not in qc[field]["available_models"]:
+                    qc[field]["available_models"].append(model)
+            diagnostics.setdefault(field, {"spread": [], "nmodels": [], "agreement": []})
+            for diagnostic in ("spread", "nmodels", "agreement"):
+                diagnostics[field][diagnostic].append(combined[diagnostic])
+
+    from datetime import datetime, timezone, timedelta
     init = datetime.strptime(date + cycle, "%Y%m%d%H").replace(tzinfo=timezone.utc)
-    valid_times = [(init + timedelta(hours=lead)).strftime("%Y-%m-%dT%H:%M:%SZ") for lead in hours]
+    valid_times = [
+        (init + timedelta(hours=lead)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for lead in hours
+    ]
     grid_info = {
-        "rows": int(target_lat.size), "columns": int(target_lon.size),
-        "latitudeStart": float(target_lat[0]), "latitudeStep": float(resolution),
-        "longitudeStart": float(target_lon[0]), "longitudeStep": float(resolution),
-        "longitudeWrap": "[-180, 180)", "arrayOrder": "latitude-major; rows west-to-east",
+        "rows": int(target_lat.size),
+        "columns": int(target_lon.size),
+        "latitudeStart": float(target_lat[0]),
+        "latitudeStep": float(resolution),
+        "longitudeStart": float(target_lon[0]),
+        "longitudeStep": float(resolution),
+        "longitudeWrap": "[-180, 180)",
+        "arrayOrder": "latitude-major; rows west-to-east",
     }
+
     fields_dir = output_dir / "fields"
     fields_dir.mkdir(parents=True, exist_ok=True)
     file_records: list[dict[str, Any]] = []
     for hour_index, lead in enumerate(hours):
         for field in FIELD_NAMES:
             path = fields_dir / f"{field}_f{lead:03d}.json"
-            matrix_values = output_data[field][hour_index]
+            values = output_data[field][hour_index]
             metadata = {
                 "schema": "sideral-multimodels-field-v1",
                 "product": "SIDERAL MULTIMODELS 0.25",
                 "version": "1.0.0",
-                "runDate": date, "runCycle": f"{cycle}Z",
+                "runDate": date,
+                "runCycle": f"{cycle}Z",
                 "initTime": init.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "forecastHour": int(lead), "validTime": valid_times[hour_index],
-                "field": field, "units": FIELD_UNITS[field],
-                "gridResolutionDegrees": float(resolution), "grid": grid_info,
-                "models": selected_models, "minimumModelsPerCell": int(minimum_models),
-                "validCells": int(np.isfinite(matrix_values).sum()),
+                "forecastHour": int(lead),
+                "validTime": valid_times[hour_index],
+                "field": field,
+                "units": FIELD_UNITS[field],
+                "gridResolutionDegrees": float(resolution),
+                "grid": grid_info,
+                "models": selected_models,
+                "minimumModelsPerCell": int(minimum_models),
+                "validCells": int(np.isfinite(values).sum()),
                 "qualityControl": qc[field]["hours"].get(str(lead), {}),
             }
-            arrays = {
-                "values": matrix_values,
+            matrices = {
+                "values": values,
                 "spread": diagnostics[field]["spread"][hour_index],
                 "nmodels": diagnostics[field]["nmodels"][hour_index],
                 "agreement": diagnostics[field]["agreement"][hour_index],
@@ -470,75 +504,55 @@ def process_run(
                 encoded = json.dumps(metadata, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
                 stream.write(encoded[:-1])
                 stream.write(',"arrays":{')
-                for array_index, (array_name, matrix) in enumerate(arrays.items()):
+                for array_index, (array_name, matrix) in enumerate(matrices.items()):
                     if array_index:
                         stream.write(",")
                     stream.write(json.dumps(array_name) + ":")
                     _write_matrix_json(stream, matrix, integer=(array_name == "nmodels"))
                 stream.write("}}")
             file_records.append({
-                "path": f"fields/{path.name}", "field": field,
-                "forecastHour": int(lead), "validTime": valid_times[hour_index],
-                "units": FIELD_UNITS[field], "size": path.stat().st_size,
+                "path": f"fields/{path.name}",
+                "field": field,
+                "forecastHour": int(lead),
+                "validTime": valid_times[hour_index],
+                "units": FIELD_UNITS[field],
+                "size": path.stat().st_size,
             })
+
     manifest = {
         "schema": "sideral-multimodels-manifest-v1",
-        "product": "SIDERAL MULTIMODELS 0.25", "productId": "multimodels-025",
-        "version": "1.0.0", "status": "complete_with_qc",
-        "runDate": date, "runCycle": f"{cycle}Z",
+        "product": "SIDERAL MULTIMODELS 0.25",
+        "productId": "multimodels-025",
+        "version": "1.0.0",
+        "status": "complete_with_qc",
+        "runDate": date,
+        "runCycle": f"{cycle}Z",
         "initTime": init.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "resolutionDegrees": float(resolution), "grid": grid_info,
-        "forecastHours": [int(hour) for hour in hours], "models": selected_models,
+        "resolutionDegrees": float(resolution),
+        "grid": grid_info,
+        "forecastHours": [int(hour) for hour in hours],
+        "models": selected_models,
         "minimumModelsPerCell": int(minimum_models),
-        "variableNames": list(FIELD_NAMES), "fileCount": len(file_records),
-        "files": file_records, "qualityControl": qc,
+        "variableNames": list(FIELD_NAMES),
+        "fileCount": len(file_records),
+        "files": file_records,
+        "qualityControl": qc,
         "methodNotes": [
             "Um JSON independente é publicado por variável e horário de previsão.",
             "Cada matriz tem 721 x 1440 células na grade global de 0,25°.",
             "Grades regulares usam interpolação linear e a grade nativa irregular do ICON usa vizinho mais próximo.",
             "spread é o desvio padrão entre modelos; agreement é descritivo e não probabilístico calibrado.",
-            "Valores sem modelos suficientes são null; nenhum campo ausente é preenchido com zero.",
+            "Valores sem modelos suficientes são null; campos ausentes não são preenchidos com zero.",
             "tp6h só é calculado quando os metadados GRIB permitem determinar uma janela de seis horas.",
         ],
     }
-    (output_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
-    (output_dir / "qc.json").write_text(json.dumps(qc, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    (output_dir / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n",
+        encoding="utf-8",
+    )
+    (output_dir / "qc.json").write_text(
+        json.dumps(qc, ensure_ascii=False, indent=2) + "\\n",
+        encoding="utf-8",
+    )
     LOG.info("Generated %d independent field JSON files in %s", len(file_records), fields_dir)
-    return output_dir / "manifest.json"obal.",
-            "Média simples não é um ensemble probabilístico calibrado.",
-            "Índice de concordância deriva do spread e não deve ser interpretado como probabilidade de ocorrência.",
-            "Precipitação é normalizada para janela de 6 h somente quando o stepRange permite estimar a janela; dados sem intervalo comparável são marcados como ausentes.",
-        ],
-    }
-    (output_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    (output_dir / "qc.json").write_text(json.dumps(qc, ensure_ascii=False, indent=2), encoding="utf-8")
-    _make_plots(dataset, output_dir / "plots")
-    LOG.info("Produto escrito em %s", nc_path)
-    return nc_path
-
-
-def _make_plots(dataset: xr.Dataset, output_dir: Path) -> None:
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-    except ImportError:
-        LOG.warning("matplotlib indisponível; ignorando imagens de prévia")
-        return
-    output_dir.mkdir(parents=True, exist_ok=True)
-    available = set(int(value) for value in dataset.forecast_hour.values)
-    selected_hours = [hour for hour in (6, 24, 72, 120, 168) if hour in available]
-    for lead in selected_hours:
-        for field in ("t2m", "tp6h"):
-            if field not in dataset or not np.isfinite(dataset[field].sel(forecast_hour=lead).values).any():
-                continue
-            values = dataset[field].sel(forecast_hour=lead).values
-            fig, ax = plt.subplots(figsize=(12, 5.5), dpi=100)
-            mesh = ax.imshow(values, origin="lower", extent=(-180, 180, -90, 90), aspect="auto", interpolation="nearest")
-            ax.set_title(f"SIDERAL MULTIMODELS 0.25 — {field} — F{lead:03d}")
-            ax.set_xlabel("Longitude")
-            ax.set_ylabel("Latitude")
-            fig.colorbar(mesh, ax=ax, shrink=0.82, label=FIELD_UNITS[field])
-            fig.tight_layout()
-            fig.savefig(output_dir / f"{field}_f{lead:03d}.png")
-            plt.close(fig)
+    return output_dir / "manifest.json"

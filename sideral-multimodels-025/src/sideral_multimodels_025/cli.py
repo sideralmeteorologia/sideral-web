@@ -26,7 +26,7 @@ def _config(path: str) -> dict:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="sideral-multimodels",
+        prog="sideral-multimodels-025",
         description="SIDERAL MULTIMODELS 0.25 — download, regrade e consenso de três modelos.",
     )
     parser.add_argument("--version", action="version", version=f"SIDERAL MULTIMODELS {__version__}")
@@ -112,7 +112,7 @@ def main() -> None:
                 hours=hours,
                 raw_root=args.raw_dir,
                 output_dir=Path(args.output_dir) / f"{date}{cycle}",
-                resolution=float(grid.get("resolution_degrees", 0.5)),
+                resolution=float(grid.get("resolution_degrees", 0.25)),
                 minimum_models=minimum_models,
                 models=models,
                 precipitation_modes=modes,
