@@ -525,13 +525,17 @@ def run() -> int:
         part["url"] = f"{raw_base}/assets/{quote(asset.name)}"
 
     manifest = {
-        "schema": "sideral-model-release-v2",
+        "schema": "sideral-model-release-v1",
+        "publisherVersion": 2,
         "productId": key,
         "releaseTag": tag,
         "releaseUrl": f"https://github.com/{repo}/releases/tag/{tag}",
         "releaseApiUrl": f"https://api.github.com/repos/{repo}/releases/tags/{tag}",
         "rawBranch": branch,
         "rawManifestUrl": f"https://raw.githubusercontent.com/{repo}/{branch}/manifest.json",
+        "manifestUrl": f"https://raw.githubusercontent.com/{repo}/{branch}/manifest.json",
+        "rawBaseUrl": f"https://raw.githubusercontent.com/{repo}/{branch}",
+        "storage": "raw.githubusercontent.com",
         "releaseShards": release_shards,
         "rawShards": raw_shards,
         "workflow": {
