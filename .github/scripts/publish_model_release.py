@@ -11,9 +11,11 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -33,9 +35,30 @@ DATA_SUFFIXES = {
     ".grb", ".grb2", ".csv", ".parquet", ".zip", ".gz", ".tar", ".png",
     ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bin", ".dat",
 }
+# Every network operation below (git push, gh release *, raw CDN checks) used to
+# run exactly once; a single transient 5xx/timeout among hundreds of calls
+# failed the whole publication. Retry with linear backoff.
+NETWORK_ATTEMPTS = 4
+NETWORK_BACKOFF_SECONDS = 15
+# raw.githubusercontent.com can answer 404 for a few minutes after a branch is
+# first pushed or force-pushed; keep checking before declaring a failure.
+RAW_CHECK_ATTEMPTS = 8
+RAW_CHECK_BACKOFF_SECONDS = 20
 FINAL_ARTIFACT_MARKERS = (
     "wrf-final-", "sideral-global-nwp-", "sideral-multimodels-",
 )
+
+
+def env_flag(name: str, default: bool) -> bool:
+    value = os.environ.get(name, "").strip().lower()
+    if not value:
+        return default
+    return value not in {"0", "false", "no", "off"}
+
+
+def env_int(name: str, default: int) -> int:
+    value = os.environ.get(name, "").strip()
+    return int(value) if value else default
 
 
 def get(name: str, default: str = "") -> str:
@@ -99,6 +122,45 @@ def command(args: list[str], capture: bool = False) -> subprocess.CompletedProce
         stdout=subprocess.PIPE if capture else None,
         stderr=subprocess.PIPE if capture else None,
     )
+
+
+def command_retry(args: list[str], attempts: int | None = None) -> None:
+    """Run an idempotent network command, retrying transient failures."""
+    total = attempts or NETWORK_ATTEMPTS
+    for attempt in range(1, total + 1):
+        try:
+            command(args)
+            return
+        except subprocess.CalledProcessError as exc:
+            if attempt == total:
+                raise
+            delay = NETWORK_BACKOFF_SECONDS * attempt
+            print(
+                f"::warning::{' '.join(args[:3])} falhou (exit {exc.returncode}); "
+                f"tentativa {attempt}/{total}, nova tentativa em {delay}s",
+                flush=True,
+            )
+            time.sleep(delay)
+
+
+def fetch_raw(url: str, headers: dict[str, str]) -> tuple[int, str, bytes]:
+    """GET a raw.githubusercontent.com URL, waiting out CDN propagation."""
+    last: Exception | None = None
+    for attempt in range(1, RAW_CHECK_ATTEMPTS + 1):
+        try:
+            with urlopen(Request(url, headers=headers, method="GET"), timeout=60) as response:
+                return (
+                    response.status,
+                    response.headers.get("Access-Control-Allow-Origin", ""),
+                    response.read(),
+                )
+        except (HTTPError, URLError, TimeoutError) as exc:
+            last = exc
+            if attempt < RAW_CHECK_ATTEMPTS:
+                delay = RAW_CHECK_BACKOFF_SECONDS * attempt
+                print(f"Raw ainda indisponível ({exc}); nova verificação em {delay}s: {url}", flush=True)
+                time.sleep(delay)
+    raise RuntimeError(f"raw.githubusercontent.com não serviu {url}: {last}")
 
 
 def ignored(rel: Path) -> bool:
@@ -239,29 +301,25 @@ def publish_raw_branch(repo: str, branch: str, asset_paths: list[Path],
     command(["git", "-C", str(stage), "add", "-A"])
     command(["git", "-C", str(stage), "commit", "-m", f"Publish latest {manifest['productId']} raw shard"])
     command(["git", "-C", str(stage), "remote", "add", "origin", f"https://github.com/{repo}.git"])
-    command(["git", "-C", str(stage), "push", "--force", "origin", f"HEAD:refs/heads/{branch}"])
+    command_retry(["git", "-C", str(stage), "push", "--force", "origin", f"HEAD:refs/heads/{branch}"])
 
     manifest_url = f"https://raw.githubusercontent.com/{repo}/{branch}/manifest.json"
-    request = Request(
+    status, cors, body = fetch_raw(
         manifest_url,
-        headers={"Origin": "https://sideral-browser-check.example", "Cache-Control": "no-cache"},
-        method="GET",
+        {"Origin": "https://sideral-browser-check.example", "Cache-Control": "no-cache"},
     )
-    with urlopen(request, timeout=60) as response:
-        body = response.read()
-        cors = response.headers.get("Access-Control-Allow-Origin", "")
-        if response.status != 200:
-            raise RuntimeError(f"Raw manifest returned HTTP {response.status} for {branch}")
-        if cors != "*":
-            raise RuntimeError(f"raw.githubusercontent.com CORS header is not '*': {cors!r}")
-        check = json.loads(body.decode("utf-8"))
-        if check.get("productId") != manifest["productId"]:
-            raise RuntimeError(f"Downloaded raw manifest has a different productId in {branch}")
+    if status != 200:
+        raise RuntimeError(f"Raw manifest returned HTTP {status} for {branch}")
+    if cors != "*":
+        raise RuntimeError(f"raw.githubusercontent.com CORS header is not '*': {cors!r}")
+    check = json.loads(body.decode("utf-8"))
+    if check.get("productId") != manifest["productId"]:
+        raise RuntimeError(f"Downloaded raw manifest has a different productId in {branch}")
     if asset_paths:
         asset_url = f"https://raw.githubusercontent.com/{repo}/{branch}/assets/{quote(asset_paths[0].name)}"
-        with urlopen(Request(asset_url, headers={"Origin": "https://sideral-browser-check.example"}), timeout=60) as response:
-            if response.status != 200 or response.headers.get("Access-Control-Allow-Origin", "") != "*":
-                raise RuntimeError(f"Raw asset CORS/HTTP verification failed: {asset_url}")
+        status, cors, _ = fetch_raw(asset_url, {"Origin": "https://sideral-browser-check.example"})
+        if status != 200 or cors != "*":
+            raise RuntimeError(f"Raw asset CORS/HTTP verification failed: {asset_url}")
     return manifest_url
 
 
@@ -279,35 +337,48 @@ def existing_release_assets(repo: str, tag: str) -> list[str] | None:
 
 def publish_release(repo: str, tag: str, title: str, notes_path: Path,
                     asset_paths: list[Path], commit_sha: str) -> None:
-    old_assets = existing_release_assets(repo, tag)
-    if old_assets is None:
-        command([
-            "gh", "release", "create", tag, "--repo", repo, "--title", title,
-            "--notes-file", str(notes_path), "--prerelease",
-            # Target the current default branch, not the older forecast commit.
-            # GitHub's release API rejects GITHUB_TOKEN when target_commitish
-            # differs from default branch because the target commit changes
-            # .github/workflows; the source forecast SHA remains in manifest.workflow.commit.
-            "--target", "main",
-        ])
-    else:
-        keep = {path.name for path in asset_paths}
-        for old_name in old_assets:
-            if old_name not in keep:
-                command(["gh", "release", "delete-asset", tag, old_name, "--repo", repo, "--yes"])
-        command([
-            "gh", "release", "edit", tag, "--repo", repo, "--title", title,
-            "--notes-file", str(notes_path), "--prerelease",
-        ])
-
     if not asset_paths:
         raise RuntimeError("No data assets prepared for Release.")
+    old_assets = None
+    for attempt in range(1, NETWORK_ATTEMPTS + 1):
+        # Re-check on every attempt: a create whose response was lost may
+        # already have produced the Release, and a second create would fail.
+        old_assets = existing_release_assets(repo, tag)
+        try:
+            if old_assets is None:
+                command([
+                    "gh", "release", "create", tag, "--repo", repo, "--title", title,
+                    "--notes-file", str(notes_path), "--prerelease",
+                    # Target the current default branch, not the older forecast commit.
+                    # GitHub's release API rejects GITHUB_TOKEN when target_commitish
+                    # differs from default branch because the target commit changes
+                    # .github/workflows; the source forecast SHA remains in manifest.workflow.commit.
+                    "--target", "main",
+                ])
+                old_assets = []
+            else:
+                command([
+                    "gh", "release", "edit", tag, "--repo", repo, "--title", title,
+                    "--notes-file", str(notes_path), "--prerelease",
+                ])
+            break
+        except subprocess.CalledProcessError:
+            if attempt == NETWORK_ATTEMPTS:
+                raise
+            time.sleep(NETWORK_BACKOFF_SECONDS * attempt)
+
+    # Upload (with --clobber, so retries are idempotent) BEFORE deleting stale
+    # assets: a failed upload must not leave a Release without its old data.
     for start in range(0, len(asset_paths), 40):
-        command([
+        command_retry([
             "gh", "release", "upload", tag,
             *[str(path) for path in asset_paths[start:start + 40]],
             "--repo", repo, "--clobber",
         ])
+    keep = {path.name for path in asset_paths}
+    for old_name in old_assets or []:
+        if old_name not in keep:
+            command_retry(["gh", "release", "delete-asset", tag, old_name, "--repo", repo, "--yes"])
 
 
 def central_supported(path: str, name: str) -> bool:
@@ -356,6 +427,7 @@ def group_release_assets(asset_paths: list[Path]) -> list[list[Path]]:
 
 
 def group_raw_assets(asset_paths: list[Path]) -> list[list[Path]]:
+    max_files = env_int("RAW_BRANCH_MAX_FILES", MAX_RAW_BRANCH_FILES)
     groups: list[list[Path]] = []
     current: list[Path] = []
     current_bytes = 0
@@ -363,7 +435,7 @@ def group_raw_assets(asset_paths: list[Path]) -> list[list[Path]]:
         size = asset.stat().st_size
         if current and (
             current_bytes + size > MAX_RAW_BRANCH_BYTES
-            or len(current) >= MAX_RAW_BRANCH_FILES
+            or len(current) >= max_files
         ):
             groups.append(current)
             current, current_bytes = [], 0
@@ -433,11 +505,21 @@ def run() -> int:
     if output.exists():
         shutil.rmtree(output)
     (output / "assets").mkdir(parents=True)
-    files = expand_json_gzip(files, output.parent / "expanded-json")
+    # Produtos com muitos arquivos (Global NWP) desligam as cópias .json: elas
+    # dobram o volume e o número de arquivos; o navegador usa DecompressionStream.
+    json_twins = env_flag("PUBLISH_JSON_TWINS", True)
+    # Cada ativo de Release é uma requisição de criação de conteúdo na API do
+    # GitHub (limite secundário ~500/hora). Com milhares de arquivos, a
+    # publicação não termina; esses produtos servem dados só pelas branches raw
+    # e a Release leva apenas o manifesto.
+    release_data = env_flag("PUBLISH_DATA_TO_RELEASE", True)
+    if json_twins:
+        files = expand_json_gzip(files, output.parent / "expanded-json")
 
     json_products = [
         logical for _, logical in files
         if Path(logical).suffix.lower() in {".json", ".geojson"}
+        or logical.lower().endswith(".json.gz")
     ]
     if not json_products:
         raise RuntimeError(
@@ -473,7 +555,7 @@ def run() -> int:
     if not release_assets:
         raise RuntimeError("No data assets prepared for Release or browser mirror.")
 
-    release_groups = group_release_assets(release_assets)
+    release_groups = group_release_assets(release_assets) if release_data else [[]]
     release_shards = [
         {
             "index": index + 1,
@@ -516,11 +598,12 @@ def run() -> int:
 
     for asset in release_assets:
         part = release_meta_by_name[asset.name]
-        shard_release = release_map[asset.name]
+        shard_release = release_map.get(asset.name)
         raw_branch = raw_branch_map[asset.name]
         raw_base = f"https://raw.githubusercontent.com/{repo}/{raw_branch}"
-        part["releaseTag"] = shard_release["tag"]
-        part["releaseUrl"] = shard_release["url"]
+        if shard_release:
+            part["releaseTag"] = shard_release["tag"]
+            part["releaseUrl"] = shard_release["url"]
         part["rawBranch"] = raw_branch
         part["url"] = f"{raw_base}/assets/{quote(asset.name)}"
 
@@ -553,9 +636,17 @@ def run() -> int:
         "files": records,
         "notes": [
             "Cada arquivo final é listado individualmente com SHA-256, tamanho, MIME type e partes.",
-            "Arquivos .json.gz são preservados e também publicados como .json sem compressão para leitura direta no navegador.",
+            (
+                "Arquivos .json.gz são preservados e também publicados como .json sem compressão para leitura direta no navegador."
+                if json_twins else
+                "Arquivos .json.gz são publicados só comprimidos; descompacte no navegador com DecompressionStream('gzip')."
+            ),
             "Arquivos grandes são divididos em partes de até 45 MiB, descritas em parts.",
-            "Os ativos são distribuídos em várias Releases quando necessário; consulte releaseShards.",
+            (
+                "Os ativos são distribuídos em várias Releases quando necessário; consulte releaseShards."
+                if release_data else
+                "Os dados ficam só nas branches raw (parts[].url); a Release contém apenas este manifesto."
+            ),
             "O espelho raw usa branches limitadas por volume; parts[].url aponta para a branch que contém cada parte.",
             "O publicador preserva os outros arquivos de dados sem modificar o conteúdo meteorológico.",
         ],
@@ -583,7 +674,10 @@ def run() -> int:
                 f"- Execução: {get('SOURCE_RUN_URL')}",
                 f"- Commit: {get('SOURCE_COMMIT_SHA')}",
                 f"- Arquivos lógicos: {len(records)}",
-                f"- Ativos nesta Release: {len(group)}",
+                f"- Ativos nesta Release: {len(group) + (1 if index == 0 else 0)}",
+                *([] if release_data else [
+                    "- Dados servidos só pelas branches raw; esta Release leva apenas o manifesto.",
+                ]),
                 f"- Manifesto para navegador: {raw_manifest_url}",
                 f"- Release principal: https://github.com/{repo}/releases/tag/{tag}",
                 f"- Releases adicionais: {len(release_groups) - 1}",

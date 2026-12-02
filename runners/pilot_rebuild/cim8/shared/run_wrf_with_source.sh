@@ -291,8 +291,9 @@ if [[ "${WRF_BOUNDARY_ONLY:-0}" == "1" ]]; then
 fi
 
 echo "=== WRF $WRF_PRODUCT_ID / REFL_10CM NATIVO ==="
-mpirun --allow-run-as-root --oversubscribe --bind-to none -np 4 /comsoftware/wrf/WRF-4.3/main/wrf.exe 2>&1 | tee wrf.stdout || { STATUS=$?; tail -260 rsl.error.0000 || true; exit "$STATUS"; }
-grep -q "SUCCESS COMPLETE WRF" rsl.error.0000 || { tail -260 rsl.error.0000 || true; exit 51; }
+report_rsl() { for f in rsl.error.*; do echo "===== $f: $(grep -ci cfl "$f" || true) linhas com CFL ====="; grep -iE "cfl|fatal|error|nan|sigsegv|forrtl" "$f" | head -n 40 || true; tail -n 40 "$f" || true; done; }
+mpirun --allow-run-as-root --oversubscribe --bind-to none -np 4 /comsoftware/wrf/WRF-4.3/main/wrf.exe 2>&1 | tee wrf.stdout || { STATUS=$?; report_rsl; exit "$STATUS"; }
+grep -q "SUCCESS COMPLETE WRF" rsl.error.0000 || { report_rsl; exit 51; }
 ls -lh wrfout_d01_* wrfrst_d01_* wrfbdy_d01 | tee /work/wrf-files.txt
 '
 

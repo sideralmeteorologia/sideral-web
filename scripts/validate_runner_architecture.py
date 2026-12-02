@@ -13,6 +13,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 BASE = ROOT / "runners" / "pilot_rebuild"
+RUNNERS = ROOT / "runners"
 
 PROFILES = {
     "cbr4": ("cbr-wrf-4km-icon.yml", 42, 4, 4000, 401, 501, 20),

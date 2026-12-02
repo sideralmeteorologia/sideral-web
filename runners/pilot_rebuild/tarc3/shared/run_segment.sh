@@ -35,6 +35,9 @@ export WRF_SCHEDULED_CYCLE
 INPUT="$ROOT/$PRODUCT_ID"_restart_input
 RUN_ENV="$ROOT/$PRODUCT_ID-run.env"
 export RUN_ENV_PATH="$RUN_ENV"
+# Regional ICON GRIBs written by the cold start and reused by every restart.
+# The workflow points restarts at the downloaded copy of the cold-start cache.
+export ICON_CACHE_DIR="${ICON_CACHE_DIR:-$ROOT/${PRODUCT_ID}_icon_cache}"
 NAMELIST_NAME="$PRODUCT_ID-namelist.input"
 BOUNDARY_NAME="$PRODUCT_ID-boundary-$WRF_TARGET_RESOLUTION_KM"km-wrfbdy_d01
 POST_INPUT=""

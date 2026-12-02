@@ -63,6 +63,20 @@ jobs:
           github-token: ${{ github.token }}
           run-id: "${{ inputs.artifact_run_id != '0' && inputs.artifact_run_id || github.run_id }}"
 
+      - name: Restore cold-start ICON regional cache
+        # Restarts reuse the ICON steps fetched by the cold start instead of
+        # asking DWD for a source run that may already have been withdrawn.
+        # Missing cache (runs started before this change) falls back to DWD.
+        if: ${{ !inputs.cold_start }}
+        id: icon_cache
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-${{ inputs.product_id }}-icon-cache-${{ inputs.artifact_run_id != '0' && inputs.artifact_run_id || github.run_id }}
+          path: ${{ runner.temp }}/icon-cache
+          github-token: ${{ github.token }}
+          run-id: "${{ inputs.artifact_run_id != '0' && inputs.artifact_run_id || github.run_id }}"
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -110,6 +124,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$COLD_START_FLAG" == "0" && "${{ steps.icon_cache.outcome }}" == "success" ]]; then
+            export ICON_CACHE_DIR="$RUNNER_TEMP/icon-cache"
+          else
+            [[ "$COLD_START_FLAG" == "1" ]] || echo "::warning::Cache ICON do cold start indisponível; restart usará o DWD diretamente"
+          fi
           bash "runners/pilot_rebuild/$WRF_PRODUCT_ID/shared/run_segment.sh" \
             "$SEGMENT_START_HOUR" "$SEGMENT_END_HOUR" "$SEGMENT_INDEX" "$COLD_START_FLAG"
 
@@ -124,6 +143,15 @@ jobs:
         with:
           name: wrf-${{ inputs.product_id }}-checkpoint-${{ inputs.end_hour }}-${{ github.run_id }}
           path: ${{ inputs.product_id }}-checkpoint-f${{ inputs.end_hour }}.tar
+          if-no-files-found: error
+          retention-days: 2
+
+      - name: Upload cold-start ICON regional cache
+        if: ${{ inputs.cold_start }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-${{ inputs.product_id }}-icon-cache-${{ github.run_id }}
+          path: ${{ inputs.product_id }}_icon_cache/
           if-no-files-found: error
           retention-days: 2
 
