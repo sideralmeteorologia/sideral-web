@@ -101,13 +101,26 @@ cp -f "$WORK/run"/rsl.error.* "$OUTPUT/" 2>/dev/null || true
 cp -f "$WORK/run"/rsl.out.* "$OUTPUT/" 2>/dev/null || true
 cp -f "$WORK/run/namelist.input" "$OUTPUT/namelist.restart.input" 2>/dev/null || true
 
+# WRF (RSL_LITE) writes CFL warnings and fatal errors to rsl.error.NNNN of the
+# rank that hit them, not to mpirun stdout; print every rank on failure.
+report_rsl_failure() {
+  local f
+  for f in "$WORK/run"/rsl.error.*; do
+    [[ -f "$f" ]] || continue
+    echo "===== $(basename "$f"): $(grep -ci 'cfl' "$f" || true) linhas com CFL =====" >&2
+    grep -iE 'cfl|fatal|error|nan|sigsegv|forrtl' "$f" | head -n 40 >&2 || true
+    tail -n 40 "$f" >&2 || true
+  done
+}
+
 if (( STATUS != 0 )); then
   echo "WRF $WRF_PRODUCT_ID restart F$START_H-F$END_H falhou: $STATUS" >&2
   tail -n 240 "$WORK/run/rsl.out.restart" >&2 || true
+  report_rsl_failure
   exit "$STATUS"
 fi
 
-grep -q "SUCCESS COMPLETE WRF" "$WORK/run/rsl.error.0000" || { echo "WRF restart terminou sem SUCCESS COMPLETE WRF" >&2; tail -n 240 "$WORK/run/rsl.error.0000" >&2 || true; exit 43; }
+grep -q "SUCCESS COMPLETE WRF" "$WORK/run/rsl.error.0000" || { echo "WRF restart terminou sem SUCCESS COMPLETE WRF" >&2; report_rsl_failure; exit 43; }
 EXPECTED_NEXT_RST="$(cat "$WORK/run/.expected_next_restart")"
 test -s "$WORK/run/$EXPECTED_NEXT_RST" || { echo "Restart de saida esperado ausente: $EXPECTED_NEXT_RST" >&2; ls -lh "$WORK/run"/wrfrst_d01_* >&2 || true; exit 44; }
 OUT_COUNT="$(find "$WORK/run" -maxdepth 1 -type f -name 'wrfout_d01_*' -size +0c | wc -l)"

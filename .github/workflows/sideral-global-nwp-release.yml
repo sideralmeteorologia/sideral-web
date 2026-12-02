@@ -31,7 +31,10 @@ jobs:
       group: sideral-global-nwp-collect-${{ github.ref }}-${{ matrix.model }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
-    timeout-minutes: 480
+    # GitHub-hosted jobs are killed at 6 h whatever timeout-minutes says; a
+    # value above 360 let the platform kill the job before the always() steps
+    # below could save partial data (runs #14/#15: gfs, icon_dwd, cmc_gdps).
+    timeout-minutes: 355
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -475,7 +478,9 @@ jobs:
 
       - name: Coletar todas as variáveis/níveis e validades publicadas
         id: collect
-        timeout-minutes: 480
+        # Leave ~55 min inside the 6 h job limit for setup and for the
+        # always() status/upload steps, so partial leads are still published.
+        timeout-minutes: 300
         env:
           MODEL_KEY: ${{ matrix.model }}
           RUN_DATE: ${{ inputs.run_date }}
@@ -637,7 +642,7 @@ jobs:
     if: ${{ always() && !cancelled() }}
     needs: [collect]
     runs-on: ubuntu-24.04
-    timeout-minutes: 480
+    timeout-minutes: 355
     permissions:
       contents: write
       actions: read
@@ -836,6 +841,43 @@ jobs:
           # needed after release-assets has been prepared and validated.
           rm -rf release-input
           df -h "$RUNNER_TEMP" .
+
+      - name: Recusar publicação sem dados e verificar espaço em disco
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, shutil, struct
+          from pathlib import Path
+          # publish_release.py always writes catalog.json/run-report.json, even
+          # with zero models; publishing that would replace the "latest" Release
+          # with an empty catalog. Fail instead and keep the previous data online.
+          report = json.loads(Path("release-assets/run-report.json").read_text(encoding="utf-8"))
+          if not report.get("has_regional_data"):
+              raise SystemExit("::error::Nenhum modelo produziu dados regionais; a Release anterior foi preservada.")
+          # The shared publisher writes a .json twin for every .json.gz and a
+          # full copy of every file before upload. Estimate that need up front.
+          compressed = expanded = 0
+          for path in Path("release-assets").rglob("*"):
+              if not path.is_file():
+                  continue
+              size = path.stat().st_size
+              compressed += size
+              if path.name.endswith(".json.gz") and size >= 4:
+                  with path.open("rb") as stream:
+                      stream.seek(-4, os.SEEK_END)
+                      expanded += struct.unpack("<I", stream.read(4))[0]  # gzip ISIZE (mod 4 GiB)
+          need = expanded + (compressed + expanded)
+          free = shutil.disk_usage(os.environ["RUNNER_TEMP"]).free
+          gib = 1024 ** 3
+          print(f"Produtos comprimidos: {compressed/gib:.2f} GiB; gêmeos .json: {expanded/gib:.2f} GiB; "
+                f"necessário estimado: {need/gib:.2f} GiB; livre: {free/gib:.2f} GiB")
+          if need > free * 0.9:
+              raise SystemExit(
+                  f"::error::Volume do Global NWP ({need/gib:.1f} GiB estimados) não cabe no runner "
+                  f"({free/gib:.1f} GiB livres). Publicação abortada antes de alterar Releases/branches."
+              )
+          PY
 
       - name: Publicar JSONs Global NWP em GitHub Release e espelho raw (direto no workflow)
         env:

@@ -34,8 +34,59 @@ ICON_VALIDATE_END_HOUR="${WRF_ICON_VALIDATE_END_HOUR:-$SOURCE_END_HOUR}"
   exit 2
 }
 
+# The cold start downloads and regrids every ICON step of the forecast once and
+# stores the small regional GRIBs in ICON_CACHE_DIR. Restart segments reuse that
+# cache instead of contacting DWD hours later, when the pinned source run may no
+# longer be published (all failed restarts of 2026-12-01 died in the same
+# wall-clock window, at different segments, before reaching WPS).
+ICON_CACHE_DIR="${ICON_CACHE_DIR:-}"
+ICON_CACHE_MANIFEST="${ICON_CACHE_DIR:+$ICON_CACHE_DIR/icon-cache.env}"
+CACHE_HIT=0
+if [[ "${WRF_BOUNDARY_ONLY:-0}" == "1" && -n "$ICON_CACHE_DIR" && -s "${ICON_CACHE_MANIFEST:-/nonexistent}" && -n "${ICON_SOURCE_DATE:-}" ]]; then
+  CACHE_SOURCE_DATE="$(sed -n 's/^ICON_SOURCE_DATE=//p' "$ICON_CACHE_MANIFEST")"
+  CACHE_SOURCE_CYCLE="$(sed -n 's/^ICON_SOURCE_CYCLE=//p' "$ICON_CACHE_MANIFEST")"
+  CACHE_OFFSET_HOURS="$(sed -n 's/^ICON_OFFSET_HOURS=//p' "$ICON_CACHE_MANIFEST")"
+  if [[ "$CACHE_SOURCE_DATE" == "$ICON_SOURCE_DATE" && "$CACHE_SOURCE_CYCLE" == "$ICON_SOURCE_CYCLE" && "$CACHE_OFFSET_HOURS" == "${ICON_OFFSET_HOURS:-}" ]]; then
+    CACHE_HIT=1
+    for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
+      printf -v FH "%03d" "$H"
+      EXPECTED_SHA="$(sed -n "s/^SHA256_F${FH}=//p" "$ICON_CACHE_MANIFEST")"
+      CACHED="$ICON_CACHE_DIR/icon_f${FH}.grib2"
+      if [[ -z "$EXPECTED_SHA" || ! -s "$CACHED" ]] || [[ "$(sha256sum "$CACHED" | cut -d' ' -f1)" != "$EXPECTED_SHA" ]]; then
+        echo "Cache ICON sem F$FH válido; usando download pinado do DWD" >&2
+        CACHE_HIT=0
+        break
+      fi
+    done
+  else
+    echo "Cache ICON pertence a outra rodada ($CACHE_SOURCE_DATE$CACHE_SOURCE_CYCLE+$CACHE_OFFSET_HOURS); ignorado" >&2
+  fi
+fi
+
 # Keep source run and offset immutable across every 3-hour segment.
-if [[ "${WRF2_TOMORROW:-0}" == "1" ]]; then
+if [[ "$CACHE_HIT" == "1" ]]; then
+  # Same consistency contract as the pinned paths below, without a DWD probe.
+  TARGET_DATE="${FORCE_RUN_DATE:-${RUN_DATE:-}}"
+  TARGET_CYCLE="$(printf '%02d' "$((10#${FORCE_RUN_CYCLE:-${RUN_CYCLE:-0}}))")"
+  if [[ "${WRF2_TOMORROW:-0}" == "1" ]]; then
+    EXPECTED_SOURCE="$(date -u -d "$TARGET_DATE $TARGET_CYCLE:00 UTC -$ICON_OFFSET_HOURS hours" +%Y%m%d%H)"
+    [[ "$ICON_OFFSET_HOURS" =~ ^(24|30|36|42|48|54|60|66)$ && "$EXPECTED_SOURCE" == "${ICON_SOURCE_DATE}${ICON_SOURCE_CYCLE}" ]] || {
+      echo "Checkpoint WRF2 inconsistente com o cache ICON: alvo=$TARGET_DATE$TARGET_CYCLE fonte=$ICON_SOURCE_DATE$ICON_SOURCE_CYCLE offset=$ICON_OFFSET_HOURS" >&2
+      exit 22
+    }
+  else
+    [[ "$ICON_OFFSET_HOURS" == "0" && "$ICON_SOURCE_DATE" == "$TARGET_DATE" && "$ICON_SOURCE_CYCLE" == "$TARGET_CYCLE" ]] || {
+      echo "Checkpoint WRF inconsistente com o cache ICON: fixada=$ICON_SOURCE_DATE$ICON_SOURCE_CYCLE alvo=$TARGET_DATE$TARGET_CYCLE" >&2
+      exit 22
+    }
+  fi
+  RUN_DATE="$TARGET_DATE"
+  RUN_CYCLE="$TARGET_CYCLE"
+  ICON_OFFSET="$ICON_OFFSET_HOURS"
+  printf 'RUN_DATE=%s\nRUN_CYCLE=%s\nSOURCE_MODEL=icon\nWRF2_TOMORROW=%s\nICON_SOURCE_DATE=%s\nICON_SOURCE_CYCLE=%s\nICON_OFFSET_HOURS=%s\n' \
+    "$RUN_DATE" "$RUN_CYCLE" "${WRF2_TOMORROW:-0}" "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET_HOURS" > "$ROOT/$WRF_PRODUCT_ID-icon-run.env"
+  echo "ICON $WRF_PRODUCT_ID: usando cache da rodada fixada $ICON_SOURCE_DATE $ICON_SOURCE_CYCLE Z para F$WRF_START_HOUR-F$SOURCE_END_HOUR"
+elif [[ "${WRF2_TOMORROW:-0}" == "1" ]]; then
   TARGET_DATE="${FORCE_RUN_DATE:-${RUN_DATE:-}}"
   TARGET_CYCLE="$(printf '%02d' "$((10#${FORCE_RUN_CYCLE:-${RUN_CYCLE:-0}}))")"
   [[ "$TARGET_DATE" =~ ^[0-9]{8}$ && "$TARGET_CYCLE" =~ ^(00|06|12|18)$ ]] || {
@@ -133,30 +184,15 @@ echo "ICON $WRF_PRODUCT_ID selecionado: fonte $ICON_SOURCE_DATE $ICON_SOURCE_CYC
 rm -rf "$RAW_DIR" "$REG_DIR" "$REGRID_DIR"
 mkdir -p "$RAW_DIR" "$REG_DIR" "$REGRID_DIR"
 
-cat > "$REGRID_DIR/target_grid.txt" <<EOF
-gridtype = lonlat
-xsize = $ICON_SOURCE_XSIZE
-ysize = $ICON_SOURCE_YSIZE
-xfirst = $ICON_SOURCE_XFIRST
-xinc = $ICON_SOURCE_XINC
-yfirst = $ICON_SOURCE_YFIRST
-yinc = $ICON_SOURCE_YINC
-EOF
+# Cold start: fetch the whole validated forecast once. Restarts without a cache
+# keep the previous behaviour and fetch only their own boundary window.
+FETCH_END_HOUR="$SOURCE_END_HOUR"
+if [[ "${WRF_BOUNDARY_ONLY:-0}" == "0" && -n "$ICON_CACHE_DIR" ]]; then
+  FETCH_END_HOUR="$ICON_VALIDATE_END_HOUR"
+fi
 
-docker pull "$ICON_REGRID_IMAGE"
-docker run --rm --user "$HOST_UID:$HOST_UID" -v "$REGRID_DIR:/work" "$ICON_REGRID_IMAGE" cdo gennn,/work/target_grid.txt /data/grids/icon/icon_grid.nc /work/icon_weights.nc
-
-echo "ICON $WRF_PRODUCT_ID: baixando atomicamente todos os passos antes do WPS"
-for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
-  printf -v FH "%03d" "$H"
-  RAW="$RAW_DIR/icon_f${FH}_raw.grib2"
-  SOURCE_H=$((H+ICON_OFFSET))
-  python3 "$RUNNER_DIR/icon/fetch_icon_wrf_step.py" --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --step "$SOURCE_H" --output "$RAW"
-  test -s "$RAW" || { echo "GRIB ICON F$FH ausente após download" >&2; exit 22; }
-done
-
-echo "ICON $WRF_PRODUCT_ID: todos os passos brutos baixados; iniciando conversão/regradeamento"
-for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
+fetch_and_regrid_step() {
+  local H="$1" FH RAW SIMPLE OUT FI HGT0 HGT CHECK COUNT SOURCE_H
   printf -v FH "%03d" "$H"
   RAW="$RAW_DIR/icon_f${FH}_raw.grib2"
   SIMPLE="$RAW_DIR/icon_f${FH}_simple.grib2"
@@ -165,6 +201,10 @@ for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
   HGT0="$RAW_DIR/icon_f${FH}_hgt0.grib2"
   HGT="$RAW_DIR/icon_f${FH}_hgt.grib2"
   CHECK="$RAW_DIR/icon_f${FH}_hgt_check.grib2"
+  SOURCE_H=$((H+ICON_OFFSET))
+
+  python3 "$RUNNER_DIR/icon/fetch_icon_wrf_step.py" --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --step "$SOURCE_H" --output "$RAW"
+  test -s "$RAW" || { echo "GRIB ICON F$FH ausente após download" >&2; exit 22; }
 
   grib_set -r -s packingType=grid_simple "$RAW" "$SIMPLE"
   docker run --rm --user "$HOST_UID:$HOST_UID" \
@@ -183,13 +223,65 @@ for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
   COUNT=0
   [[ -s "$CHECK" ]] && COUNT=$(grib_count "$CHECK")
   test "$COUNT" -ge 10 || { echo "Poucos niveis HGT no ICON F$FH: $COUNT" >&2; exit 24; }
-  rm -f "$SIMPLE" "$FI" "$HGT0" "$HGT" "$CHECK"
+  # Global raw fields are large; drop them as soon as the regional file exists.
+  rm -f "$RAW" "$SIMPLE" "$FI" "$HGT0" "$HGT" "$CHECK"
+}
+
+if [[ "$CACHE_HIT" == "1" ]]; then
+  for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
+    printf -v FH "%03d" "$H"
+    cp -f "$ICON_CACHE_DIR/icon_f${FH}.grib2" "$REG_DIR/icon_f${FH}.grib2"
+  done
+else
+  cat > "$REGRID_DIR/target_grid.txt" <<EOF
+gridtype = lonlat
+xsize = $ICON_SOURCE_XSIZE
+ysize = $ICON_SOURCE_YSIZE
+xfirst = $ICON_SOURCE_XFIRST
+xinc = $ICON_SOURCE_XINC
+yfirst = $ICON_SOURCE_YFIRST
+yinc = $ICON_SOURCE_YINC
+EOF
+
+  docker pull "$ICON_REGRID_IMAGE"
+  docker run --rm --user "$HOST_UID:$HOST_UID" -v "$REGRID_DIR:/work" "$ICON_REGRID_IMAGE" cdo gennn,/work/target_grid.txt /data/grids/icon/icon_grid.nc /work/icon_weights.nc
+
+  # Nothing reaches WPS until every step of FETCH_END_HOUR is present and valid.
+  echo "ICON $WRF_PRODUCT_ID: baixando e regradeando F$WRF_START_HOUR-F$FETCH_END_HOUR antes do WPS"
+  for H in $(seq "$WRF_START_HOUR" 3 "$FETCH_END_HOUR"); do
+    fetch_and_regrid_step "$H"
+  done
+
+  if [[ "${WRF_BOUNDARY_ONLY:-0}" == "0" && -n "$ICON_CACHE_DIR" ]]; then
+    rm -rf "$ICON_CACHE_DIR"
+    mkdir -p "$ICON_CACHE_DIR"
+    {
+      printf 'ICON_SOURCE_DATE=%s\nICON_SOURCE_CYCLE=%s\nICON_OFFSET_HOURS=%s\n' "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET"
+      for H in $(seq "$WRF_START_HOUR" 3 "$FETCH_END_HOUR"); do
+        printf -v FH "%03d" "$H"
+        cp -f "$REG_DIR/icon_f${FH}.grib2" "$ICON_CACHE_DIR/icon_f${FH}.grib2"
+        printf 'SHA256_F%s=%s\n' "$FH" "$(sha256sum "$ICON_CACHE_DIR/icon_f${FH}.grib2" | cut -d' ' -f1)"
+      done
+    } > "$ICON_CACHE_MANIFEST.tmp"
+    mv -f "$ICON_CACHE_MANIFEST.tmp" "$ICON_CACHE_MANIFEST"
+    echo "ICON $WRF_PRODUCT_ID: cache regional F$WRF_START_HOUR-F$FETCH_END_HOUR gravado ($(du -sh "$ICON_CACHE_DIR" | cut -f1))"
+  fi
+fi
+
+# WPS receives only the steps of this segment's boundary window.
+WINDOW_DIR="$REG_DIR/window"
+rm -rf "$WINDOW_DIR"
+mkdir -p "$WINDOW_DIR"
+for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
+  printf -v FH "%03d" "$H"
+  test -s "$REG_DIR/icon_f${FH}.grib2" || { echo "GRIB regional ICON F$FH ausente para o WPS" >&2; exit 22; }
+  ln -f "$REG_DIR/icon_f${FH}.grib2" "$WINDOW_DIR/icon_f${FH}.grib2"
 done
 
 export SOURCE_MODEL=icon RUN_DATE RUN_CYCLE WRF_START_HOUR WRF_END_HOUR WRF_BOUNDARY_END_HOUR="$SOURCE_END_HOUR"
 export WRF_HISTORY_INTERVAL_MINUTES="${WRF_HISTORY_INTERVAL_MINUTES:-60}"
 export WRF_DX_METERS="${WRF_DX_METERS:-4000}" WRF_DY_METERS="${WRF_DY_METERS:-4000}" WRF_E_WE="${WRF_E_WE:-271}" WRF_E_SN="${WRF_E_SN:-335}" WRF_TIME_STEP="${WRF_TIME_STEP:-24}"
 export WRF_REF_LAT="${WRF_REF_LAT:--28.0}" WRF_REF_LON="${WRF_REF_LON:--53.5}" WRF_STAND_LON="${WRF_STAND_LON:--53.5}"
-export SOURCE_DIR="$REG_DIR"
+export SOURCE_DIR="$WINDOW_DIR"
 export SOURCE_VTABLE="$RUNNER_DIR/icon/Vtable.ICONp"
 bash "$RUNNER_DIR/shared/run_wrf_with_source.sh"

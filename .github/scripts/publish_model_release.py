@@ -11,9 +11,11 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -33,6 +35,15 @@ DATA_SUFFIXES = {
     ".grb", ".grb2", ".csv", ".parquet", ".zip", ".gz", ".tar", ".png",
     ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bin", ".dat",
 }
+# Every network operation below (git push, gh release *, raw CDN checks) used to
+# run exactly once; a single transient 5xx/timeout among hundreds of calls
+# failed the whole publication. Retry with linear backoff.
+NETWORK_ATTEMPTS = 4
+NETWORK_BACKOFF_SECONDS = 15
+# raw.githubusercontent.com can answer 404 for a few minutes after a branch is
+# first pushed or force-pushed; keep checking before declaring a failure.
+RAW_CHECK_ATTEMPTS = 8
+RAW_CHECK_BACKOFF_SECONDS = 20
 FINAL_ARTIFACT_MARKERS = (
     "wrf-final-", "sideral-global-nwp-", "sideral-multimodels-",
 )
@@ -99,6 +110,45 @@ def command(args: list[str], capture: bool = False) -> subprocess.CompletedProce
         stdout=subprocess.PIPE if capture else None,
         stderr=subprocess.PIPE if capture else None,
     )
+
+
+def command_retry(args: list[str], attempts: int | None = None) -> None:
+    """Run an idempotent network command, retrying transient failures."""
+    total = attempts or NETWORK_ATTEMPTS
+    for attempt in range(1, total + 1):
+        try:
+            command(args)
+            return
+        except subprocess.CalledProcessError as exc:
+            if attempt == total:
+                raise
+            delay = NETWORK_BACKOFF_SECONDS * attempt
+            print(
+                f"::warning::{' '.join(args[:3])} falhou (exit {exc.returncode}); "
+                f"tentativa {attempt}/{total}, nova tentativa em {delay}s",
+                flush=True,
+            )
+            time.sleep(delay)
+
+
+def fetch_raw(url: str, headers: dict[str, str]) -> tuple[int, str, bytes]:
+    """GET a raw.githubusercontent.com URL, waiting out CDN propagation."""
+    last: Exception | None = None
+    for attempt in range(1, RAW_CHECK_ATTEMPTS + 1):
+        try:
+            with urlopen(Request(url, headers=headers, method="GET"), timeout=60) as response:
+                return (
+                    response.status,
+                    response.headers.get("Access-Control-Allow-Origin", ""),
+                    response.read(),
+                )
+        except (HTTPError, URLError, TimeoutError) as exc:
+            last = exc
+            if attempt < RAW_CHECK_ATTEMPTS:
+                delay = RAW_CHECK_BACKOFF_SECONDS * attempt
+                print(f"Raw ainda indisponível ({exc}); nova verificação em {delay}s: {url}", flush=True)
+                time.sleep(delay)
+    raise RuntimeError(f"raw.githubusercontent.com não serviu {url}: {last}")
 
 
 def ignored(rel: Path) -> bool:
@@ -239,29 +289,25 @@ def publish_raw_branch(repo: str, branch: str, asset_paths: list[Path],
     command(["git", "-C", str(stage), "add", "-A"])
     command(["git", "-C", str(stage), "commit", "-m", f"Publish latest {manifest['productId']} raw shard"])
     command(["git", "-C", str(stage), "remote", "add", "origin", f"https://github.com/{repo}.git"])
-    command(["git", "-C", str(stage), "push", "--force", "origin", f"HEAD:refs/heads/{branch}"])
+    command_retry(["git", "-C", str(stage), "push", "--force", "origin", f"HEAD:refs/heads/{branch}"])
 
     manifest_url = f"https://raw.githubusercontent.com/{repo}/{branch}/manifest.json"
-    request = Request(
+    status, cors, body = fetch_raw(
         manifest_url,
-        headers={"Origin": "https://sideral-browser-check.example", "Cache-Control": "no-cache"},
-        method="GET",
+        {"Origin": "https://sideral-browser-check.example", "Cache-Control": "no-cache"},
     )
-    with urlopen(request, timeout=60) as response:
-        body = response.read()
-        cors = response.headers.get("Access-Control-Allow-Origin", "")
-        if response.status != 200:
-            raise RuntimeError(f"Raw manifest returned HTTP {response.status} for {branch}")
-        if cors != "*":
-            raise RuntimeError(f"raw.githubusercontent.com CORS header is not '*': {cors!r}")
-        check = json.loads(body.decode("utf-8"))
-        if check.get("productId") != manifest["productId"]:
-            raise RuntimeError(f"Downloaded raw manifest has a different productId in {branch}")
+    if status != 200:
+        raise RuntimeError(f"Raw manifest returned HTTP {status} for {branch}")
+    if cors != "*":
+        raise RuntimeError(f"raw.githubusercontent.com CORS header is not '*': {cors!r}")
+    check = json.loads(body.decode("utf-8"))
+    if check.get("productId") != manifest["productId"]:
+        raise RuntimeError(f"Downloaded raw manifest has a different productId in {branch}")
     if asset_paths:
         asset_url = f"https://raw.githubusercontent.com/{repo}/{branch}/assets/{quote(asset_paths[0].name)}"
-        with urlopen(Request(asset_url, headers={"Origin": "https://sideral-browser-check.example"}), timeout=60) as response:
-            if response.status != 200 or response.headers.get("Access-Control-Allow-Origin", "") != "*":
-                raise RuntimeError(f"Raw asset CORS/HTTP verification failed: {asset_url}")
+        status, cors, _ = fetch_raw(asset_url, {"Origin": "https://sideral-browser-check.example"})
+        if status != 200 or cors != "*":
+            raise RuntimeError(f"Raw asset CORS/HTTP verification failed: {asset_url}")
     return manifest_url
 
 
@@ -279,35 +325,48 @@ def existing_release_assets(repo: str, tag: str) -> list[str] | None:
 
 def publish_release(repo: str, tag: str, title: str, notes_path: Path,
                     asset_paths: list[Path], commit_sha: str) -> None:
-    old_assets = existing_release_assets(repo, tag)
-    if old_assets is None:
-        command([
-            "gh", "release", "create", tag, "--repo", repo, "--title", title,
-            "--notes-file", str(notes_path), "--prerelease",
-            # Target the current default branch, not the older forecast commit.
-            # GitHub's release API rejects GITHUB_TOKEN when target_commitish
-            # differs from default branch because the target commit changes
-            # .github/workflows; the source forecast SHA remains in manifest.workflow.commit.
-            "--target", "main",
-        ])
-    else:
-        keep = {path.name for path in asset_paths}
-        for old_name in old_assets:
-            if old_name not in keep:
-                command(["gh", "release", "delete-asset", tag, old_name, "--repo", repo, "--yes"])
-        command([
-            "gh", "release", "edit", tag, "--repo", repo, "--title", title,
-            "--notes-file", str(notes_path), "--prerelease",
-        ])
-
     if not asset_paths:
         raise RuntimeError("No data assets prepared for Release.")
+    old_assets = None
+    for attempt in range(1, NETWORK_ATTEMPTS + 1):
+        # Re-check on every attempt: a create whose response was lost may
+        # already have produced the Release, and a second create would fail.
+        old_assets = existing_release_assets(repo, tag)
+        try:
+            if old_assets is None:
+                command([
+                    "gh", "release", "create", tag, "--repo", repo, "--title", title,
+                    "--notes-file", str(notes_path), "--prerelease",
+                    # Target the current default branch, not the older forecast commit.
+                    # GitHub's release API rejects GITHUB_TOKEN when target_commitish
+                    # differs from default branch because the target commit changes
+                    # .github/workflows; the source forecast SHA remains in manifest.workflow.commit.
+                    "--target", "main",
+                ])
+                old_assets = []
+            else:
+                command([
+                    "gh", "release", "edit", tag, "--repo", repo, "--title", title,
+                    "--notes-file", str(notes_path), "--prerelease",
+                ])
+            break
+        except subprocess.CalledProcessError:
+            if attempt == NETWORK_ATTEMPTS:
+                raise
+            time.sleep(NETWORK_BACKOFF_SECONDS * attempt)
+
+    # Upload (with --clobber, so retries are idempotent) BEFORE deleting stale
+    # assets: a failed upload must not leave a Release without its old data.
     for start in range(0, len(asset_paths), 40):
-        command([
+        command_retry([
             "gh", "release", "upload", tag,
             *[str(path) for path in asset_paths[start:start + 40]],
             "--repo", repo, "--clobber",
         ])
+    keep = {path.name for path in asset_paths}
+    for old_name in old_assets or []:
+        if old_name not in keep:
+            command_retry(["gh", "release", "delete-asset", tag, old_name, "--repo", repo, "--yes"])
 
 
 def central_supported(path: str, name: str) -> bool:
