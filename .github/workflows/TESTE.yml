@@ -189,7 +189,7 @@ jobs:
               chosen=mod.collect(root)
               assert {name for _,name in chosen}=={"products/metadata.json","products/frame_000.npz"}
           assert mod.product_key(".github/workflows/sideral-global-nwp-release.yml","Global NWP")=="global-nwp"
-          assert mod.product_key(".github/workflows/SIDERAL_MULTIMODELS_05_ICON_HORIZON_FIX (1).yml","Multimodels")=="multimodels-05"
+          assert mod.product_key(".github/workflows/SIDERAL_MULTIMODELS_05_ICON_HORIZON_FIX (1).yml","Multimodels")=="multimodels-025"
           print("Release publisher validated for all WRF products and both other data producers.")
           PY
       - name: Validate pilot-clone portable checkpoint TAR
