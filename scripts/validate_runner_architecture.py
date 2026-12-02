@@ -194,9 +194,19 @@ def validate_runner(product_id: str, base_profile: str, variant: str) -> list[st
         if marker not in post:
             errors.append(f"{product_id}: pós-processador sem {marker}")
     segment = (root / "shared" / "run_segment.sh").read_text(encoding="utf-8")
-    for marker in ("run_icon_wrf.sh", "run_restart_segment.sh", "artifact_bundle.py", "postprocess.py"):
+    for marker in ("run_icon_wrf.sh", "run_restart_segment.sh", "artifact_bundle.py", "postprocess.py",
+                   "WRF_ICON_VALIDATE_END_HOUR", "ICON_SOURCE_DATE=%s", "ICON_SOURCE_CYCLE=%s",
+                   "ICON_OFFSET_HOURS=%s"):
         if marker not in segment:
-            errors.append(f"{product_id}: orquestrador sem {marker}")
+            errors.append(f"{product_id}: orquestrador/checkpoint sem {marker}")
+
+    icon_runner = (root / "icon" / "run_icon_wrf.sh").read_text(encoding="utf-8")
+    for marker in ("WRF_ICON_VALIDATE_END_HOUR", "ICON_SOURCE_DATE", "ICON_SOURCE_CYCLE",
+                   "ICON_OFFSET_HOURS", '--date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE"',
+                   '--end-hour "$((ICON_VALIDATE_END_HOUR+SOURCE_OFFSET))"',
+                   "--allow-fallback"):
+        if marker not in icon_runner:
+            errors.append(f"{product_id}: seleção/lock de rodada ICON sem {marker}")
     return errors
 
 def main() -> int:

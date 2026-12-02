@@ -27,57 +27,107 @@ SOURCE_END_HOUR="${WRF_BOUNDARY_END_HOUR:-$WRF_END_HOUR}"
   exit 2
 }
 
-# WRF2: keep the requested valid time tomorrow, but select the newest complete ICON source cycle.
-# Each candidate is checked for every boundary field and forecast step needed by the WRF2 window.
+# The cold start validates the whole forecast; restarts validate their next boundary only.
+ICON_VALIDATE_END_HOUR="${WRF_ICON_VALIDATE_END_HOUR:-$SOURCE_END_HOUR}"
+(( ICON_VALIDATE_END_HOUR >= SOURCE_END_HOUR && ICON_VALIDATE_END_HOUR <= WRF_FORECAST_HOURS && ICON_VALIDATE_END_HOUR % 3 == 0 )) || {
+  echo "Horizonte de validação ICON inválido: F$ICON_VALIDATE_END_HOUR (LBC F$SOURCE_END_HOUR)" >&2
+  exit 2
+}
+
+# Keep source run and offset immutable across every 3-hour segment.
 if [[ "${WRF2_TOMORROW:-0}" == "1" ]]; then
   TARGET_DATE="${FORCE_RUN_DATE:-${RUN_DATE:-}}"
   TARGET_CYCLE="$(printf '%02d' "$((10#${FORCE_RUN_CYCLE:-${RUN_CYCLE:-0}}))")"
   [[ "$TARGET_DATE" =~ ^[0-9]{8}$ && "$TARGET_CYCLE" =~ ^(00|06|12|18)$ ]] || {
-    echo "WRF2 $WRF_PRODUCT_ID: data/ciclo alvo de amanha invalidos: $TARGET_DATE $TARGET_CYCLE" >&2; exit 21;
+    echo "WRF2 $WRF_PRODUCT_ID: data/ciclo alvo de amanhã inválidos: $TARGET_DATE $TARGET_CYCLE" >&2
+    exit 21
   }
-
   SELECTION_ENV="$ROOT/$WRF_PRODUCT_ID-icon-source-run.env"
   SELECTED_ICON=0
-  for SOURCE_OFFSET in 24 30 36 42 48 54 60 66; do
-    SOURCE_BASE="$(date -u -d "${TARGET_DATE} ${TARGET_CYCLE}:00 UTC -${SOURCE_OFFSET} hours" +%Y%m%d%H)"
-    ICON_SOURCE_DATE="${SOURCE_BASE:0:8}"
-    ICON_SOURCE_CYCLE="${SOURCE_BASE:8:2}"
-    echo "WRF2 $WRF_PRODUCT_ID: verificando ICON fonte ${ICON_SOURCE_DATE} ${ICON_SOURCE_CYCLE}Z; offset=${SOURCE_OFFSET}h"
-    if python3 "$RUNNER_DIR/icon/select_icon_run.py" \
-      --start-hour "$((WRF_START_HOUR+SOURCE_OFFSET))" \
-      --end-hour "$((SOURCE_END_HOUR+SOURCE_OFFSET))" \
-      --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --output "$SELECTION_ENV"; then
-      source "$SELECTION_ENV"
-      ICON_SOURCE_DATE="$RUN_DATE"
-      ICON_SOURCE_CYCLE="$RUN_CYCLE"
-      ICON_OFFSET="$SOURCE_OFFSET"
-      SELECTED_ICON=1
-      break
-    fi
-    echo "WRF2 $WRF_PRODUCT_ID: ICON ${ICON_SOURCE_DATE} ${ICON_SOURCE_CYCLE}Z incompleto para a validade solicitada."
-  done
-
+  if [[ -n "${ICON_SOURCE_DATE:-}" || -n "${ICON_SOURCE_CYCLE:-}" || -n "${ICON_OFFSET_HOURS:-}" ]]; then
+    [[ -n "${ICON_SOURCE_DATE:-}" && -n "${ICON_SOURCE_CYCLE:-}" && -n "${ICON_OFFSET_HOURS:-}" ]] || {
+      echo "Checkpoint WRF2 contém contrato ICON parcial" >&2
+      exit 22
+    }
+    [[ "$ICON_OFFSET_HOURS" =~ ^(24|30|36|42|48|54|60|66)$ ]] || {
+      echo "Deslocamento ICON WRF2 inválido no checkpoint: $ICON_OFFSET_HOURS" >&2
+      exit 22
+    }
+    EXPECTED_SOURCE="$(date -u -d "$TARGET_DATE $TARGET_CYCLE:00 UTC -$ICON_OFFSET_HOURS hours" +%Y%m%d%H)"
+    [[ "$EXPECTED_SOURCE" == "${ICON_SOURCE_DATE}${ICON_SOURCE_CYCLE}" ]] || {
+      echo "Checkpoint WRF2 inconsistente: alvo=$TARGET_DATE$TARGET_CYCLE fonte=$ICON_SOURCE_DATE$ICON_SOURCE_CYCLE offset=$ICON_OFFSET_HOURS" >&2
+      exit 22
+    }
+    echo "WRF2 $WRF_PRODUCT_ID: mantendo ICON fonte fixada $ICON_SOURCE_DATE $ICON_SOURCE_CYCLE Z; offset=$ICON_OFFSET_HOURS h"
+    python3 "$RUNNER_DIR/icon/select_icon_run.py" \
+      --start-hour "$((WRF_START_HOUR+ICON_OFFSET_HOURS))" \
+      --end-hour "$((SOURCE_END_HOUR+ICON_OFFSET_HOURS))" \
+      --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --output "$SELECTION_ENV"
+    source "$SELECTION_ENV"
+    [[ "$RUN_DATE" == "$ICON_SOURCE_DATE" && "$RUN_CYCLE" == "$ICON_SOURCE_CYCLE" ]] || {
+      echo "Seletor ICON alterou a rodada WRF2 fixada" >&2
+      exit 23
+    }
+    ICON_OFFSET="$ICON_OFFSET_HOURS"
+    SELECTED_ICON=1
+  else
+    # On the cold start, require the chosen source run to cover the full forecast.
+    for SOURCE_OFFSET in 24 30 36 42 48 54 60 66; do
+      SOURCE_BASE="$(date -u -d "$TARGET_DATE $TARGET_CYCLE:00 UTC -$SOURCE_OFFSET hours" +%Y%m%d%H)"
+      ICON_SOURCE_DATE="${SOURCE_BASE:0:8}"
+      ICON_SOURCE_CYCLE="${SOURCE_BASE:8:2}"
+      echo "WRF2 $WRF_PRODUCT_ID: verificando ICON fonte $ICON_SOURCE_DATE $ICON_SOURCE_CYCLE Z; offset=$SOURCE_OFFSET h"
+      if python3 "$RUNNER_DIR/icon/select_icon_run.py" \
+        --start-hour "$((WRF_START_HOUR+SOURCE_OFFSET))" \
+        --end-hour "$((ICON_VALIDATE_END_HOUR+SOURCE_OFFSET))" \
+        --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --output "$SELECTION_ENV"; then
+        source "$SELECTION_ENV"
+        ICON_SOURCE_DATE="$RUN_DATE"
+        ICON_SOURCE_CYCLE="$RUN_CYCLE"
+        ICON_OFFSET="$SOURCE_OFFSET"
+        SELECTED_ICON=1
+        break
+      fi
+      echo "WRF2 $WRF_PRODUCT_ID: ICON $ICON_SOURCE_DATE $ICON_SOURCE_CYCLE Z sem cobertura completa; tentando ciclo anterior."
+    done
+  fi
   [[ "$SELECTED_ICON" == "1" ]] || {
-    echo "WRF2 $WRF_PRODUCT_ID: nenhum ciclo ICON completo encontrado para a validade $TARGET_DATE $TARGET_CYCLE; não usar dados incompletos." >&2
+    echo "WRF2 $WRF_PRODUCT_ID: nenhum ciclo ICON completo para validade $TARGET_DATE $TARGET_CYCLE" >&2
     exit 23
   }
-
   RUN_DATE="$TARGET_DATE"
   RUN_CYCLE="$TARGET_CYCLE"
+  ICON_OFFSET_HOURS="$ICON_OFFSET"
   printf 'RUN_DATE=%s\nRUN_CYCLE=%s\nSOURCE_MODEL=icon\nWRF2_TOMORROW=1\nICON_SOURCE_DATE=%s\nICON_SOURCE_CYCLE=%s\nICON_OFFSET_HOURS=%s\n' \
-    "$RUN_DATE" "$RUN_CYCLE" "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET" > "$ROOT/$WRF_PRODUCT_ID-icon-run.env"
+    "$RUN_DATE" "$RUN_CYCLE" "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET_HOURS" > "$ROOT/$WRF_PRODUCT_ID-icon-run.env"
 else
-  SELECTION_ARGS=(--start-hour "$WRF_START_HOUR" --end-hour "$SOURCE_END_HOUR" --output "$ROOT/$WRF_PRODUCT_ID-icon-run.env")
-  if [[ -n "$FORCE_RUN_DATE" && -n "$FORCE_RUN_CYCLE" ]]; then
-    # Preserve the requested cycle when complete; if its ICON fields are still
-    # publishing, fall back only to an earlier fully validated source cycle.
+  SELECTION_ENV="$ROOT/$WRF_PRODUCT_ID-icon-source-run.env"
+  SELECTION_ARGS=(--start-hour "$WRF_START_HOUR" --end-hour "$ICON_VALIDATE_END_HOUR" --output "$SELECTION_ENV")
+  if [[ -n "${ICON_SOURCE_DATE:-}" || -n "${ICON_SOURCE_CYCLE:-}" || -n "${ICON_OFFSET_HOURS:-}" ]]; then
+    [[ -n "${ICON_SOURCE_DATE:-}" && -n "${ICON_SOURCE_CYCLE:-}" && "${ICON_OFFSET_HOURS:-}" == "0" ]] || {
+      echo "Checkpoint WRF contém contrato ICON parcial/inválido" >&2
+      exit 22
+    }
+    TARGET_DATE="${FORCE_RUN_DATE:-${RUN_DATE:-}}"
+    TARGET_CYCLE="$(printf '%02d' "$((10#${FORCE_RUN_CYCLE:-${RUN_CYCLE:-0}}))")"
+    [[ "$ICON_SOURCE_DATE" == "$TARGET_DATE" && "$ICON_SOURCE_CYCLE" == "$TARGET_CYCLE" ]] || {
+      echo "Checkpoint WRF mudou a rodada-base: fixada=$ICON_SOURCE_DATE$ICON_SOURCE_CYCLE alvo=$TARGET_DATE$TARGET_CYCLE" >&2
+      exit 22
+    }
+    # Deliberately omit --allow-fallback after the first segment.
+    SELECTION_ARGS+=(--date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE")
+  elif [[ -n "${FORCE_RUN_DATE:-}" && -n "${FORCE_RUN_CYCLE:-}" ]]; then
+    # Only the cold start may fall back, before its selected cycle is checkpointed.
     SELECTION_ARGS+=(--date "$FORCE_RUN_DATE" --cycle "$FORCE_RUN_CYCLE" --allow-fallback)
   fi
   python3 "$RUNNER_DIR/icon/select_icon_run.py" "${SELECTION_ARGS[@]}"
-  source "$ROOT/$WRF_PRODUCT_ID-icon-run.env"
+  source "$SELECTION_ENV"
   ICON_SOURCE_DATE="$RUN_DATE"
   ICON_SOURCE_CYCLE="$RUN_CYCLE"
-  ICON_OFFSET=0
+  ICON_OFFSET="0"
+  ICON_OFFSET_HOURS="0"
+  printf 'RUN_DATE=%s\nRUN_CYCLE=%s\nSOURCE_MODEL=icon\nWRF2_TOMORROW=0\nICON_SOURCE_DATE=%s\nICON_SOURCE_CYCLE=%s\nICON_OFFSET_HOURS=%s\n' \
+    "$RUN_DATE" "$RUN_CYCLE" "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET_HOURS" > "$ROOT/$WRF_PRODUCT_ID-icon-run.env"
 fi
 echo "ICON $WRF_PRODUCT_ID selecionado: fonte $ICON_SOURCE_DATE $ICON_SOURCE_CYCLE Z offset=$ICON_OFFSET h; validade WRF $RUN_DATE $RUN_CYCLE Z"
 rm -rf "$RAW_DIR" "$REG_DIR" "$REGRID_DIR"
