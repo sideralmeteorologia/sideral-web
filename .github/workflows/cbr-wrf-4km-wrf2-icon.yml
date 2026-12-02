@@ -1,6 +1,9 @@
 name: SIDERAL | CBR WRF 4 km | ICON | WRF2
 
 on:
+  # Diário; escalonado entre os 16 WRF para não disparar tudo no mesmo minuto.
+  schedule:
+    - cron: "35 4 * * *"
   workflow_dispatch:
 
 permissions:
