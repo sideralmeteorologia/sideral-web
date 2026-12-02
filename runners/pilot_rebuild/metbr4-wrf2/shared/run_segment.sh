@@ -48,13 +48,24 @@ done
 prepare_source() {
   boundary_only="$1"
   export WRF_BOUNDARY_ONLY="$boundary_only"
-  bash "$RUNNER_DIR/icon/run_icon_wrf.sh"
-  if [[ -s "$ROOT/$PRODUCT_ID-icon-run.env" ]]; then
-    source "$ROOT/$PRODUCT_ID-icon-run.env"
-    export RUN_DATE RUN_CYCLE
+  if [[ "$boundary_only" == "0" ]]; then
+    # The cold start locks one ICON source that covers the complete forecast.
+    export WRF_ICON_VALIDATE_END_HOUR="$WRF_FORECAST_HOURS"
+  else
+    # Restarts validate only the boundary window they are about to consume.
+    export WRF_ICON_VALIDATE_END_HOUR="$BOUNDARY_GROUP_END"
   fi
-  printf 'RUN_DATE=%s\nRUN_CYCLE=%s\nSOURCE_MODEL=icon\nMODEL_VARIANT=%s\nWRF2_TOMORROW=%s\n' \
-    "$RUN_DATE" "$RUN_CYCLE" "$MODEL_VARIANT" "$WRF2_TOMORROW" > "$RUN_ENV"
+  bash "$RUNNER_DIR/icon/run_icon_wrf.sh"
+  test -s "$ROOT/$PRODUCT_ID-icon-run.env" || {
+    echo "Contrato da rodada ICON ausente para $PRODUCT_ID" >&2
+    exit 23
+  }
+  source "$ROOT/$PRODUCT_ID-icon-run.env"
+  : "$RUN_DATE" "$RUN_CYCLE" "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET_HOURS"
+  export RUN_DATE RUN_CYCLE ICON_SOURCE_DATE ICON_SOURCE_CYCLE ICON_OFFSET_HOURS
+  printf 'RUN_DATE=%s\nRUN_CYCLE=%s\nSOURCE_MODEL=icon\nMODEL_VARIANT=%s\nWRF2_TOMORROW=%s\nICON_SOURCE_DATE=%s\nICON_SOURCE_CYCLE=%s\nICON_OFFSET_HOURS=%s\n' \
+    "$RUN_DATE" "$RUN_CYCLE" "$MODEL_VARIANT" "$WRF2_TOMORROW" \
+    "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET_HOURS" > "$RUN_ENV"
 }
 
 BOUNDARY_GROUP_END=$((START_HOUR + 3))
@@ -94,7 +105,8 @@ PY
 else
   test -s "$INPUT/$PRODUCT_ID-run.env" || { echo "Checkpoint sem arquivo de ciclo" >&2; exit 24; }
   source "$INPUT/$PRODUCT_ID-run.env"
-  export RUN_DATE RUN_CYCLE SOURCE_MODEL
+  : "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET_HOURS"
+  export RUN_DATE RUN_CYCLE SOURCE_MODEL ICON_SOURCE_DATE ICON_SOURCE_CYCLE ICON_OFFSET_HOURS
   rm -rf "$INPUT/normalized"
   mkdir -p "$INPUT/normalized"
   RST_COUNT="$(find "$INPUT" -maxdepth 1 -type f -name "$PRODUCT_ID-restart-$START_HOUR-wrfrst_d01_*" -size +0c | wc -l)"
