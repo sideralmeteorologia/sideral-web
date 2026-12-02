@@ -49,6 +49,18 @@ FINAL_ARTIFACT_MARKERS = (
 )
 
 
+def env_flag(name: str, default: bool) -> bool:
+    value = os.environ.get(name, "").strip().lower()
+    if not value:
+        return default
+    return value not in {"0", "false", "no", "off"}
+
+
+def env_int(name: str, default: int) -> int:
+    value = os.environ.get(name, "").strip()
+    return int(value) if value else default
+
+
 def get(name: str, default: str = "") -> str:
     return os.environ.get(name, default).strip()
 
@@ -415,6 +427,7 @@ def group_release_assets(asset_paths: list[Path]) -> list[list[Path]]:
 
 
 def group_raw_assets(asset_paths: list[Path]) -> list[list[Path]]:
+    max_files = env_int("RAW_BRANCH_MAX_FILES", MAX_RAW_BRANCH_FILES)
     groups: list[list[Path]] = []
     current: list[Path] = []
     current_bytes = 0
@@ -422,7 +435,7 @@ def group_raw_assets(asset_paths: list[Path]) -> list[list[Path]]:
         size = asset.stat().st_size
         if current and (
             current_bytes + size > MAX_RAW_BRANCH_BYTES
-            or len(current) >= MAX_RAW_BRANCH_FILES
+            or len(current) >= max_files
         ):
             groups.append(current)
             current, current_bytes = [], 0
@@ -492,11 +505,21 @@ def run() -> int:
     if output.exists():
         shutil.rmtree(output)
     (output / "assets").mkdir(parents=True)
-    files = expand_json_gzip(files, output.parent / "expanded-json")
+    # Produtos com muitos arquivos (Global NWP) desligam as cópias .json: elas
+    # dobram o volume e o número de arquivos; o navegador usa DecompressionStream.
+    json_twins = env_flag("PUBLISH_JSON_TWINS", True)
+    # Cada ativo de Release é uma requisição de criação de conteúdo na API do
+    # GitHub (limite secundário ~500/hora). Com milhares de arquivos, a
+    # publicação não termina; esses produtos servem dados só pelas branches raw
+    # e a Release leva apenas o manifesto.
+    release_data = env_flag("PUBLISH_DATA_TO_RELEASE", True)
+    if json_twins:
+        files = expand_json_gzip(files, output.parent / "expanded-json")
 
     json_products = [
         logical for _, logical in files
         if Path(logical).suffix.lower() in {".json", ".geojson"}
+        or logical.lower().endswith(".json.gz")
     ]
     if not json_products:
         raise RuntimeError(
@@ -532,7 +555,7 @@ def run() -> int:
     if not release_assets:
         raise RuntimeError("No data assets prepared for Release or browser mirror.")
 
-    release_groups = group_release_assets(release_assets)
+    release_groups = group_release_assets(release_assets) if release_data else [[]]
     release_shards = [
         {
             "index": index + 1,
@@ -575,11 +598,12 @@ def run() -> int:
 
     for asset in release_assets:
         part = release_meta_by_name[asset.name]
-        shard_release = release_map[asset.name]
+        shard_release = release_map.get(asset.name)
         raw_branch = raw_branch_map[asset.name]
         raw_base = f"https://raw.githubusercontent.com/{repo}/{raw_branch}"
-        part["releaseTag"] = shard_release["tag"]
-        part["releaseUrl"] = shard_release["url"]
+        if shard_release:
+            part["releaseTag"] = shard_release["tag"]
+            part["releaseUrl"] = shard_release["url"]
         part["rawBranch"] = raw_branch
         part["url"] = f"{raw_base}/assets/{quote(asset.name)}"
 
@@ -612,9 +636,17 @@ def run() -> int:
         "files": records,
         "notes": [
             "Cada arquivo final é listado individualmente com SHA-256, tamanho, MIME type e partes.",
-            "Arquivos .json.gz são preservados e também publicados como .json sem compressão para leitura direta no navegador.",
+            (
+                "Arquivos .json.gz são preservados e também publicados como .json sem compressão para leitura direta no navegador."
+                if json_twins else
+                "Arquivos .json.gz são publicados só comprimidos; descompacte no navegador com DecompressionStream('gzip')."
+            ),
             "Arquivos grandes são divididos em partes de até 45 MiB, descritas em parts.",
-            "Os ativos são distribuídos em várias Releases quando necessário; consulte releaseShards.",
+            (
+                "Os ativos são distribuídos em várias Releases quando necessário; consulte releaseShards."
+                if release_data else
+                "Os dados ficam só nas branches raw (parts[].url); a Release contém apenas este manifesto."
+            ),
             "O espelho raw usa branches limitadas por volume; parts[].url aponta para a branch que contém cada parte.",
             "O publicador preserva os outros arquivos de dados sem modificar o conteúdo meteorológico.",
         ],
@@ -642,7 +674,10 @@ def run() -> int:
                 f"- Execução: {get('SOURCE_RUN_URL')}",
                 f"- Commit: {get('SOURCE_COMMIT_SHA')}",
                 f"- Arquivos lógicos: {len(records)}",
-                f"- Ativos nesta Release: {len(group)}",
+                f"- Ativos nesta Release: {len(group) + (1 if index == 0 else 0)}",
+                *([] if release_data else [
+                    "- Dados servidos só pelas branches raw; esta Release leva apenas o manifesto.",
+                ]),
                 f"- Manifesto para navegador: {raw_manifest_url}",
                 f"- Release principal: https://github.com/{repo}/releases/tag/{tag}",
                 f"- Releases adicionais: {len(release_groups) - 1}",
