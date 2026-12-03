@@ -482,6 +482,9 @@ _FRAME = re.compile(r"^frames/f(\d{3})\.json(?:\.gz)?$")
 
 def fetch(source: str, branch: str, path: str) -> AdapterResult | None:
     """Resposta adaptada para ``/api/data/<source>/<branch>/<path>`` ou None."""
+    from . import multimodels_adapter
+    if multimodels_adapter.handles(source, branch):
+        return multimodels_adapter.fetch(path)
     product = product_for(source, branch)
     if not product:
         return None
