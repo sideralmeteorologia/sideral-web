@@ -121,3 +121,20 @@ class GlobalManifest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HodographAdapterTests(unittest.TestCase):
+    def test_interp_heights_linear(self):
+        import numpy as np
+        from backend.v3 import release_adapter as A
+        z = np.array([[[0.0]], [[1000.0]], [[3000.0]]])
+        v = np.array([[[0.0]], [[10.0]], [[30.0]]])
+        out = A._interp_heights(z, v, [500.0, 2000.0, 9000.0])
+        self.assertAlmostEqual(out[0, 0, 0], 5.0)
+        self.assertAlmostEqual(out[1, 0, 0], 20.0)
+        self.assertTrue(np.isnan(out[2, 0, 0]))
+
+    def test_hodo_keys_not_listed_as_variables(self):
+        from backend.v3 import release_adapter as A
+        self.assertTrue(A._frame_has_hodograph({"variables": ["lat", "hodo_u_ms"]}))
+        self.assertFalse(A._frame_has_hodograph({"variables": ["lat"]}))

@@ -403,7 +403,7 @@ def wrf_metadata(product: str) -> bytes:
         ny, nx = int(shape[0]), int(shape[1])
     grid = frames[0].get("grid") or {}
     names = sorted({camel(v) for f in frames for v in (f.get("variables") or [])
-                    if v not in {"lat", "lon"} and v not in _SEVERE_DUPLICATES})
+                    if v not in {"lat", "lon"} and v not in _SEVERE_DUPLICATES and not v.startswith("hodo_")})
     names += [a for a in ("reflectivity", "precipitation", "temperature", "humidity", "windSpeed", "windDirection",
                           "mucape", "bulkShear", "waterVapor", "slpHpa", "seaLevelPressure", "surfacePressure",
                           "dewpoint2m", "lcl") if a not in names]
@@ -419,8 +419,12 @@ def wrf_metadata(product: str) -> bytes:
             "index": index, "file": name, "dataFile": name, "assetName": name,
             "forecastHour": frame["_hour"], "time": frame["_valid"], "validTime": frame["_valid"],
             "grid": {"nx": nx, "ny": ny}, "availableVariables": names,
+            "hodograph": _frame_has_hodograph(frame),
         })
     hours = [f["forecastHour"] for f in out_frames]
+    hodo_hours = [f["forecastHour"] for f in out_frames if f["hodograph"]]
+    if not hodo_hours and _has_vertical_f000(product) and 0 in hours:
+        hodo_hours = [0]   # rodadas antigas: só F000, a partir do perfil vertical publicado
     result = {
         "status": True,
         "productId": product,
@@ -436,6 +440,7 @@ def wrf_metadata(product: str) -> bytes:
         "displayBoundingBox": bbox, "domain": bbox,
         "fields": names, "availableVariables": names,
         "frames": out_frames, "availableFrames": out_frames,
+        "hodographHours": hodo_hours,
         "publicationStatus": "complete",
     }
     return json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -477,7 +482,111 @@ def wrf_frame(product: str, hour: int) -> bytes:
     return _once(key, build)
 
 
+# ----------------------------------------------------------------------------
+# Hodógrafas 0-9 km (chaves hodo_* do .npz; rodadas antigas: F000 do perfil vertical)
+# ----------------------------------------------------------------------------
+HODO_HEIGHTS_M = [0.0, 500.0, 1000.0, 1500.0, 2000.0, 3000.0, 4000.0, 5000.0, 6000.0, 7000.0, 8000.0, 9000.0]
+HODO_BUNKERS_M = [0.0] + [float(h) for h in range(250, 6001, 250)]
+
+
+def _frame_has_hodograph(frame: dict) -> bool:
+    return bool(frame.get("hodograph")) or "hodo_u_ms" in (frame.get("variables") or [])
+
+
+def _has_vertical_f000(product: str) -> bool:
+    try:
+        return "vertical-f000.npz" in manifest(product)["_index"]
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _interp_heights(z: np.ndarray, values: np.ndarray, targets: list[float]) -> np.ndarray:
+    """Interpolação linear em altura AGL, coluna a coluna (z crescente com o índice)."""
+    out = np.full((len(targets),) + z.shape[1:], np.nan)
+    for k in range(z.shape[0] - 1):
+        z0, z1, v0, v1 = z[k], z[k + 1], values[k], values[k + 1]
+        ok = np.isfinite(z0) & np.isfinite(z1) & np.isfinite(v0) & np.isfinite(v1) & (np.abs(z1 - z0) > 1e-9)
+        for i, t in enumerate(targets):
+            hit = ok & ((t - z0) * (t - z1) <= 0) & ~np.isfinite(out[i])
+            frac = np.divide(t - z0, z1 - z0, out=np.zeros_like(z0), where=ok)
+            out[i] = np.where(hit, v0 + frac * (v1 - v0), out[i])
+    return out
+
+
+def _bunkers_cyclonic(lat, u, v, hs):
+    hs = np.asarray(hs)
+    with np.errstate(invalid="ignore"):
+        um, vm = np.nanmean(u[hs <= 6000], 0), np.nanmean(v[hs <= 6000], 0)
+        ul, vl = np.nanmean(u[hs <= 500], 0), np.nanmean(v[hs <= 500], 0)
+        uh, vh = np.nanmean(u[hs >= 5500], 0), np.nanmean(v[hs >= 5500], 0)
+    du, dv = uh - ul, vh - vl
+    mag = np.hypot(du, dv)
+    sign = np.where(lat < 0, -1, 1)
+    ok = np.isfinite(mag) & (mag > 1e-6)
+    su = np.where(ok, um + sign * 7.5 * np.divide(dv, mag, out=np.zeros_like(mag), where=ok), np.nan)
+    sv = np.where(ok, vm - sign * 7.5 * np.divide(du, mag, out=np.zeros_like(mag), where=ok), np.nan)
+    return su, sv
+
+
+def _hodo_from_vertical(product: str) -> dict[str, np.ndarray]:
+    d = np.load(io.BytesIO(logical_file(product, "vertical-f000.npz")), allow_pickle=False)
+    ny, nx = d["latitude"].shape
+    stride = max(1, int(round(40.0 / float(manifest(product).get("resolutionKm") or 4))))
+    r = np.arange(stride // 2, ny, stride)
+    c = np.arange(stride // 2, nx, stride)
+    p2 = lambda a: np.asarray(a, dtype=np.float64)[np.ix_(r, c)]
+    p3 = lambda a: np.asarray(a, dtype=np.float64)[:, r][:, :, c]
+    z, u, v = p3(d["height_agl_m"]), p3(d["u_ms"]), p3(d["v_ms"])
+    u10, v10, lat = p2(d["u10_ms"]), p2(d["v10_ms"]), p2(d["latitude"])
+    up = np.concatenate([u10[None], _interp_heights(z, u, HODO_HEIGHTS_M[1:])])
+    vp = np.concatenate([v10[None], _interp_heights(z, v, HODO_HEIGHTS_M[1:])])
+    ub = np.concatenate([u10[None], _interp_heights(z, u, HODO_BUNKERS_M[1:])])
+    vb = np.concatenate([v10[None], _interp_heights(z, v, HODO_BUNKERS_M[1:])])
+    su, sv = _bunkers_cyclonic(lat, ub, vb, HODO_BUNKERS_M)
+    return {"hodo_heights_m": np.asarray(HODO_HEIGHTS_M), "hodo_lat": lat, "hodo_lon": p2(d["longitude"]),
+            "hodo_u_ms": up, "hodo_v_ms": vp, "hodo_storm_u_ms": su, "hodo_storm_v_ms": sv}
+
+
+def _nested(values: np.ndarray, decimals: int) -> list:
+    arr = np.round(np.asarray(values, dtype=np.float64), decimals)
+    return np.where(np.isfinite(arr), arr, np.nan).tolist()
+
+
+def hodograph_frame(product: str, hour: int) -> bytes:
+    meta, frames = _wrf_meta(product)
+    frame = next((f for f in frames if f["_hour"] == hour), None)
+    if frame is None:
+        raise FileNotFoundError(f"F{hour:03d}")
+
+    def build() -> bytes:
+        data = None
+        if _frame_has_hodograph(frame):
+            npz = np.load(io.BytesIO(logical_file(product, frame["product"])), allow_pickle=False)
+            if "hodo_u_ms" in npz.files:
+                data = {k: npz[k] for k in npz.files if k.startswith("hodo_")}
+        source = "wrfout"
+        if data is None:
+            if hour != 0 or not _has_vertical_f000(product):
+                raise FileNotFoundError(f"hodógrafa F{hour:03d}")
+            data, source = _hodo_from_vertical(product), "vertical-f000"
+        body = {
+            "schema": "sideral-hodograph-v1", "productId": product, "model": meta.get("model"),
+            "initTime": meta["_init"], "validTime": frame["_valid"], "forecastHour": hour, "source": source,
+            "units": "m/s", "reference": "earth-relative",
+            "stormMotion": "Bunkers ciclônico (LM no Hemisfério Sul), 0-6 km",
+            "heightsM": [float(h) for h in data["hodo_heights_m"]],
+            "lat": _nested(data["hodo_lat"], 4), "lon": _nested(data["hodo_lon"], 4),
+            "u": _nested(data["hodo_u_ms"], 1), "v": _nested(data["hodo_v_ms"], 1),
+            "stormU": _nested(data["hodo_storm_u_ms"], 1), "stormV": _nested(data["hodo_storm_v_ms"], 1),
+        }
+        return json.dumps(body, ensure_ascii=False, separators=(",", ":")).replace("NaN", "null").encode("utf-8")
+
+    key = f"hodo|{product}|{frame['product']}|{manifest(product)['_index'].get(frame['product'], {}).get('sha256', '')}|v1"
+    return _once(key, build)
+
+
 _FRAME = re.compile(r"^frames/f(\d{3})\.json(?:\.gz)?$")
+_HODO = re.compile(r"^hodographs/f(\d{3})\.json$")
 
 
 def fetch(source: str, branch: str, path: str) -> AdapterResult | None:
@@ -504,6 +613,9 @@ def fetch(source: str, branch: str, path: str) -> AdapterResult | None:
         if path == "grid.json":
             return AdapterResult(200, _once(f"wrf-grid|{product}|{manifest(product).get('publishedAt')}", lambda: wrf_grid(product)),
                                  "application/json", 600)
+        match = _HODO.fullmatch(path)
+        if match:
+            return AdapterResult(200, hodograph_frame(product, int(match.group(1))), "application/json", 600)
         match = _FRAME.fullmatch(path)
         if match:
             return AdapterResult(200, wrf_frame(product, int(match.group(1))), "application/gzip", 600)
