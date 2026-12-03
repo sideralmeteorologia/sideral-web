@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-import argparse, json, os, shutil
+import argparse, json, os, shutil, sys
 from pathlib import Path
 
 def cfg():
@@ -87,6 +87,22 @@ def main():
             vertical_copied=True
     frames.sort(key=lambda x:x["time"])
     if len(frames)!=expected_count: raise SystemExit(f"{p}: esperados {expected_count} horários únicos; encontrados {len(frames)}")
+    # Sondagens por ponto (Skew-T click-to-point no navegador). Opcional: qualquer falha
+    # só deixa a rodada sem soundings.bin, nunca impede a publicação.
+    soundings=None
+    hour_files=sorted(artifacts.rglob(f"{p}_products_*/soundings/*.npz"))
+    if hour_files:
+        try:
+            sys.path.insert(0,str(Path(__file__).resolve().parent))
+            from sounding_extract import build_file
+            info=build_file(hour_files,out/"soundings.bin",{"product":key,"model":model,"modelKey":key,
+                            "modelVariant":variant,"sourceModel":source,"resolutionKm":res})
+            soundings={"file":"soundings.bin","format":"sideral-sounding-v1","npoints":info["npoints"],
+                       "nlev":info["nlev"],"hours":info["hours"],"bytes":info["bytes"]}
+            print(f"{p}: soundings.bin {info['bytes']/1e6:.1f} MB, {info['npoints']} pontos, {len(info['hours'])} horários")
+        except Exception as exc:
+            print(f"::warning::{p}: sondagens por ponto não geradas: {exc}")
+            (out/"soundings.bin").unlink(missing_ok=True)
     catalog=runner/"catalogs"/(variant+".json")
     if not catalog.is_file(): raise SystemExit(f"Catálogo da variante ausente: {catalog}")
     shutil.copy2(catalog,out/"variable_catalog.json")
@@ -112,6 +128,7 @@ def main():
            "frameCount":len(frames),"frames":frames,"domain":domain,
            "severeDiagnostics":severe,"products":products,
            "verticalProfile":{"file":"vertical-f000.npz","grid":"grid.json","forecastHour":0,"levels":"all native WRF mass levels"}}
+    if soundings: final["soundings"]=soundings
     (out/"metadata.json").write_text(json.dumps(final,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(f"{p}: {len(frames)} horários, {expected_segments} segmentos, grade {e_we}x{e_sn}, Release pronta em {out}")
 if __name__=="__main__": main()

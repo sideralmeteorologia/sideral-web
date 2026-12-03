@@ -13,6 +13,11 @@ from netCDF4 import Dataset
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_wrf_severe_core import FIELDS as SEVERE_FIELDS, METHODS as SEVERE_METHODS, compute as compute_severe
 from wrf_vertical_profile import write_profile_outputs
+try:
+    from sounding_extract import write_hour as write_sounding_hour
+except Exception as exc:  # a sondagem nunca pode derrubar a publicação
+    write_sounding_hour = None
+    print(f"[sondagem] modulo indisponivel: {exc}", file=sys.stderr)
 
 EPS = 0.622
 
@@ -166,6 +171,12 @@ def main():
                 "unavailable": [field for field in SEVERE_FIELDS if field not in available],
                 "inputs": diagnostics,
             })
+
+            if write_sounding_hour is not None:
+                try:
+                    write_sounding_hour(path, out)
+                except Exception as exc:  # opcional: o quadro sai sem sondagem, nunca falha
+                    print(f"[sondagem] {path}: {exc}", file=sys.stderr)
 
             safe = stamp.replace("-", "").replace(":", "").replace(".", "_")
             output = out / (safe + ".npz")

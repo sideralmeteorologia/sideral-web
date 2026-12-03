@@ -45,7 +45,7 @@ NETWORK_BACKOFF_SECONDS = 15
 RAW_CHECK_ATTEMPTS = 8
 RAW_CHECK_BACKOFF_SECONDS = 20
 FINAL_ARTIFACT_MARKERS = (
-    "wrf-final-", "sideral-global-nwp-", "sideral-multimodels-",
+    "wrf-final-", "sideral-global-nwp-", "sideral-multimodels-", "sideral-soundings-",
 )
 
 
@@ -74,6 +74,7 @@ def supported(path: str, name: str) -> bool:
         return False
     return (
         "wrf" in filename
+        or "sondagens" in filename
         or "multimodel" in filename
         or "global-nwp" in filename
         or "multimodel" in workflow_name
