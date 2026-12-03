@@ -89,7 +89,8 @@ jobs:
               assert env.get("MODEL_VARIANT","").lower()==variant,filename
               assert env.get("WRF2_TOMORROW")==tomorrow,filename
               assert "workflow_dispatch" in (cfg.get("on") or {})
-              assert not (cfg.get("on") or {}).get("schedule")
+              sched=(cfg.get("on") or {}).get("schedule") or []
+              assert len(sched)==1 and len(sched[0].get("cron","").split())==5 and sched[0]["cron"].split()[2:]==["*","*","*"],(filename,sched)
               base=filename.replace("-wrf2-icon.yml","-icon.yml")
               profile,hours=profiles[base]
               product=profile+("-wrf2" if variant=="wrf2" else "")
