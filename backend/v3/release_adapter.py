@@ -309,7 +309,8 @@ def _decimals(values: np.ndarray) -> int:
     if not finite.size:
         return 1
     peak = float(np.percentile(finite, 99)) or float(finite.max()) or 1.0
-    return int(np.clip(3 - np.floor(np.log10(peak)), 1, 8))
+    # 3 algarismos significativos no percentil 99 (ex.: dBZ 0,1; hPa 0,1; kg/kg 0,0001).
+    return int(np.clip(2 - np.floor(np.log10(peak)), 1, 8))
 
 
 def _json_array(values: np.ndarray, decimals: int | None = None) -> str:
@@ -455,14 +456,67 @@ def wrf_grid(product: str) -> bytes:
     return body.encode("utf-8")
 
 
-def wrf_frame(product: str, hour: int) -> bytes:
+# Campos sempre enviados num quadro filtrado: coordenadas e vento (barbelas).
+FRAME_BASE_FIELDS = ("lat", "lon", "reflectivity", "u10Ms", "v10Ms", "wind10Ms", "wind10DirDeg", "windSpeed", "windDirection")
+
+
+def parse_fields(raw) -> tuple[str, ...] | None:
+    """``?fields=a,b`` -> nomes válidos (ou None = quadro completo)."""
+    if not raw:
+        return None
+    names = sorted({n.strip() for n in str(raw).split(",") if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", n.strip())})
+    return tuple(names[:24]) or None
+
+
+# Nome usado pelas páginas -> campos de origem que algumas delas leem direto
+# (ex.: o CIM monta "precipitation" a partir de rainTotalMm/raincMm/rainncMm).
+ALIAS_SOURCES = {
+    "reflectivity": ("reflectivityCompositeDbz", "reflectivityDbz"),
+    "precipitation": ("rainTotalMm", "raincMm", "rainncMm", "rainshMm"),
+    "temperature": ("t2C",), "humidity": ("rh2Pct",), "dewpoint2m": ("td2C",),
+    "windSpeed": ("wind10Ms",), "windDirection": ("wind10DirDeg",),
+    "slpHpa": ("mslp",), "seaLevelPressure": ("mslp", "slpHpa"), "surfacePressure": ("psfcHpa",),
+    "mucape": ("mucapeWrf2",), "bulkShear": ("bulkShear06",), "waterVapor": ("pwat",), "lcl": ("lclHeight",),
+}
+
+
+def _select_fields(fields: dict[str, np.ndarray], wanted: tuple[str, ...] | None) -> dict[str, np.ndarray]:
+    # Um nome desconhecido devolve o quadro completo: a página nunca fica sem o campo que pediu.
+    if not wanted or any(name not in fields for name in wanted):
+        return fields
+    keep = set(FRAME_BASE_FIELDS) | set(wanted)
+    for alias, sources in ALIAS_SOURCES.items():
+        if alias in keep or any(src in keep for src in sources):
+            keep.add(alias)
+            keep.update(sources)
+    return {name: values for name, values in fields.items() if name in keep}
+
+
+def _prefetch(product: str, frames: list[dict], hour: int, ahead: int = 2) -> None:
+    """Baixa em segundo plano os .npz dos próximos horários (animação e GIF)."""
+    upcoming = [f for f in frames if hour < f["_hour"]][:ahead]
+    if not upcoming:
+        return
+
+    def run() -> None:
+        for frame in upcoming:
+            try:
+                logical_file(product, frame["product"])
+            except Exception:  # noqa: BLE001 - aquecimento opcional
+                return
+    threading.Thread(target=run, daemon=True, name=f"prefetch-{product}-{hour}").start()
+
+
+def wrf_frame(product: str, hour: int, wanted: tuple[str, ...] | None = None) -> bytes:
     meta, frames = _wrf_meta(product)
     frame = next((f for f in frames if f["_hour"] == hour), None)
     if frame is None:
         raise FileNotFoundError(f"F{hour:03d}")
+    _prefetch(product, frames, hour)
 
     def build() -> bytes:
         fields, (nx, ny) = _npz_fields(product, frame)
+        fields = _select_fields(fields, wanted)
         head = {
             "model": _source_key(meta, product), "modelName": meta.get("model"), "productId": product,
             "resolutionKm": meta.get("resolutionKm"), "reflectivitySource": "REFL_10CM_NATIVE", "nativeGrid": True,
@@ -474,11 +528,12 @@ def wrf_frame(product: str, hour: int) -> bytes:
             gz.write((json.dumps(head, ensure_ascii=False, separators=(",", ":"))[:-1] + ',"fields":{').encode("utf-8"))
             for index, name in enumerate(list(fields)):
                 values = fields.pop(name)
-                gz.write(((',' if index else '') + f'"{name}":' + _json_array(values, 4 if name in {"lat", "lon"} else None)).encode("utf-8"))
+                gz.write(((',' if index else '') + f'"{name}":' + _json_array(values, 3 if name in {"lat", "lon"} else None)).encode("utf-8"))
             gz.write(b"}}")
         return out.getvalue()
 
-    key = f"wrf-frame|{product}|{frame['product']}|{manifest(product)['_index'][frame['product']].get('sha256', '')}|v1"
+    key = (f"wrf-frame|{product}|{frame['product']}|{manifest(product)['_index'][frame['product']].get('sha256', '')}"
+           f"|{','.join(wanted) if wanted else '*'}|v5")
     return _once(key, build)
 
 
@@ -589,7 +644,7 @@ _FRAME = re.compile(r"^frames/f(\d{3})\.json(?:\.gz)?$")
 _HODO = re.compile(r"^hodographs/f(\d{3})\.json$")
 
 
-def fetch(source: str, branch: str, path: str) -> AdapterResult | None:
+def fetch(source: str, branch: str, path: str, fields=None) -> AdapterResult | None:
     """Resposta adaptada para ``/api/data/<source>/<branch>/<path>`` ou None."""
     from . import multimodels_adapter
     if multimodels_adapter.handles(source, branch):
@@ -618,7 +673,7 @@ def fetch(source: str, branch: str, path: str) -> AdapterResult | None:
             return AdapterResult(200, hodograph_frame(product, int(match.group(1))), "application/json", 600)
         match = _FRAME.fullmatch(path)
         if match:
-            return AdapterResult(200, wrf_frame(product, int(match.group(1))), "application/gzip", 600)
+            return AdapterResult(200, wrf_frame(product, int(match.group(1)), parse_fields(fields)), "application/gzip", 600)
         # Demais arquivos lógicos do produto (variable_catalog.json, etc.).
         body = logical_file(product, path)
         return AdapterResult(200, body, _content_type(path), 300)

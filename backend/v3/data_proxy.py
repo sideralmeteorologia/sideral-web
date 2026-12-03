@@ -173,20 +173,20 @@ def _cache_put(key: str, result: DataResult, ttl: int) -> None:
             _cache_bytes -= len(removed.body)
 
 
-def _adapted(source: str, rest: str) -> DataResult | None:
+def _adapted(source: str, rest: str, fields=None) -> DataResult | None:
     """Publicações atuais (sideral-web) atendidas pelo adaptador."""
     parts = _safe_parts(rest)
     if len(parts) < 2 or not _BRANCH.fullmatch(parts[0]):
         return None
-    result = release_adapter.fetch(str(source or "").strip().lower(), parts[0], "/".join(parts[1:]))
+    result = release_adapter.fetch(str(source or "").strip().lower(), parts[0], "/".join(parts[1:]), fields=fields)
     if result is None:
         return None
     cache = f"public, max-age={result.ttl}" if result.status == 200 and result.ttl else "no-store"
     return DataResult(result.status, result.body, result.content_type, cache)
 
 
-def fetch(source: str, rest: str) -> DataResult:
-    adapted = _adapted(source, rest)
+def fetch(source: str, rest: str, fields=None) -> DataResult:
+    adapted = _adapted(source, rest, fields)
     if adapted is not None:
         return adapted
     url, key = _resolve(source, rest)

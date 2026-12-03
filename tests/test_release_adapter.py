@@ -138,3 +138,17 @@ class HodographAdapterTests(unittest.TestCase):
         from backend.v3 import release_adapter as A
         self.assertTrue(A._frame_has_hodograph({"variables": ["lat", "hodo_u_ms"]}))
         self.assertFalse(A._frame_has_hodograph({"variables": ["lat"]}))
+
+
+class FrameFieldFilterTests(unittest.TestCase):
+    def test_parse_fields(self):
+        from backend.v3 import release_adapter as A
+        self.assertIsNone(A.parse_fields(""))
+        self.assertEqual(A.parse_fields("b,a,a, ../x"), ("a", "b"))
+
+    def test_unknown_field_returns_full_frame(self):
+        import numpy as np
+        from backend.v3 import release_adapter as A
+        fields = {n: np.zeros(2) for n in ("lat", "lon", "u10Ms", "reflectivity", "t2C")}
+        self.assertEqual(set(A._select_fields(fields, ("reflectivity",))), {"lat", "lon", "u10Ms", "reflectivity"})
+        self.assertEqual(set(A._select_fields(fields, ("nada",))), set(fields))

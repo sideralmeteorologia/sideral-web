@@ -75,7 +75,7 @@ class DataGatewayHttpRoute(unittest.TestCase):
                 payload = json.loads(result.read())
                 self.assertEqual(result.status, 200)
                 self.assertEqual(payload["schema"], "test-catalog")
-            fetch.assert_called_once_with("global", "multimodels-data/catalog.json")
+            fetch.assert_called_once_with("global", "multimodels-data/catalog.json", fields=None)
 
     def test_invalid_data_source_is_a_controlled_client_error(self):
         with self.assertRaises(urllib.error.HTTPError) as caught:
