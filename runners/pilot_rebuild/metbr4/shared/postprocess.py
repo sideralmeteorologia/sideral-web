@@ -13,6 +13,11 @@ from netCDF4 import Dataset
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_wrf_severe_core import FIELDS as SEVERE_FIELDS, METHODS as SEVERE_METHODS, compute as compute_severe
 from wrf_vertical_profile import write_profile_outputs
+try:
+    from hodograph import compute_hodographs
+except Exception as exc:  # a hodógrafa nunca pode derrubar a publicação
+    compute_hodographs = None
+    print(f"[hodografa] modulo indisponivel: {exc}", file=sys.stderr)
 
 EPS = 0.622
 
@@ -167,6 +172,14 @@ def main():
                 "inputs": diagnostics,
             })
 
+            hodograph_ok = False
+            if compute_hodographs is not None:
+                try:
+                    variables.update(compute_hodographs(path))
+                    hodograph_ok = True
+                except Exception as exc:  # opcional: o quadro sai sem hodógrafa, nunca falha
+                    print(f"[hodografa] {path}: {exc}", file=sys.stderr)
+
             safe = stamp.replace("-", "").replace(":", "").replace(".", "_")
             output = out / (safe + ".npz")
             np.savez_compressed(output, **variables)
@@ -177,6 +190,7 @@ def main():
                 "shape": list(lat.shape) if lat is not None else None,
                 "grid": grid,
                 "variables": sorted(variables.keys()),
+                "hodograph": hodograph_ok,
                 "severeDiagnostics": {"available": available, "unavailable": [field for field in SEVERE_FIELDS if field not in available]},
                 "nwpDiagnostics": ([key for _, key, _ in [["WSPD10MAX","wind10m_max_ms","máxima do vento a 10 m no intervalo de histórico; proxy de pico/rajada, não rajada instantânea"],["UP_HELI_MAX","updraft_helicity_max_m2s2","helicidade máxima da corrente ascendente"],["W_UP_MAX","updraft_velocity_max_ms","velocidade vertical máxima da corrente ascendente"],["W_DN_MAX","downdraft_velocity_max_ms","velocidade vertical máxima da corrente descendente"],["W_COLMEAN","column_mean_vertical_velocity_ms","velocidade vertical média na coluna"],["W_MEAN","interval_mean_vertical_velocity_ms","velocidade vertical média no intervalo de diagnóstico"],["GRPL_MAX","graupel_column_max_kgm2","máximo de graupel integrado na coluna"],["GRPL_COLINT","graupel_column_integral_kgm2","graupel integrado na coluna"],["HAIL_MAXK1","hail_diameter_lowest_level_max_m","diâmetro máximo de granizo no nível inferior"],["HAIL_MAX2D","hail_diameter_column_max_m","diâmetro máximo de granizo na coluna"],["REFD_MAX","reflectivity_column_max_dbz","refletividade máxima derivada na coluna"]] if key in variables] + (["wind_gust_10m_ms"] if "wind_gust_10m_ms" in variables else [])),
             })
@@ -238,6 +252,7 @@ def main():
             "hail_diameter_lowest_level_max_m": "diâmetro máximo de granizo no nível inferior (HAIL_MAXK1)",
             "hail_diameter_column_max_m": "diâmetro máximo de granizo na coluna (HAIL_MAX2D)",
             "reflectivity_column_max_dbz": "refletividade máxima derivada na coluna (REFD_MAX)",
+            "hodograph": "hodo_*: vento U/V relativo à Terra em 0 (10 m), 0,5, 1, 1,5, 2, 3, 4, 5, 6, 7, 8 e 9 km AGL numa grade reduzida (~40 km) + movimento de Bunkers ciclônico (LM no HS).",
             "windGust10m": "GUST/WINDGUST: rajada de superfície quando emitida pelo WRF.",
             "wind10mMaxNote": "WSPD10MAX é máximo no intervalo de histórico do WRF; não é rajada instantânea observada.",
         },
