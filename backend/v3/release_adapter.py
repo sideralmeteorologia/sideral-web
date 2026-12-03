@@ -538,6 +538,75 @@ def wrf_frame(product: str, hour: int, wanted: tuple[str, ...] | None = None) ->
 
 
 # ----------------------------------------------------------------------------
+# Quadro binário compacto (frames/fNNN.bin): ~3x menor que o JSON e sem parse.
+#   gzip( b"SDB1" | u32 tamanho do cabeçalho | cabeçalho JSON | blocos )
+#   Cada campo: valores inteiros (valor * 10^decimais); 1ª coluna em int32 e o
+#   resto como diferença para o vizinho da esquerda (int16 ou int32); máscara de
+#   NaN em bits quando houver. O navegador refaz os campos derivados de vento e
+#   os nomes alternativos (aliases), que não viajam.
+# ----------------------------------------------------------------------------
+BIN_BASE_FIELDS = ("lat", "lon", "reflectivity", "u10Ms", "v10Ms")
+BIN_DERIVED = {"wind10Ms", "wind10DirDeg", "windSpeed", "windDirection"}
+
+
+def _bin_field(values: np.ndarray, ny: int, nx: int, decimals: int) -> tuple[dict, bytes]:
+    v = np.asarray(values, dtype=np.float64).reshape(ny, nx)
+    nan = ~np.isfinite(v) | (np.abs(v) >= 1e19)
+    q = np.where(nan, 0, np.round(np.where(nan, 0, v) * 10.0 ** decimals)).astype(np.int64)
+    first = q[:, 0].astype("<i4")
+    delta = np.diff(q, axis=1)
+    small = bool(delta.size == 0 or np.abs(delta).max() < 32767)
+    body = first.tobytes() + (delta.astype("<i2") if small else delta.astype("<i4")).tobytes()
+    mask = np.packbits(nan.ravel()).tobytes() if nan.any() else b""
+    return {"decimals": decimals, "delta": "i2" if small else "i4", "nanBytes": len(mask), "bytes": len(body)}, mask + body
+
+
+def wrf_frame_binary(product: str, hour: int, wanted: tuple[str, ...] | None = None) -> bytes:
+    meta, frames = _wrf_meta(product)
+    frame = next((f for f in frames if f["_hour"] == hour), None)
+    if frame is None:
+        raise FileNotFoundError(f"F{hour:03d}")
+    _prefetch(product, frames, hour)
+
+    def build() -> bytes:
+        fields, (nx, ny) = _npz_fields(product, frame)
+        selected = _select_fields(fields, wanted) if wanted else fields
+        names = [n for n in selected if n not in BIN_DERIVED]
+        for base in BIN_BASE_FIELDS:
+            if base in fields and base not in names:
+                names.append(base)
+        # Um campo por grupo de alias: o navegador recria os outros nomes.
+        seen = set()
+        unique = []
+        for name in names:
+            key = id(fields[name])
+            if key in seen:
+                continue
+            seen.add(key); unique.append(name)
+        header = {
+            "schema": "sideral-frame-bin-v1", "model": _source_key(meta, product), "modelName": meta.get("model"),
+            "productId": product, "resolutionKm": meta.get("resolutionKm"), "reflectivitySource": "REFL_10CM_NATIVE",
+            "nativeGrid": True, "gridX": nx, "gridY": ny, "forecastHour": hour, "initTime": meta["_init"],
+            "validTime": frame["_valid"], "fields": [],
+            "aliases": {name: next((o for o in unique if fields[o] is fields[name]), None)
+                        for name in names if name not in unique},
+        }
+        blocks = []
+        for name in unique:
+            decimals = 3 if name in {"lat", "lon"} else _decimals(np.asarray(fields[name], dtype=np.float64))
+            info, blob = _bin_field(fields[name], ny, nx, decimals)
+            header["fields"].append({"name": name, **info})
+            blocks.append(blob)
+        head = json.dumps(header, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        raw = b"SDB1" + len(head).to_bytes(4, "little") + head + b"".join(blocks)
+        return gzip.compress(raw, compresslevel=6, mtime=0)
+
+    key = (f"wrf-bin|{product}|{frame['product']}|{manifest(product)['_index'][frame['product']].get('sha256', '')}"
+           f"|{','.join(wanted) if wanted else '*'}|v1")
+    return _once(key, build)
+
+
+# ----------------------------------------------------------------------------
 # Hodógrafas 0-9 km (chaves hodo_* do .npz; rodadas antigas: F000 do perfil vertical)
 # ----------------------------------------------------------------------------
 HODO_HEIGHTS_M = [0.0, 500.0, 1000.0, 1500.0, 2000.0, 3000.0, 4000.0, 5000.0, 6000.0, 7000.0, 8000.0, 9000.0]
@@ -642,6 +711,7 @@ def hodograph_frame(product: str, hour: int) -> bytes:
 
 _FRAME = re.compile(r"^frames/f(\d{3})\.json(?:\.gz)?$")
 _HODO = re.compile(r"^hodographs/f(\d{3})\.json$")
+_FRAME_BIN = re.compile(r"^frames/f(\d{3})\.bin$")
 
 
 def fetch(source: str, branch: str, path: str, fields=None) -> AdapterResult | None:
@@ -668,6 +738,9 @@ def fetch(source: str, branch: str, path: str, fields=None) -> AdapterResult | N
         if path == "grid.json":
             return AdapterResult(200, _once(f"wrf-grid|{product}|{manifest(product).get('publishedAt')}", lambda: wrf_grid(product)),
                                  "application/json", 600)
+        match = _FRAME_BIN.fullmatch(path)
+        if match:
+            return AdapterResult(200, wrf_frame_binary(product, int(match.group(1)), parse_fields(fields)), "application/gzip", 600)
         match = _HODO.fullmatch(path)
         if match:
             return AdapterResult(200, hodograph_frame(product, int(match.group(1))), "application/json", 600)

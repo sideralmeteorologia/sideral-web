@@ -152,3 +152,19 @@ class FrameFieldFilterTests(unittest.TestCase):
         fields = {n: np.zeros(2) for n in ("lat", "lon", "u10Ms", "reflectivity", "t2C")}
         self.assertEqual(set(A._select_fields(fields, ("reflectivity",))), {"lat", "lon", "u10Ms", "reflectivity"})
         self.assertEqual(set(A._select_fields(fields, ("nada",))), set(fields))
+
+
+class BinaryFrameTests(unittest.TestCase):
+    def test_bin_field_roundtrip(self):
+        import numpy as np
+        from backend.v3 import release_adapter as A
+        ny, nx = 3, 4
+        values = np.array([[1.25, 2.5, np.nan, 4.0], [10, 11, 12, 13], [-5, -4.75, -4.5, 100]], dtype=float)
+        info, blob = A._bin_field(values.ravel(), ny, nx, 2)
+        mask = np.unpackbits(np.frombuffer(blob[:info["nanBytes"]], np.uint8))[: ny * nx].astype(bool)
+        body = blob[info["nanBytes"]:]
+        first = np.frombuffer(body[: 4 * ny], "<i4")
+        delta = np.frombuffer(body[4 * ny:], "<i2" if info["delta"] == "i2" else "<i4").reshape(ny, nx - 1)
+        out = np.concatenate([first[:, None], delta], axis=1).cumsum(axis=1) / 100.0
+        out = out.ravel(); out[mask] = np.nan
+        np.testing.assert_allclose(out, values.ravel(), equal_nan=True)
