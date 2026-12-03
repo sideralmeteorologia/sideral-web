@@ -95,3 +95,107 @@ class EcmwfGribDecodeTest(unittest.TestCase):
             j = int(np.argmin(np.abs(cache["lat"] + 25.0) + np.abs(cache["lon"] + 50.0)))
             self.assertAlmostEqual(cache["lat"][j], -25.0); self.assertAlmostEqual(cache["lon"][j], -50.0)
             self.assertAlmostEqual(fields[("t", 850)][j], 280.0 - 2.5, delta=0.05)
+
+
+class EcmwfRangeDownloadTest(unittest.TestCase):
+    def _index(self):
+        lines, off = [], 0
+        for param in ("t", "u", "v", "gh", "q", "w", "vo"):
+            for lev in es.LEVELS + [10]:
+                lines.append({"levtype": "pl", "param": param, "levelist": str(lev), "_offset": off, "_length": 1000}); off += 1000
+        for param in ("sp", "2t", "2d", "10u", "10v", "msl", "tp"):
+            lines.append({"levtype": "sfc", "param": param, "_offset": off, "_length": 500}); off += 500
+        return "\n".join(__import__("json").dumps(l) for l in lines) + "\n", off
+
+    def test_selects_only_needed_fields(self):
+        text, _ = self._index()
+        chosen = es.wanted_entries(es.parse_index(text))
+        self.assertEqual(len(chosen), len(es.PL_PARAMS) * len(es.LEVELS) + len(es.SFC_PARAMS))
+        self.assertFalse(any(e["param"] in ("w", "vo", "msl", "tp") for e in chosen))
+        self.assertFalse(any(e.get("levelist") == "10" for e in chosen))
+
+    def test_ranges_are_merged_and_messages_extracted(self):
+        text, total = self._index()
+        blob = bytes(i % 251 for i in range(total))
+        chosen = es.wanted_entries(es.parse_index(text))
+        ranges = es.merge_ranges(chosen)
+        self.assertLessEqual(len(ranges), 3)               # poucos pedidos em vez de ~70
+        chunks = [(a, blob[a:b]) for a, b in ranges]
+        out = es.extract_messages(chunks, chosen)
+        expected = b"".join(blob[e["_offset"]:e["_offset"] + e["_length"]] for e in sorted(chosen, key=lambda e: e["_offset"]))
+        self.assertEqual(out, expected)
+
+    def test_far_apart_fields_stay_separate(self):
+        entries = [{"_offset": 0, "_length": 10}, {"_offset": 10 * 1024 * 1024, "_length": 10}]
+        self.assertEqual(len(es.merge_ranges(entries)), 2)
+
+    def test_step_name_matches_open_data_layout(self):
+        import datetime as dt
+        self.assertEqual(es.step_name(dt.datetime(2026, 12, 3, 12), 24),
+                         "20261203/12z/ifs/0p25/oper/20261203120000-24h-oper-fc")
+
+
+class EcmwfMirrorFallbackTest(unittest.TestCase):
+    def test_falls_back_to_next_mirror_and_decodes(self):
+        try:
+            import eccodes, requests  # noqa: F401
+        except Exception:
+            self.skipTest("ecCodes/requests indisponíveis")
+        import datetime as dt, http.server, json, threading
+        run = dt.datetime(2026, 12, 3, 0)
+        name = es.step_name(run, 0)
+        # GRIB2 sintético com todos os campos pedidos + um extra que não deve ser baixado.
+        msgs, index, off = [], [], 0
+        fields = [("pl", p, l) for p in es.PL_PARAMS for l in es.LEVELS] + [("sfc", p, 0) for p in es.SFC_PARAMS] + [("pl", "w", 500)]
+        for levtype, param, lev in fields:
+            gid = eccodes.codes_grib_new_from_samples("GRIB2")
+            for k, v in (("gridType", "regular_ll"), ("Ni", 1440), ("Nj", 721), ("latitudeOfFirstGridPointInDegrees", 90.0),
+                         ("longitudeOfFirstGridPointInDegrees", -180.0), ("latitudeOfLastGridPointInDegrees", -90.0),
+                         ("longitudeOfLastGridPointInDegrees", 179.75), ("iDirectionIncrementInDegrees", 0.25),
+                         ("jDirectionIncrementInDegrees", 0.25), ("jScansPositively", 0)):
+                eccodes.codes_set(gid, k, v)
+            eccodes.codes_set(gid, "typeOfLevel", "isobaricInhPa" if levtype == "pl" else "surface")
+            if lev:
+                eccodes.codes_set(gid, "level", lev)
+            eccodes.codes_set(gid, "shortName", param if param != "w" else "w")
+            eccodes.codes_set_values(gid, np.full(721 * 1440, 1.0))
+            raw = eccodes.codes_get_message(gid); eccodes.codes_release(gid)
+            entry = {"levtype": levtype, "param": param, "_offset": off, "_length": len(raw)}
+            if levtype == "pl":
+                entry["levelist"] = str(lev)
+            index.append(entry); msgs.append(raw); off += len(raw)
+        files = {f"/{name}.index": "\n".join(json.dumps(e) for e in index).encode(), f"/{name}.grib2": b"".join(msgs)}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def do_GET(self):
+                if self.server.fail:
+                    self.send_response(503); self.end_headers(); return
+                body = files.get(self.path)
+                if body is None:
+                    self.send_response(404); self.end_headers(); return
+                rng = self.headers.get("Range")
+                if rng:
+                    a, b = map(int, rng.replace("bytes=", "").split("-")); body = body[a:b + 1]; self.send_response(206)
+                else:
+                    self.send_response(200)
+                self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+
+        servers = []
+        for fail in (True, False):
+            srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler); srv.fail = fail
+            threading.Thread(target=srv.serve_forever, daemon=True).start(); servers.append(srv)
+        old = dict(es.MIRRORS); old_sleep = es.time.sleep
+        try:
+            es.MIRRORS.clear()
+            es.MIRRORS.update({"ruim": f"http://127.0.0.1:{servers[0].server_port}", "bom": f"http://127.0.0.1:{servers[1].server_port}"})
+            es.time.sleep = lambda s: None
+            data = es.Downloader(["ruim", "bom"]).fetch_step(run, 0)
+        finally:
+            es.MIRRORS.clear(); es.MIRRORS.update(old); es.time.sleep = old_sleep
+            for srv in servers: srv.shutdown()
+        self.assertEqual(len(data), sum(len(m) for m in msgs[:-1]))   # o campo extra não veio
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "f.grib2"; path.write_bytes(data)
+            decoded = es.decode(path, {})
+        self.assertEqual(len(decoded), len(es.PL_PARAMS) * len(es.LEVELS) + len(es.SFC_PARAMS))

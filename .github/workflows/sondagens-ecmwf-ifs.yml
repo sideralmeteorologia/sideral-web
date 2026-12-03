@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m pip install --disable-pip-version-check "ecmwf-opendata>=0.3.0" "eccodes>=2.42.0" "numpy>=1.26,<3"
+          python -m pip install --disable-pip-version-check "requests>=2.31" "eccodes>=2.42.0" "numpy>=1.26,<3"
 
       - name: Testes do coletor
         run: python -m unittest discover -s runners/soundings -p 'test_*.py'
