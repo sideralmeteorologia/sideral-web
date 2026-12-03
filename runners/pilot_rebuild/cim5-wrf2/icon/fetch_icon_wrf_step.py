@@ -50,10 +50,20 @@ def download_one(url: str, path: Path) -> Path:
                     raise RuntimeError(f"ICON v1 campo inexistente (HTTP 404): {url}")
                 # 408/425/429 and 5xx are transient; the retry handler below deals with them.
                 response.raise_for_status()
+                # Só comparável quando o corpo não vem com Content-Encoding.
+                expected = (
+                    None if response.headers.get("Content-Encoding")
+                    else response.headers.get("Content-Length")
+                )
                 with tmp.open("wb") as out:
                     for chunk in response.iter_content(chunk_size=1024 * 1024):
                         if chunk:
                             out.write(chunk)
+            # Corpo truncado sem exceção do urllib3: trate como erro transitório.
+            if expected and expected.isdigit() and tmp.stat().st_size != int(expected):
+                raise requests.ConnectionError(
+                    f"ICON v1 corpo truncado: {tmp.stat().st_size} de {expected} bytes"
+                )
             with tmp.open("rb") as source:
                 magic = source.read(4)
             if tmp.stat().st_size < 8 or magic != b"GRIB":
@@ -67,7 +77,9 @@ def download_one(url: str, path: Path) -> Path:
             tmp.unlink(missing_ok=True)
             if status is not None and 400 <= status < 500 and status not in (408, 425, 429):
                 raise RuntimeError(f"ICON v1 HTTP {status} definitivo: {url}") from exc
-        except (requests.Timeout, requests.ConnectionError) as exc:
+        except requests.RequestException as exc:
+            # Inclui ChunkedEncodingError (conexão cortada no meio do corpo),
+            # que antes caía no "except Exception: raise" e matava o job.
             last_error = exc
             tmp.unlink(missing_ok=True)
         except Exception:
