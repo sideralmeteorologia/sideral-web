@@ -231,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
                 if len(parts) != 2:
                     return self.send_json(400, {"status": False, "error": "Caminho de dados incompleto."})
                 try:
-                    result = data_proxy.fetch(parts[0], parts[1], fields=(query.get("fields") or [None])[0])
+                    result = data_proxy.fetch(parts[0], parts[1], fields=(query.get("fields") or [None])[0], sel=(query.get("sel") or [None])[0])
                 except ValueError as exc:
                     return self.send_json(400, {"status": False, "error": str(exc)})
                 body = result.body

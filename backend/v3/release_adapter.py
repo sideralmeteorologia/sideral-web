@@ -607,6 +607,134 @@ def wrf_frame_binary(product: str, hour: int, wanted: tuple[str, ...] | None = N
 
 
 # ----------------------------------------------------------------------------
+# Modelos globais: F###.bin com só as variáveis pedidas (?sel=short|tipo|nível,...)
+# O JSON publicado tem 12-34 MB descompactado; aqui ele é varrido como texto,
+# sem montar o objeto inteiro, e só os campos pedidos viram números.
+# ----------------------------------------------------------------------------
+_GLOBAL_BIN = re.compile(r"^(data/[a-z0-9_]+/[a-z0-9_]+/F\d{3})\.bin$")
+_DECODER = json.JSONDecoder()
+
+
+def parse_selection(raw) -> set[tuple[str, str, str]] | None:
+    if not raw:
+        return None
+    out = set()
+    for token in str(raw).split(",")[:40]:
+        parts = token.split("|")
+        if len(parts) == 3 and all(re.fullmatch(r"[A-Za-z0-9_.\-]{1,40}", p) for p in parts):
+            out.add((parts[0], parts[1], parts[2]))
+    return out or None
+
+
+def _array_span(text: bytes, start: int) -> tuple[int, int]:
+    """(início, fim) do array numérico que começa em text[start] == '['."""
+    end = text.index(b"]", start)
+    return start, end
+
+
+def _numbers(text: bytes) -> np.ndarray:
+    return np.fromstring(text.replace(b"null", b"nan").decode("ascii"), dtype=np.float64, sep=",") if text.strip() else np.zeros(0)
+
+
+def _bin_flat(values: np.ndarray, decimals: int) -> tuple[dict, bytes]:
+    v = np.asarray(values, dtype=np.float64)
+    nan = ~np.isfinite(v) | (np.abs(v) >= 1e19)
+    q = np.where(nan, 0, np.round(np.where(nan, 0, v) * 10.0 ** decimals)).astype(np.int64)
+    first = q[:1].astype("<i4")
+    delta = np.diff(q)
+    small = bool(delta.size == 0 or np.abs(delta).max() < 32767)
+    body = first.tobytes() + (delta.astype("<i2") if small else delta.astype("<i4")).tobytes()
+    mask = np.packbits(nan).tobytes() if nan.any() else b""
+    return {"decimals": decimals, "delta": "i2" if small else "i4", "nanBytes": len(mask), "bytes": len(body), "count": int(v.size)}, mask + body
+
+
+def _strip_values(obj_text: bytes, key: bytes, span: tuple[int, int]) -> dict:
+    """Metadados de um objeto JSON sem o array grande (troca o array por [])."""
+    small = obj_text[:span[0]] + b"[]" + obj_text[span[1] + 1:]
+    return json.loads(small)
+
+
+def global_frame_binary(json_path: str, selection: set[tuple[str, str, str]] | None) -> bytes:
+    entry = manifest("global-nwp")["_index"].get(json_path)
+    if not entry:
+        raise FileNotFoundError(json_path)
+
+    def build() -> bytes:
+        text = gzip.decompress(logical_file("global-nwp", json_path))
+        head = {"schema": "sideral-nwp-bin-v1", "metadata": None, "grids": {}, "fields": []}
+        blocks = []
+        at = text.find(b'"metadata"')
+        if at >= 0:
+            colon = text.index(b":", at)
+            head["metadata"] = _DECODER.raw_decode(text[colon + 1: colon + 1 + 200000].decode("utf-8", "ignore").lstrip())[0]
+        fields_at = text.find(b'"fields"')
+        grids_at = text.find(b'"grids"')
+        if fields_at < 0 or grids_at < 0:
+            raise ValueError("formato NWP inesperado")
+
+        wanted_grids = set()
+        # Campos: cada objeto tem "values":[...]
+        pos = fields_at
+        while True:
+            vk = text.find(b'"values"', pos)
+            if vk < 0:
+                break
+            obj_start = text.rfind(b"{", fields_at, vk)
+            arr_start = text.index(b"[", vk)
+            span = _array_span(text, arr_start)
+            obj_end = text.index(b"}", span[1])
+            meta = _strip_values(text[obj_start:obj_end + 1], b"values", (span[0] - obj_start, span[1] - obj_start))
+            pos = obj_end + 1
+            key = (str(meta.get("short_name")), str(meta.get("level_type")), str(meta.get("level")))
+            always = key[0] in {"10u", "10v"}
+            if selection is not None and key not in selection and not always:
+                continue
+            values = _numbers(text[span[0] + 1:span[1]])
+            finite = values[np.isfinite(values)]
+            peak = float(np.percentile(np.abs(finite), 99)) if finite.size else 1.0
+            decimals = int(np.clip(3 - np.floor(np.log10(peak or 1.0)), 1, 8))
+            info, blob = _bin_flat(values, decimals)
+            meta.pop("values", None)
+            head["fields"].append({**meta, "__enc": info})
+            blocks.append(blob)
+            wanted_grids.add(meta.get("grid_id"))
+
+        # Grades: só as usadas pelos campos enviados.
+        gpos = grids_at
+        grid_blocks = []
+        while True:
+            lk = text.find(b'"latitudes"', gpos, fields_at if fields_at > grids_at else len(text))
+            if lk < 0:
+                break
+            obj_start = text.rfind(b"{", grids_at, lk)
+            id_end = text.rfind(b'":', grids_at, obj_start)
+            id_start = text.rfind(b'"', grids_at, id_end)
+            grid_id = text[id_start + 1:id_end].decode()
+            la = _array_span(text, text.index(b"[", lk))
+            lo_key = text.index(b'"longitudes"', la[1])
+            lo = _array_span(text, text.index(b"[", lo_key))
+            obj_end = text.index(b"}", lo[1])
+            gpos = obj_end + 1
+            if grid_id not in wanted_grids:
+                continue
+            small = text[obj_start:la[0]] + b"[]" + text[la[1] + 1:lo[0]] + b"[]" + text[lo[1] + 1:obj_end + 1]
+            gmeta = json.loads(small)
+            enc = {}
+            for name, span in (("latitudes", la), ("longitudes", lo)):
+                info, blob = _bin_flat(_numbers(text[span[0] + 1:span[1]]), 4)
+                enc[name] = info
+                grid_blocks.append(blob)
+            gmeta["__enc"] = enc
+            head["grids"][grid_id] = gmeta
+        head_bytes = json.dumps(head, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        raw = b"SDB2" + len(head_bytes).to_bytes(4, "little") + head_bytes + b"".join(grid_blocks) + b"".join(blocks)
+        return gzip.compress(raw, compresslevel=6, mtime=0)
+
+    sel_key = ",".join("|".join(t) for t in sorted(selection)) if selection else "*"
+    return _once(f"nwp-bin|{json_path}|{entry.get('sha256', '')}|{sel_key}|v1", build)
+
+
+# ----------------------------------------------------------------------------
 # Hodógrafas 0-9 km (chaves hodo_* do .npz; rodadas antigas: F000 do perfil vertical)
 # ----------------------------------------------------------------------------
 HODO_HEIGHTS_M = [0.0, 500.0, 1000.0, 1500.0, 2000.0, 3000.0, 4000.0, 5000.0, 6000.0, 7000.0, 8000.0, 9000.0]
@@ -714,7 +842,7 @@ _HODO = re.compile(r"^hodographs/f(\d{3})\.json$")
 _FRAME_BIN = re.compile(r"^frames/f(\d{3})\.bin$")
 
 
-def fetch(source: str, branch: str, path: str, fields=None) -> AdapterResult | None:
+def fetch(source: str, branch: str, path: str, fields=None, sel=None) -> AdapterResult | None:
     """Resposta adaptada para ``/api/data/<source>/<branch>/<path>`` ou None."""
     from . import multimodels_adapter
     if multimodels_adapter.handles(source, branch):
@@ -724,6 +852,10 @@ def fetch(source: str, branch: str, path: str, fields=None) -> AdapterResult | N
         return None
     try:
         if product == "global-nwp":
+            match = _GLOBAL_BIN.fullmatch(path)
+            if match:
+                return AdapterResult(200, global_frame_binary(match.group(1) + ".json.gz", parse_selection(sel)),
+                                     "application/gzip", 600)
             body = logical_file(product, path)
             if path.endswith("/manifest.json"):
                 body = _strip_relative_urls(body)
