@@ -1,8 +1,9 @@
 name: SIDERAL — Global NWP | GitHub Release pública
 
 on:
-  # # schedule:
-  #   - cron: "20 9,21 * * *"
+  # Diário às 09:20 UTC: o ciclo "auto" (agora - 9 h) seleciona a rodada 00Z.
+  schedule:
+    - cron: "20 9 * * *"
   workflow_dispatch:
     inputs:
       run_date:
