@@ -20,6 +20,7 @@ import gzip
 import io
 import json
 import re
+import threading
 
 import numpy as np
 
@@ -121,33 +122,63 @@ def region_manifest(run: str, region_id: str) -> bytes:
                       for k, (lab, unit) in VARIABLE_INFO.items()},
     })
 
+_BUILD_SLOT = threading.Lock()
+_DECODER = json.JSONDecoder()
+
+
+def _grid_of(body: bytes) -> dict:
+    """Lê só o objeto ``grid`` do cabeçalho do campo (sem decodificar ~33 MB)."""
+    at = body.find(b'"grid":', 0, 8192)
+    if at < 0:
+        raise ValueError("campo multimodels sem grade")
+    head = body[at + 7: at + 7 + 4096].decode("utf-8", "replace")
+    return _DECODER.raw_decode(head.lstrip())[0]
+
+
+def _rows(body: bytes, key: str, r0: int, r1: int, c0: int, c1: int) -> np.ndarray | None:
+    """Extrai as linhas r0..r1-1 (colunas c0..c1-1) da matriz ``arrays.<key>``
+    percorrendo o texto, sem montar a matriz global em memória."""
+    at = body.find(f'"{key}":'.encode())
+    if at < 0:
+        return None
+    pos = body.find(b"[", body.find(b"[", at) + 1)   # primeiro "[" da linha 0
+    rows = []
+    for r in range(r1):
+        if pos < 0:
+            raise ValueError(f"matriz {key} truncada")
+        end = body.find(b"]", pos)
+        if r >= r0:
+            text = body[pos + 1:end].replace(b"null", b"nan").decode("ascii")
+            row = np.fromstring(text, dtype=np.float32, sep=",")
+            rows.append(row[c0:c1])
+        pos = body.find(b"[", end, end + 4)
+    return np.vstack(rows)
+
 
 def _sa_frame(run: str, hour: int) -> dict[str, np.ndarray]:
     """Recorte da América do Sul de todas as variáveis de um horário (cache em disco)."""
     key = f"mm-sa|{run}|{hour}|" + "|".join(
-        RA.manifest(PRODUCT)["_index"].get(f"{run}/fields/{v}_f{hour:03d}.json", {}).get("sha256", "") for v in VARIABLES) + "|v1"
+        RA.manifest(PRODUCT)["_index"].get(f"{run}/fields/{v}_f{hour:03d}.json", {}).get("sha256", "") for v in VARIABLES) + "|v2"
 
     def build() -> bytes:
         out: dict[str, np.ndarray] = {}
         grid = None
-        for var in VARIABLES:
-            data = json.loads(RA.logical_file(PRODUCT, f"{run}/fields/{var}_f{hour:03d}.json"))
-            g = data["grid"]
-            lat0, dlat = float(g["latitudeStart"]), float(g["latitudeStep"])
-            lon0, dlon = float(g["longitudeStart"]), float(g["longitudeStep"])
-            r0 = int(round((SA_BOUNDS[1] - lat0) / dlat)); r1 = int(round((SA_BOUNDS[3] - lat0) / dlat)) + 1
-            c0 = int(round((SA_BOUNDS[0] - lon0) / dlon)); c1 = int(round((SA_BOUNDS[2] - lon0) / dlon)) + 1
-            if dlat <= 0 or dlon <= 0 or r0 < 0 or c0 < 0:
-                raise ValueError("grade multimodels inesperada")
-            grid = (lat0 + r0 * dlat, dlat, lon0 + c0 * dlon, dlon)
-            arrays = data["arrays"]
-            for name, suffix in (("values", ""), ("spread", "_spread")):
-                rows = arrays.get(name)
-                if not isinstance(rows, list):
-                    continue
-                sub = [[np.nan if x is None else x for x in row[c0:c1]] for row in rows[r0:r1]]
-                out[var + suffix] = np.asarray(sub, dtype=np.float32)
-            del data, arrays
+        with _BUILD_SLOT:   # um horário por vez: limita o pico de memória no Render
+            for var in VARIABLES:
+                body = RA.logical_file(PRODUCT, f"{run}/fields/{var}_f{hour:03d}.json")
+                g = _grid_of(body)
+                lat0, dlat = float(g["latitudeStart"]), float(g["latitudeStep"])
+                lon0, dlon = float(g["longitudeStart"]), float(g["longitudeStep"])
+                r0 = int(round((SA_BOUNDS[1] - lat0) / dlat)); r1 = int(round((SA_BOUNDS[3] - lat0) / dlat)) + 1
+                c0 = int(round((SA_BOUNDS[0] - lon0) / dlon)); c1 = int(round((SA_BOUNDS[2] - lon0) / dlon)) + 1
+                if dlat <= 0 or dlon <= 0 or r0 < 0 or c0 < 0:
+                    raise ValueError("grade multimodels inesperada")
+                grid = (lat0 + r0 * dlat, dlat, lon0 + c0 * dlon, dlon)
+                for name, suffix in (("values", ""), ("spread", "_spread")):
+                    sub = _rows(body, name, r0, r1, c0, c1)
+                    if sub is not None:
+                        out[var + suffix] = sub
+                del body
         buf = io.BytesIO()
         np.savez_compressed(buf, _grid=np.asarray(grid, dtype=np.float64), **out)
         return buf.getvalue()
