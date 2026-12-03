@@ -14,6 +14,7 @@ import hashlib
 import logging
 import os
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -718,6 +719,29 @@ class Handler(BaseHTTPRequestHandler):
             })
 
 
+def render_keep_alive(interval: int = 600) -> None:
+    """Mantém o serviço acordado no Render: a cada 10 min chama o próprio /api/health
+    pela URL pública (o Render adormece serviços sem tráfego de entrada).
+    Só roda no Render, onde RENDER_EXTERNAL_URL é definido automaticamente."""
+    url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not url or os.environ.get("SIDERAL_KEEP_ALIVE", "1") == "0":
+        LOG.info("Keep-alive desativado (RENDER_EXTERNAL_URL ausente ou SIDERAL_KEEP_ALIVE=0).")
+        return
+    import urllib.request
+
+    def loop() -> None:
+        while True:
+            time.sleep(interval)
+            try:
+                with urllib.request.urlopen(f"{url}/api/health", timeout=15) as response:
+                    LOG.info("Keep-alive: /api/health HTTP %s", response.status)
+            except Exception as exc:  # noqa: BLE001 - só registra; tenta de novo no próximo ciclo
+                LOG.warning("Keep-alive falhou: %s", exc)
+
+    threading.Thread(target=loop, daemon=True, name="render-keep-alive").start()
+    LOG.info("Keep-alive ativo: %s/api/health a cada %s s.", url, interval)
+
+
 def main() -> None:
     logging.basicConfig(
         level=os.environ.get("LOG_LEVEL", "INFO").upper(),
@@ -727,6 +751,7 @@ def main() -> None:
     server.daemon_threads = True
     LOG.info("Sideral Backend V%s iniciado em %s:%s", VERSION, DEFAULT_HOST, DEFAULT_PORT)
     LOG.info("Rotas V3 explícitas; sem fallback/catch-all do servidor V2.")
+    render_keep_alive()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
