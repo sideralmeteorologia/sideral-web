@@ -67,6 +67,24 @@ class WRFSegmentMergeIntegrationTest(unittest.TestCase):
                     stamp = valid.strftime("%Y-%m-%d_%H:%M:%S")
                     product_name = f"frame_{hour:03d}.npz"
                     np.savez_compressed(products_dir / product_name, fixture=np.asarray([hour], dtype=np.int32))
+                    # Sondagem do horário no mesmo formato de sounding_extract.write_hour.
+                    snd = products_dir / "soundings"
+                    snd.mkdir(exist_ok=True)
+                    npts, nz = 6, 4
+                    np.savez_compressed(
+                        snd / (valid.strftime("%Y%m%dT%H%M%SZ") + ".npz"),
+                        lat=np.linspace(-26, -25, npts).astype(np.float32),
+                        lon=np.linspace(-50, -49, npts).astype(np.float32),
+                        valid_time=np.asarray(valid.strftime("%Y-%m-%dT%H:%M:%SZ")),
+                        stride=np.asarray(3), shape=np.asarray([2, 3]),
+                        lv_p=np.tile(np.asarray([9500, 8500, 5000, 900], np.int16)[:, None], (1, npts)),
+                        lv_z=np.tile(np.asarray([500, 1500, 5800, 17000], np.int16)[:, None], (1, npts)),
+                        lv_t=np.full((nz, npts), hour * 10, np.int16),
+                        lv_td=np.full((nz, npts), -100, np.int16),
+                        lv_u=np.full((nz, npts), 50, np.int16),
+                        lv_v=np.full((nz, npts), -20, np.int16),
+                        sf_ps=np.full(npts, 9600, np.int16), sf_zs=np.full(npts, 400, np.int16),
+                    )
                     segment_frames.append({
                         "file": f"wrfout_d01_{stamp}",
                         "time": stamp,
@@ -144,6 +162,15 @@ class WRFSegmentMergeIntegrationTest(unittest.TestCase):
             self.assertTrue((output / "grid.json").is_file())
             self.assertTrue((output / "vertical-f000.npz").is_file())
             self.assertTrue((output / "variable_catalog.json").is_file())
+            self.assertTrue((output / "soundings.bin").is_file())
+            self.assertEqual(manifest["soundings"]["hours"], list(range(expected_frames)))
+            self.assertEqual(manifest["soundings"]["npoints"], 6)
+            self.assertEqual(manifest["soundings"]["nlev"], 4)
+            sys.path.insert(0, str(source_runner / "shared"))
+            import sounding_pack
+            _, record = sounding_pack.read_point(output / "soundings.bin", 2)
+            t_col = len(sounding_pack.SFC_VARS) + 2 * 4
+            self.assertEqual([int(v) for v in record[:, t_col]], [h * 10 for h in range(expected_frames)])
 
 
 if __name__ == "__main__":
