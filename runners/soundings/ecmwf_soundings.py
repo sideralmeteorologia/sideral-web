@@ -127,23 +127,138 @@ def decode(path: Path, cache: dict) -> dict:
     return fields
 
 
+# Espelhos oficiais do ECMWF Open Data, na ordem de tentativa. O S3 da AWS responde
+# 503 (SlowDown) a muitos pedidos de faixa pequenos; por isso fica por último.
+MIRRORS = {
+    "azure": "https://ai4edataeuwest.blob.core.windows.net/ecmwf",
+    "google": "https://storage.googleapis.com/ecmwf-open-data",
+    "ecmwf": "https://data.ecmwf.int/forecasts",
+    "aws": "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com",
+}
+USER_AGENT = "SideralMeteorologia-Sondagens/1.0 (+https://github.com/sideralmeteorologia/sideral-web)"
+MERGE_GAP = 512 * 1024  # junta faixas separadas por até 512 KB num único pedido
+
+
+def step_name(run: dt.datetime, step: int) -> str:
+    return f"{run:%Y%m%d}/{run:%H}z/ifs/0p25/oper/{run:%Y%m%d%H}0000-{step}h-oper-fc"
+
+
+def parse_index(text: str) -> list[dict]:
+    out = []
+    for line in text.splitlines():
+        line = line.strip()
+        if line:
+            out.append(json.loads(line))
+    return out
+
+
+def wanted_entries(index: list[dict]) -> list[dict]:
+    """Campos do índice que o perfil usa (níveis de pressão + superfície)."""
+    levels = {str(l) for l in LEVELS}
+    chosen = []
+    for e in index:
+        param, levtype = str(e.get("param")), str(e.get("levtype"))
+        if levtype == "pl" and param in PL_PARAMS and str(e.get("levelist")) in levels:
+            chosen.append(e)
+        elif levtype == "sfc" and param in SFC_PARAMS:
+            chosen.append(e)
+    return chosen
+
+
+def merge_ranges(entries: list[dict], gap: int = MERGE_GAP) -> list[tuple[int, int]]:
+    """Faixas [início, fim) cobrindo todos os campos, unindo as próximas."""
+    spans = sorted((int(e["_offset"]), int(e["_offset"]) + int(e["_length"])) for e in entries)
+    merged: list[list[int]] = []
+    for a, b in spans:
+        if merged and a - merged[-1][1] <= gap:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    return [(a, b) for a, b in merged]
+
+
+def extract_messages(chunks: list[tuple[int, bytes]], entries: list[dict]) -> bytes:
+    """Recorta de cada faixa baixada só as mensagens GRIB pedidas, em ordem."""
+    out = []
+    for e in sorted(entries, key=lambda x: int(x["_offset"])):
+        off, length = int(e["_offset"]), int(e["_length"])
+        for start, data in chunks:
+            if start <= off and off + length <= start + len(data):
+                out.append(data[off - start: off - start + length])
+                break
+        else:
+            raise RuntimeError(f"campo fora das faixas baixadas: {e.get('param')} {e.get('levelist')}")
+    return b"".join(out)
+
+
+class Downloader:
+    def __init__(self, order: list[str]):
+        import requests
+
+        self.session = requests.Session()
+        self.session.headers["User-Agent"] = USER_AGENT
+        self.order = [m for m in order if m in MIRRORS]
+        self.bad: set[str] = set()
+
+    def _get(self, url: str, headers: dict | None = None, timeout=(10, 90)) -> bytes:
+        response = self.session.get(url, headers=headers or {}, timeout=timeout)
+        if response.status_code not in (200, 206):
+            raise RuntimeError(f"HTTP {response.status_code}")
+        return response.content
+
+    def fetch_step(self, run: dt.datetime, step: int) -> bytes:
+        name = step_name(run, step)
+        errors = []
+        for mirror in [m for m in self.order if m not in self.bad] + [m for m in self.order if m in self.bad]:
+            base = MIRRORS[mirror]
+            for attempt in range(1, 4):
+                try:
+                    index = parse_index(self._get(f"{base}/{name}.index", timeout=(10, 30)).decode("utf-8"))
+                    entries = wanted_entries(index)
+                    need = len(PL_PARAMS) * len(LEVELS) + len(SFC_PARAMS)
+                    if len(entries) < need:
+                        raise RuntimeError(f"índice com {len(entries)}/{need} campos")
+                    chunks = []
+                    for a, b in merge_ranges(entries):
+                        data = self._get(f"{base}/{name}.grib2", headers={"Range": f"bytes={a}-{b - 1}"})
+                        if len(data) != b - a:
+                            raise RuntimeError("faixa incompleta")
+                        chunks.append((a, data))
+                    return extract_messages(chunks, entries)
+                except Exception as exc:
+                    errors.append(f"{mirror}#{attempt}: {exc}")
+                    time.sleep(3 * attempt)
+            self.bad.add(mirror)
+            print(f"[f{step:03d}] espelho {mirror} falhou; tentando o próximo", file=sys.stderr)
+        raise RuntimeError(f"f{step:03d}: nenhum espelho respondeu ({'; '.join(errors[-4:])})")
+
+    def latest_run(self, last_step: int) -> dt.datetime:
+        now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+        run = now.replace(minute=0, second=0, microsecond=0, hour=12 if now.hour >= 12 else 0)
+        for _ in range(6):
+            for mirror in self.order:
+                try:
+                    self._get(f"{MIRRORS[mirror]}/{step_name(run, last_step)}.index", timeout=(10, 30))
+                    return run
+                except Exception:
+                    continue
+            run -= dt.timedelta(hours=12)
+        raise RuntimeError("nenhuma rodada 00Z/12Z completa encontrada nos espelhos")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output-dir", required=True)
     ap.add_argument("--max-step", type=int, default=int(os.environ.get("SOUNDINGS_MAX_STEP", "120")))
-    ap.add_argument("--source", default=os.environ.get("ECMWF_OPENDATA_SOURCE", "aws"))
+    ap.add_argument("--source", default=os.environ.get("ECMWF_OPENDATA_SOURCE", "azure,google,ecmwf,aws"))
     ap.add_argument("--work-dir", default=os.environ.get("RUNNER_TEMP", "/tmp"))
     args = ap.parse_args()
 
-    from ecmwf.opendata import Client
-
-    client = Client(source=args.source)
+    order = [m.strip() for m in args.source.split(",") if m.strip()] or list(MIRRORS)
+    dl = Downloader(order)
     steps = list(range(0, args.max_step + 1, 3))
-    run = client.latest(stream="oper", type="fc", step=steps[-1], levtype="pl", param="t")
-    # Só 00Z/12Z publicam até 144 h; se a mais recente for 06/18Z, volta para a anterior.
-    while run.hour not in (0, 12):
-        run -= dt.timedelta(hours=6)
-    print(f"ECMWF IFS {run:%Y-%m-%d %HZ}, passos 0-{steps[-1]} h ({len(steps)} horários)")
+    run = dl.latest_run(steps[-1])
+    print(f"ECMWF IFS {run:%Y-%m-%d %HZ}, passos 0-{steps[-1]} h ({len(steps)} horários), espelhos {order}")
 
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -152,20 +267,11 @@ def main() -> None:
     cache: dict = {}
     writer = None
     for step in steps:
+        t0 = time.time()
         target = work / f"f{step:03d}.grib2"
-        for attempt in range(1, 5):
-            try:
-                common = dict(date=run.strftime("%Y%m%d"), time=run.hour, stream="oper", type="fc", step=step)
-                client.retrieve(**common, levtype="pl", levelist=LEVELS, param=PL_PARAMS, target=str(target))
-                fields = decode(target, cache)
-                client.retrieve(**common, levtype="sfc", param=SFC_PARAMS, target=str(target))
-                fields.update(decode(target, cache))
-                break
-            except Exception as exc:  # rede: tenta de novo com espera crescente
-                if attempt == 4:
-                    raise
-                print(f"[f{step:03d}] tentativa {attempt} falhou: {exc}", file=sys.stderr)
-                time.sleep(20 * attempt)
+        target.write_bytes(dl.fetch_step(run, step))
+        size = target.stat().st_size
+        fields = decode(target, cache)
         target.unlink(missing_ok=True)
         missing = [k for k in [(p, l) for p in PL_PARAMS for l in LEVELS] + [(p, 0) for p in SFC_PARAMS] if k not in fields]
         if missing:
@@ -180,7 +286,7 @@ def main() -> None:
         levels, surface = build_hour(fields)
         valid = run + dt.timedelta(hours=step)
         writer.add_hour(step, f"{valid:%Y-%m-%dT%H:%M:%SZ}", levels, surface)
-        print(f"f{step:03d} ok")
+        print(f"f{step:03d} ok ({size / 1e6:.1f} MB em {time.time() - t0:.1f} s)")
     info = writer.close()
     meta = {
         "product": "sondagens-ecmwf-ifs", "model": "ECMWF IFS 0,25°", "modelKey": "ecmwf_ifs",
