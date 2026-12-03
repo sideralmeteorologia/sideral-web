@@ -490,6 +490,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(500, {"error": "Falha ao processar células meteorológicas.", "details": type(exc).__name__})
 
         if path == "/api/wrf/sounding/batch/request":
+            # Desligado: disparar um workflow do GitHub Actions por clique de visitante
+            # contraria os termos do Actions. A sondagem agora vem de arquivos publicados
+            # pelos runners (rota /api/sounding na Cloudflare) e é calculada no navegador.
+            if os.environ.get("SIDERAL_SKEWT_DISPATCH", "0") != "1":
+                return self.send_json(410, {"status": "failed", "error": "Sondagem sob demanda desativada; use a sondagem por ponto do site."})
             try:
                 payload = self.read_json_body()
                 result = dispatch_request(payload, self.client_address[0])
