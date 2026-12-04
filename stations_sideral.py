@@ -1,5 +1,5 @@
 from __future__ import annotations
-import datetime as dt,gzip,json,threading,time
+import datetime as dt,gzip,json,re,threading,time
 from urllib.parse import parse_qs,urlparse
 from concurrent.futures import ThreadPoolExecutor,as_completed
 from stations_inmet import load as load_inmet
@@ -7,6 +7,15 @@ from stations_cemaden import load_pluvio,load_hydro
 from stations_ana import load as load_ana
 from stations_extra import load_dcrs,load_metar,load_redemet
 TTL=300; STALE=6*3600; lock=threading.RLock(); cache={'saved_at':0.0,'payload':None,'json':None,'gzip':None}; sources_cache={}
+
+_SECRET_PARAM=re.compile(r'(?i)([?&](?:api_?key|key|token|access_token|apikey|senha|password)=)[^&\s\'"]+')
+_SECRET_TOKEN=re.compile(r'\b(?:github_pat_|ghp_|gho_|ghs_|ghu_)[A-Za-z0-9_]+')
+
+def _safe_error(exc):
+    """Mensagem de erro sem chaves: a resposta desta rota é pública."""
+    text=f'{type(exc).__name__}: {exc}'
+    text=_SECRET_PARAM.sub(r'\1[REDACTED]',text)
+    return _SECRET_TOKEN.sub('[REDACTED]',text)[:500]
 
 def cached_source(name,ttl,loader):
     now=time.monotonic()
@@ -19,8 +28,8 @@ def cached_source(name,ttl,loader):
         return stations,False,None
     except Exception as exc:
         with lock: old=sources_cache.get(name)
-        if old and now-old['saved_at']<STALE: return old['stations'],True,f'{type(exc).__name__}: {exc}'
-        return [],False,f'{type(exc).__name__}: {exc}'
+        if old and now-old['saved_at']<STALE: return old['stations'],True,_safe_error(exc)
+        return [],False,_safe_error(exc)
 
 def _dedupe_airports(rows):
     """NOAA e REDEMET podem representar o mesmo aeródromo pelo mesmo ICAO.
@@ -51,7 +60,7 @@ def build(force=False):
         for future in as_completed(futures):
             name=futures[future]
             try: rows,from_cache,error=future.result()
-            except Exception as exc: rows,from_cache,error=[],False,f'{type(exc).__name__}: {exc}'
+            except Exception as exc: rows,from_cache,error=[],False,_safe_error(exc)
             all_rows.extend(rows); meta[name]={'count':len(rows),'cache':from_cache,'error':error}
     all_rows=_dedupe_airports(all_rows)
     unique={x['id']:x for x in all_rows}; stations=sorted(unique.values(),key=lambda x:(x.get('network') or '',x.get('uf') or '',x.get('name') or ''))

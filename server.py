@@ -84,6 +84,17 @@ _redemet_cache_lock = threading.Lock()
 _redemet_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
+
+_SECRET_PARAM_RE = __import__("re").compile(r'(?i)([?&](?:api_?key|key|token|access_token|apikey|password)=)[^&\s\'"]+')
+_SECRET_TOKEN_RE = __import__("re").compile(r'\b(?:github_pat_|ghp_|gho_|ghs_|ghu_)[A-Za-z0-9_]+')
+
+
+def _redact_secrets(text: str) -> str:
+    """Respostas de erro são públicas: nunca devolver chaves nem tokens."""
+    text = _SECRET_PARAM_RE.sub(r"\1[REDACTED]", str(text or ""))
+    return _SECRET_TOKEN_RE.sub("[REDACTED]", text)
+
+
 class _HeadWriter:
     """Pass the response header block through, then discard the response body."""
 
@@ -634,7 +645,7 @@ class Handler(BaseHTTPRequestHandler):
                 cached = _redemet_cache.get(product)
             if cached and __import__("time").monotonic() - cached[0] <= 300:
                 return self.send_json(200, cached[1], {"X-Sideral-Cache": "stale"})
-            safe = str(exc).replace(key, "[REDACTED]")
+            safe = _redact_secrets(str(exc).replace(key, "[REDACTED]"))
             return self.send_json(502, {
                 "status": False,
                 "provider": "REDEMET / DECEA",
@@ -685,7 +696,7 @@ class Handler(BaseHTTPRequestHandler):
                 if (parsed.hostname or "").lower() != REDEMET_IMAGE_HOST or not parsed.path.startswith("/radar/"):
                     raise RuntimeError("URL de imagem retornada pela REDEMET não é permitida.")
             except Exception as exc:
-                return self.send_json(502, {"status": False, "provider": "REDEMET / DECEA", "error": "Falha ao obter quadro para o SuperRes.", "details": str(exc)[:500]})
+                return self.send_json(502, {"status": False, "provider": "REDEMET / DECEA", "error": "Falha ao obter quadro para o SuperRes.", "details": _redact_secrets(str(exc))[:500]})
 
         try:
             response = requests.get(
@@ -720,7 +731,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(502, {
                 "status": False,
                 "error": "Falha ao processar PNG do radar.",
-                "details": str(exc)[:500],
+                "details": _redact_secrets(str(exc))[:500],
             })
 
 
