@@ -1,0 +1,112 @@
+name: SIDERAL | Sondagens DWD AICON
+
+# Sondagens por ponto (Skew-T click-to-point e capitais) do DWD AICON (opendata.dwd.de),
+# remapeado da malha ICON com os pesos oficiais do DWD. Duas execuções por dia.
+# O site não dispara este workflow: o navegador só lê o arquivo publicado.
+on:
+  schedule:
+    - cron: "41 5 * * *"
+    - cron: "41 17 * * *"
+  workflow_dispatch:
+    inputs:
+      max_step:
+        description: "Último horário (h, múltiplo de 6, até 120)"
+        required: false
+        default: "120"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sondagens-dwd-aicon
+  cancel-in-progress: false
+
+jobs:
+  soundings:
+    name: Coletar perfis e publicar soundings.bin
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "requests>=2.31" "eccodes>=2.42.0" "numpy>=1.26,<3" "netCDF4>=1.6"
+
+      - name: Testes do coletor
+        run: python -m unittest discover -s runners/soundings -p 'test_*.py'
+
+      - name: Restaurar pesos de regrade ICON (cache compartilhado com o coletor global)
+        id: icon_weights
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/icon-regrid-archive
+          key: icon-global2world-025-v1
+
+      - name: Pesos oficiais DWD (ICON_GLOBAL2WORLD_025_EASY)
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=.cache/icon-regrid-archive/ICON_GLOBAL2WORLD_025_EASY.tar.bz2
+          mkdir -p .cache/icon-regrid-archive .cache/icon-regrid
+          if [[ ! -s "$archive" ]]; then
+            for attempt in 1 2 3 4 5; do
+              if curl -fL --retry 5 --retry-all-errors --retry-delay 10 \
+                   https://opendata.dwd.de/weather/lib/cdo/ICON_GLOBAL2WORLD_025_EASY.tar.bz2 -o "$archive" \
+                 && bzip2 -t "$archive"; then break; fi
+              rm -f "$archive"
+              if [[ $attempt -eq 5 ]]; then echo "::error::Pesos de regrade ICON indisponíveis no DWD."; exit 1; fi
+              sleep $((attempt * 30))
+            done
+          fi
+          tar -xjf "$archive" -C .cache/icon-regrid --wildcards '*target_grid_world_025.txt' '*weights_icogl2world_025.nc'
+          test -n "$(find .cache/icon-regrid -name weights_icogl2world_025.nc -print -quit)"
+
+      - name: Salvar pesos no cache
+        if: steps.icon_weights.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/icon-regrid-archive
+          key: icon-global2world-025-v1
+
+      - name: Coletar DWD AICON (América do Sul, 0,5°)
+        shell: bash
+        env:
+          SOUNDINGS_MAX_STEP: ${{ inputs.max_step || '120' }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/model-artifacts/sideral-soundings-dwd-aicon-${{ github.run_id }}"
+          python runners/soundings/aicon_soundings.py --output-dir "$out" --regrid-dir .cache/icon-regrid
+          test -s "$out/soundings.bin"
+          python -m json.tool "$out/metadata.json" >/dev/null
+          ls -la "$out"
+
+      - name: Publicar na Release e no espelho raw
+        if: github.ref == 'refs/heads/main'
+        env:
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          SOURCE_WORKFLOW_PATH: .github/workflows/sondagens-dwd-aicon.yml
+          SOURCE_WORKFLOW_NAME: ${{ github.workflow }}
+          SOURCE_COMMIT_SHA: ${{ github.sha }}
+          SOURCE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          SOURCE_ARTIFACTS_DIR: ${{ runner.temp }}/model-artifacts
+          RELEASE_ASSETS_DIR: ${{ runner.temp }}/release-assets
+          PUBLISH_JSON_TWINS: "false"
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SOURCE_COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python3 .github/scripts/publish_model_release.py publish
