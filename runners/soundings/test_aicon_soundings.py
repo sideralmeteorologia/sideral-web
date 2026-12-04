@@ -77,6 +77,7 @@ class DiscoveryTest(unittest.TestCase):
             "/T/": ["lvt1/"], "/T/lvt1/": ["150/"], "/T/lvt1/150/": ["lv1/"],
             "/T/lvt1/150/lv1/": ["1/", "10/", "2/"], "/T/lvt1/150/lv1/1/": ["r/"], "/T/lvt1/150/lv1/2/": ["r/"],
             "/T/lvt1/150/lv1/10/": ["r/"], "/PS/": ["r/"],
+            "/PS/r/": ["2026-12-03T18%3A00/", "2026-12-04T00%3A00/"],
         }
 
         class H(http.server.BaseHTTPRequestHandler):
@@ -96,13 +97,15 @@ class DiscoveryTest(unittest.TestCase):
             d = ac.Dwd()
             t = d.level_roots("T")
             ps = d.level_roots("PS")
+            runs = d.listing(ps[0][1] + "/r")
         finally:
             ac.BASE = old
             srv.shutdown()
         self.assertEqual([lab for lab, _ in t], ["lvt1/150/lv1/1", "lvt1/150/lv1/2", "lvt1/150/lv1/10"])
         self.assertEqual(len(ps), 1)
+        self.assertEqual(runs, ["2026-12-03T18:00/", "2026-12-04T00:00/"])     # %3A decodificado
         self.assertTrue(ps[0][1].endswith("/PS"))
-        self.assertEqual(ac.step_file(ps[0][1], "2026-12-04T00:00", 6).split("/PS/")[1], "r/2026-12-04T00:00/s/PT006H00M.grib2")
+        self.assertEqual(ac.step_file(ps[0][1], "2026-12-04T00:00", 6).split("/PS/")[1], "r/2026-12-04T00%3A00/s/PT006H00M.grib2")
 
 
 if __name__ == "__main__":
