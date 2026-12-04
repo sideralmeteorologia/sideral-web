@@ -97,6 +97,41 @@ def build_hour(fields: dict) -> tuple[dict, dict]:
     return levels, surface
 
 
+def _grid_cache(gid, cache: dict) -> None:
+    import eccodes
+
+    if "rows" in cache:
+        return
+    nj, ni = eccodes.codes_get(gid, "Nj"), eccodes.codes_get(gid, "Ni")
+    lat0 = eccodes.codes_get(gid, "latitudeOfFirstGridPointInDegrees")
+    lon0 = eccodes.codes_get(gid, "longitudeOfFirstGridPointInDegrees")
+    dlat = eccodes.codes_get(gid, "jDirectionIncrementInDegrees")
+    dlon = eccodes.codes_get(gid, "iDirectionIncrementInDegrees")
+    if eccodes.codes_get(gid, "jScansPositively") == 0:
+        dlat = -dlat
+    rows, cols, lats, lons = region_indices(lat0, lon0, dlat, dlon, nj, ni)
+    cache.update(rows=rows, cols=cols, nj=nj, ni=ni, lat=np.repeat(lats, cols.size), lon=np.tile(lons, rows.size))
+
+
+def decode_in_order(path: Path, cache: dict) -> list[np.ndarray]:
+    """Valores recortados de cada mensagem GRIB, na ordem do arquivo (grade lat/lon regular)."""
+    import eccodes
+
+    out = []
+    with path.open("rb") as stream:
+        while True:
+            gid = eccodes.codes_grib_new_from_file(stream)
+            if gid is None:
+                break
+            try:
+                _grid_cache(gid, cache)
+                values = eccodes.codes_get_values(gid).reshape(cache["nj"], cache["ni"])
+                out.append(values[np.ix_(cache["rows"], cache["cols"])].reshape(-1).astype(np.float64))
+            finally:
+                eccodes.codes_release(gid)
+    return out
+
+
 def decode(path: Path, cache: dict) -> dict:
     import eccodes
 
