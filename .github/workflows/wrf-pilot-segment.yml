@@ -153,7 +153,8 @@ jobs:
           name: wrf-${{ inputs.product_id }}-icon-cache-${{ github.run_id }}
           path: ${{ inputs.product_id }}_icon_cache/
           if-no-files-found: error
-          retention-days: 2
+          # Lido pelo último restart da cadeia; CIM 4 km/TARC passam de 40 h.
+          retention-days: 5
 
       - name: Upload segment JSON and grids
         uses: actions/upload-artifact@v4
@@ -163,7 +164,9 @@ jobs:
             ${{ inputs.product_id }}-products-${{ inputs.segment_index }}.json
             ${{ inputs.product_id }}_products_${{ inputs.segment_index }}/
           if-no-files-found: error
-          retention-days: 2
+          # Só é lido pelo job publish ao fim da cadeia inteira, não pelo
+          # segmento seguinte; precisa sobreviver à previsão completa.
+          retention-days: 5
 
       - name: Package diagnostics on failure
         if: failure()
