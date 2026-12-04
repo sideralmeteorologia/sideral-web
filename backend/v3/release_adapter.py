@@ -611,7 +611,7 @@ def wrf_frame_binary(product: str, hour: int, wanted: tuple[str, ...] | None = N
 # O JSON publicado tem 12-34 MB descompactado; aqui ele é varrido como texto,
 # sem montar o objeto inteiro, e só os campos pedidos viram números.
 # ----------------------------------------------------------------------------
-_GLOBAL_BIN = re.compile(r"^(data/[a-z0-9_]+/[a-z0-9_]+/F\d{3})\.bin$")
+_GLOBAL_BIN = re.compile(r"^(data/[a-z0-9_]+/[a-z0-9_]+/F\d{3}(?:-part\d+)?)\.bin$")
 _DECODER = json.JSONDecoder()
 
 
