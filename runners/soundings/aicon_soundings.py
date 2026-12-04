@@ -22,6 +22,7 @@ import re
 import sys
 import time
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 import numpy as np
 
@@ -161,7 +162,9 @@ class Dwd:
 
     def listing(self, url: str) -> list[str]:
         html = self.get(url.rstrip("/") + "/", tries=3).decode("utf-8", "replace")
-        return [h for h in re.findall(r'href="([^"?#]+)"', html) if not h.startswith(("/", "..", "http"))]
+        # O DWD codifica os dois-pontos das pastas de rodada (2026-12-04T00%3A00/).
+        hrefs = [unquote(h) for h in re.findall(r'href="([^"?#]+)"', html)]
+        return [h for h in hrefs if not h.startswith(("/", "..", "http"))]
 
     def level_roots(self, param: str) -> list[tuple[str, str]]:
         """[(rótulo do nível, URL até antes de r/)] descobertos nas listagens do DWD."""
@@ -183,7 +186,7 @@ class Dwd:
 
 
 def step_file(root: str, run: str, step: int) -> str:
-    return f"{root}/r/{run}/s/PT{step:03d}H00M.grib2"
+    return f"{root}/r/{quote(run)}/s/PT{step:03d}H00M.grib2"
 
 
 def decode_native(data: bytes) -> np.ndarray:
@@ -216,7 +219,7 @@ def main() -> None:
     run = None
     for cand in reversed(runs):
         try:
-            names = dwd.listing(f"{roots3d['T'][0][1]}/r/{cand}/s")
+            names = dwd.listing(f"{roots3d['T'][0][1]}/r/{quote(cand)}/s")
             if f"PT{steps[-1]:03d}H00M.grib2" in names:
                 run = cand
                 break
