@@ -20,6 +20,12 @@ class EcmwfSoundingsTest(unittest.TestCase):
         _, _, _, lons2 = es.region_indices(90.0, 0.0, -0.25, 0.25, 721, 1440)
         self.assertTrue(np.allclose(lons2, lons))
 
+    def test_ecmwf_brazil_box_at_quarter_degree(self):
+        rows, cols, lats, lons = es.region_indices(90.0, -180.0, -0.25, 0.25, 721, 1440, es.ECMWF_BOX, es.ECMWF_STEP)
+        self.assertEqual((rows.size, cols.size), (173, 177))
+        self.assertEqual((lats[0], lats[-1], lons[0], lons[-1]), (7.0, -36.0, -76.0, -32.0))
+        self.assertTrue(np.allclose(np.diff(lons), 0.25))
+
     def _fields(self, n, ps):
         f = {("sp", 0): np.full(n, ps * 100.0), ("2t", 0): np.full(n, 300.0), ("2d", 0): np.full(n, 290.0),
              ("10u", 0): np.full(n, 3.0), ("10v", 0): np.full(n, -4.0)}
