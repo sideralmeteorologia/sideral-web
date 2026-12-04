@@ -31,15 +31,23 @@ LAT_N, LAT_S, LON_W, LON_E = 15.0, -60.0, -95.0, -25.0
 STEP_DEG = 0.5
 
 
-def region_indices(lat0: float, lon0: float, dlat: float, dlon: float, nj: int, ni: int):
+# ECMWF: Brasil e vizinhança a 0,25° (mesmo recorte dos mapas de alta resolução).
+ECMWF_BOX = {"north": 7.0, "south": -36.0, "west": -76.0, "east": -32.0}
+ECMWF_STEP = 0.25
+
+
+def region_indices(lat0: float, lon0: float, dlat: float, dlon: float, nj: int, ni: int, box: dict | None = None,
+                   step: float | None = None):
     """Índices (linhas, colunas) da grade global regular que caem na região, a cada STEP_DEG."""
+    box = box or {"north": LAT_N, "south": LAT_S, "west": LON_W, "east": LON_E}
+    step = step or STEP_DEG
     lats = lat0 + dlat * np.arange(nj)
     lons = lon0 + dlon * np.arange(ni)
     lons = ((lons + 180.0) % 360.0) - 180.0
-    rows = [j for j in range(nj) if LAT_S - 1e-6 <= lats[j] <= LAT_N + 1e-6
-            and round((LAT_N - lats[j]) / STEP_DEG, 6) % 1 == 0]
-    cols = [i for i in range(ni) if LON_W - 1e-6 <= lons[i] <= LON_E + 1e-6
-            and round((lons[i] - LON_W) / STEP_DEG, 6) % 1 == 0]
+    rows = [j for j in range(nj) if box["south"] - 1e-6 <= lats[j] <= box["north"] + 1e-6
+            and round((box["north"] - lats[j]) / step, 6) % 1 == 0]
+    cols = [i for i in range(ni) if box["west"] - 1e-6 <= lons[i] <= box["east"] + 1e-6
+            and round((lons[i] - box["west"]) / step, 6) % 1 == 0]
     rows = sorted(rows, key=lambda j: -lats[j])
     cols = sorted(cols, key=lambda i: lons[i])
     return np.asarray(rows), np.asarray(cols), lats[rows], lons[cols]
@@ -109,7 +117,7 @@ def _grid_cache(gid, cache: dict) -> None:
     dlon = eccodes.codes_get(gid, "iDirectionIncrementInDegrees")
     if eccodes.codes_get(gid, "jScansPositively") == 0:
         dlat = -dlat
-    rows, cols, lats, lons = region_indices(lat0, lon0, dlat, dlon, nj, ni)
+    rows, cols, lats, lons = region_indices(lat0, lon0, dlat, dlon, nj, ni, cache.get("box"), cache.get("step"))
     cache.update(rows=rows, cols=cols, nj=nj, ni=ni, lat=np.repeat(lats, cols.size), lon=np.tile(lons, rows.size))
 
 
@@ -152,7 +160,7 @@ def decode(path: Path, cache: dict) -> dict:
                     dlon = eccodes.codes_get(gid, "iDirectionIncrementInDegrees")
                     if eccodes.codes_get(gid, "jScansPositively") == 0:
                         dlat = -dlat
-                    rows, cols, lats, lons = region_indices(lat0, lon0, dlat, dlon, nj, ni)
+                    rows, cols, lats, lons = region_indices(lat0, lon0, dlat, dlon, nj, ni, cache.get("box"), cache.get("step"))
                     cache.update(rows=rows, cols=cols, nj=nj, ni=ni,
                                  lat=np.repeat(lats, cols.size), lon=np.tile(lons, rows.size))
                 values = eccodes.codes_get_values(gid).reshape(cache["nj"], cache["ni"])
@@ -299,7 +307,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     work = Path(args.work_dir) / "ecmwf-soundings"
     work.mkdir(parents=True, exist_ok=True)
-    cache: dict = {}
+    cache: dict = {"box": ECMWF_BOX, "step": ECMWF_STEP}
     writer = None
     for step in steps:
         t0 = time.time()
@@ -315,7 +323,7 @@ def main() -> None:
             writer = SoundingWriter(out / "soundings.bin", cache["lat"], cache["lon"], len(LEVELS), len(steps), {
                 "product": "sondagens-ecmwf-ifs", "model": "ECMWF IFS 0,25°", "modelKey": "ecmwf_ifs",
                 "source": "ECMWF Open Data (CC-BY-4.0)", "initTime": f"{run:%Y-%m-%dT%H:00:00Z}",
-                "grid": {"type": "latlon", "step": STEP_DEG, "north": LAT_N, "south": LAT_S, "west": LON_W, "east": LON_E,
+                "grid": {"type": "latlon", "step": ECMWF_STEP, **ECMWF_BOX,
                          "nlat": int(cache["rows"].size), "nlon": int(cache["cols"].size)},
             })
         levels, surface = build_hour(fields)
@@ -327,7 +335,7 @@ def main() -> None:
         "product": "sondagens-ecmwf-ifs", "model": "ECMWF IFS 0,25°", "modelKey": "ecmwf_ifs",
         "initTime": f"{run:%Y-%m-%dT%H:00:00Z}", "source": "ECMWF Open Data (CC-BY-4.0)",
         "soundings": {"file": "soundings.bin", "format": "sideral-sounding-v1", "npoints": info["npoints"],
-                      "nlev": info["nlev"], "hours": info["hours"], "bytes": info["bytes"], "gridStepDeg": STEP_DEG},
+                      "nlev": info["nlev"], "hours": info["hours"], "bytes": info["bytes"], "gridStepDeg": ECMWF_STEP},
         "levelsHpa": LEVELS,
     }
     (out / "metadata.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
