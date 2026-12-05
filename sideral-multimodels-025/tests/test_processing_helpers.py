@@ -45,3 +45,12 @@ def test_matrix_json_writer_never_emits_nan_or_infinity(tmp_path):
         _write_matrix_json(stream, matrix)
     parsed = json.loads(path.read_text(encoding="utf-8"))
     assert parsed == [[1.25, None], [3.5, None]]
+
+
+def test_icon_v1_urls_follow_dwd_open_data_layout():
+    from sideral_multimodels_025.providers import downloaders
+
+    assert downloaders.icon_v1_url("T_2M", "20261205", "06", 6) == (
+        "https://opendata.dwd.de/weather/nwp/v1/m/icon/p/T_2M/r/2026-12-05T06%3A00/s/PT006H00M.grib2"
+    )
+    assert downloaders.icon_v1_url("CLAT", "20261205", "18", 0).endswith("/CLAT/r/2026-12-05T18%3A00/s/PT000H00M.grib2")
