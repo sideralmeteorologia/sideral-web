@@ -1,0 +1,10 @@
+{
+  "schema": "sideral-global-nwp-model-status-v1",
+  "model_key": "hgefs",
+  "status": "partial",
+  "run_utc": "2026-12-05T00:00:00+00:00",
+  "message": "2 regiões preparadas; 2776 campos GRIB convertidos para JSON; 1 ocorrências de coleta/regrade registradas.",
+  "errors": [
+    "F000 hgefs/sfc: RuntimeError: hgefs/sfc F000 falhou após 1 tentativa(s): ValueError: 🦨 GRIB2 file not found: self.model='hgefs' self.date=Timestamp('2026-12-05 00:00:00') self.fxx=0"
+  ]
+}
