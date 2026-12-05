@@ -153,7 +153,9 @@ jobs:
           name: wrf-${{ inputs.product_id }}-icon-cache-${{ github.run_id }}
           path: ${{ inputs.product_id }}_icon_cache/
           if-no-files-found: error
-          retention-days: 2
+          # Must outlive the whole chain: 14 segments of ~4 h (up to 6 h each)
+          # take 2-3.5 days, and restarts read this cache until the last one.
+          retention-days: 5
 
       - name: Upload segment JSON and grids
         uses: actions/upload-artifact@v4
@@ -163,7 +165,8 @@ jobs:
             ${{ inputs.product_id }}-products-${{ inputs.segment_index }}.json
             ${{ inputs.product_id }}_products_${{ inputs.segment_index }}/
           if-no-files-found: error
-          retention-days: 2
+          # The final merge needs every segment, including seg00 from days ago.
+          retention-days: 5
 
       - name: Package diagnostics on failure
         if: failure()
