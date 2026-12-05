@@ -1,7 +1,7 @@
 import requests
 import pytest
 
-from sideral_multimodels_025 import downloaders
+from sideral_multimodels_025.providers import downloaders
 
 
 def test_icon_v1_url_uses_dwd_v1_layout_and_encoded_cycle():
