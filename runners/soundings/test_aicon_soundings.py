@@ -70,6 +70,19 @@ class PhysicsTest(unittest.TestCase):
         self.assertAlmostEqual(surface["zs"][0], 0.0, delta=1)
         self.assertLess(surface["td2"][0], surface["t2"][0])
 
+    def test_analysis_without_pmsl_uses_reference_terrain(self):
+        # AICON não publica PMSL em PT000H: o terreno vem de outro passo.
+        zl = np.linspace(9000, 200, 13)
+        n = 2
+        lv = {"p": np.tile(isa_p(zl)[:, None] * 100, (1, n)), "t": np.tile((288.15 - 0.0065 * zl)[:, None], (1, n)),
+              "q": np.full((13, n), 1e-6), "u": np.zeros((13, n)), "v": np.ones((13, n))}
+        sf = {"ps": np.full(n, 1013.25 * 100), "t2": np.full(n, 288.15),
+              "rh2": np.full(n, 70.0), "u10": np.zeros(n), "v10": np.zeros(n)}
+        _, surface, _ = ac.build_hour(lv, sf, np.array([0.0, 5.0]))
+        np.testing.assert_allclose(surface["zs"], [0.0, 5.0])
+        with self.assertRaises(RuntimeError):
+            ac.build_hour(lv, sf)
+
 
 class DiscoveryTest(unittest.TestCase):
     def test_level_roots_follow_listings(self):

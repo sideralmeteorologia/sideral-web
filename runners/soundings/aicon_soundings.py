@@ -105,8 +105,12 @@ def surface_height(pmsl_hpa, ps_hpa, t2_c):
     return z
 
 
-def build_hour(lv: dict, sf: dict) -> tuple[dict, dict, int]:
-    """lv[nome] (nlev, n) em unidades SI nativas; sf[nome] (n,). Devolve níveis do chão para cima."""
+def build_hour(lv: dict, sf: dict, zs_fallback=None) -> tuple[dict, dict, int]:
+    """lv[nome] (nlev, n) em unidades SI nativas; sf[nome] (n,). Devolve níveis do chão para cima.
+
+    Sem sf["pmsl"] (o AICON não publica PMSL na análise), a altura do terreno vem
+    de zs_fallback, estimada num passo em que o PMSL existe.
+    """
     p = lv["p"] / 100.0
     order = np.argsort(-np.nanmean(p, axis=1))                     # maior pressão primeiro
     p = p[order]
@@ -115,7 +119,12 @@ def build_hour(lv: dict, sf: dict) -> tuple[dict, dict, int]:
     u, v = lv["u"][order], lv["v"][order]
     ps = sf["ps"] / 100.0
     t2 = sf["t2"] - 273.15
-    zs = surface_height(sf["pmsl"] / 100.0, ps, t2)
+    if "pmsl" in sf:
+        zs = surface_height(sf["pmsl"] / 100.0, ps, t2)
+    elif zs_fallback is not None:
+        zs = np.asarray(zs_fallback, dtype=np.float64)
+    else:
+        raise RuntimeError("AICON: PMSL ausente e sem altura de terreno de referência")
     e2 = np.clip(sf["rh2"], 1, 100) / 100.0 * 6.112 * np.exp(17.67 * t2 / (t2 + 243.5))
     td2 = np.minimum(243.5 * np.log(e2 / 6.112) / (17.67 - np.log(e2 / 6.112)), t2)
     # Alturas: hipsométrica desde a superfície, Tv média de cada camada.
@@ -239,6 +248,21 @@ def main() -> None:
     writer = SoundingWriter(out / "soundings.bin", lat, lon, nlev, len(steps), {
         "product": "sondagens-dwd-aicon", "model": "DWD AICON", "modelKey": "icon_ai", "source": "DWD Open Data (AICON)",
         "initTime": f"{run_dt:%Y-%m-%dT%H:00:00Z}", "grid": {"type": "latlon", "step": STEP_DEG}})
+    # O AICON publica PMSL só a partir de PT003H (TOT_PREC idem). O PMSL serve
+    # apenas para estimar a altura do terreno, que é estática: nos passos sem
+    # PMSL usa-se o terreno estimado no primeiro passo que o tem.
+    pmsl_files = set(dwd.listing(f"{roots_sfc['PMSL'][0][1]}/r/{quote(run)}/s"))
+    pmsl_steps = {s for s in steps if f"PT{s:03d}H00M.grib2" in pmsl_files}
+    zs_fallback = None
+    if len(pmsl_steps) < len(steps):
+        if not pmsl_steps:
+            raise RuntimeError(f"AICON {run}: PMSL ausente em todos os passos")
+        ref = min(pmsl_steps)
+        ref_sf = {short: remap.apply(decode_native(dwd.get(step_file(roots_sfc[name][0][1], run, ref))))
+                  for name, short in (("PMSL", "pmsl"), ("PS", "ps"), ("T_2M", "t2"))}
+        zs_fallback = surface_height(ref_sf["pmsl"] / 100.0, ref_sf["ps"] / 100.0, ref_sf["t2"] - 273.15)
+        missing = sorted(set(steps) - pmsl_steps)
+        print(f"AICON sem PMSL em {missing}; terreno estimado em f{ref:03d}")
     with cf.ThreadPoolExecutor(max_workers=8) as pool:
         for step in steps:
             t0 = time.time()
@@ -247,6 +271,8 @@ def main() -> None:
                 for k, (_, root) in enumerate(roots):
                     jobs[("3d", VARS_3D[name], k)] = pool.submit(dwd.get, step_file(root, run, step))
             for name, roots in roots_sfc.items():
+                if name == "PMSL" and step not in pmsl_steps:
+                    continue
                 jobs[("sfc", VARS_SFC[name], 0)] = pool.submit(dwd.get, step_file(roots[0][1], run, step))
             lv = {v: np.empty((nlev, lat.size)) for v in VARS_3D.values()}
             sf = {}
@@ -256,7 +282,7 @@ def main() -> None:
                     lv[name][k] = values
                 else:
                     sf[name] = values
-            levels, surface, _ = build_hour(lv, sf)
+            levels, surface, _ = build_hour(lv, sf, zs_fallback)
             writer.add_hour(step, f"{run_dt + dt.timedelta(hours=step):%Y-%m-%dT%H:%M:%SZ}", levels, surface)
             print(f"f{step:03d} ok ({time.time() - t0:.1f} s)")
     info = writer.close()
