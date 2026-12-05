@@ -31,7 +31,7 @@ from backend.metbr_skewt_batch import (
 )
 from backend.v3.compat import invoke_legacy, invoke_legacy_post
 from backend.v3.cors import ALLOWED_ORIGINS, is_allowed_origin
-from backend.v3 import data_proxy, publications, public_data_services, status as status_service, skewt_assets
+from backend.v3 import data_proxy, publications, public_data_services, status as status_service, skewt_assets, site_notice
 from backend.v3.public_response import sanitize_public_payload
 import stations_sideral
 
@@ -313,6 +313,12 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/api/status":
                 return self.send_json(200, status_service.snapshot(), {"Cache-Control": "no-store"})
+
+            # Aviso temporário do site; expira sozinho em horário absoluto (UTC).
+            if path == "/api/site/notice":
+                return self.send_json(200, site_notice.snapshot(), {"Cache-Control": "public, max-age=60"})
+            if path == "/api/site/notice.js":
+                return self.send_binary(200, site_notice.script(), "application/javascript; charset=utf-8", "public, max-age=60")
 
             # Runtime / observability
             if path in {"/api/health", "/health"}:

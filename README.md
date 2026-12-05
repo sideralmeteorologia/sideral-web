@@ -32,6 +32,8 @@ Configure variáveis no painel de ambiente do serviço; nunca inclua valores sec
 | `SIDERAL_ADAPTER_CACHE_BYTES` | Limite do cache em disco (padrão 1,5 GB). |
 | `SIDERAL_SKEWT_REPOSITORY` | Repositório dos workflows de Skew-T por clique (padrão `sideralmeteorologia/sideral-web`). |
 | `SIDERAL_SKEWT_RELEASE_REPOSITORY` | Repositório das releases de Skew-T pré-gerados (padrão `sideralmeteorologia/sideral-web`). |
+| `SIDERAL_NOTICE_UNTIL` | Fim do aviso de manutenção do site em ISO-8601 UTC (padrão `2026-12-05T19:00:00Z`). |
+| `SIDERAL_NOTICE_ENABLED` | `0` desliga o aviso de manutenção imediatamente. |
 
 As origens CORS permitidas são fixas no código V3: HTTP e HTTPS para `sideralmeteorologia.com.br`, `www.sideralmeteorologia.com.br` e `sideral-teste.pages.dev`. Não use `*`.
 
@@ -93,3 +95,16 @@ python server.py
 O pacote de runtime inclui apenas módulos importados pelo servidor e por adaptadores explicitamente habilitados, geometrias de mapa usadas na renderização e dependências meteorológicas necessárias. Não inclui protótipos HTML, dumps de dados, históricos, caches locais, pipelines de execução dos modelos ou dependências de desktop.
 
 As variáveis de ambiente e controles de implantação estão descritos neste documento. Nunca versionar tokens, chaves ou arquivos `.env`.
+
+## Aviso de manutenção do site
+
+`GET /api/site/notice` devolve o aviso em JSON (`active`, `message`, `expiresAt`).
+`GET /api/site/notice.js` devolve um script que mostra o aviso num cartão pequeno no
+canto inferior esquerdo, com botão de fechar. Para exibir, o site inclui uma vez:
+
+```html
+<script src="https://sideral-backend.onrender.com/api/site/notice.js" defer></script>
+```
+
+O aviso some sozinho no horário de `SIDERAL_NOTICE_UNTIL`, sem redeploy. Depois disso o
+script responde vazio e pode ficar no site para os próximos avisos.
