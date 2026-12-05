@@ -1,0 +1,3380 @@
+{
+  "schema": "sideral-multimodels-manifest-v1",
+  "product": "SIDERAL MULTIMODELS 0.25",
+  "productId": "multimodels-025",
+  "version": "1.0.0",
+  "status": "complete_with_qc",
+  "runDate": "20261205",
+  "runCycle": "06Z",
+  "initTime": "2026-12-05T06:00:00Z",
+  "resolutionDegrees": 0.25,
+  "grid": {
+    "rows": 721,
+    "columns": 1440,
+    "latitudeStart": -90.0,
+    "latitudeStep": 0.25,
+    "longitudeStart": -180.0,
+    "longitudeStep": 0.25,
+    "longitudeWrap": "[-180, 180)",
+    "arrayOrder": "latitude-major; rows west-to-east"
+  },
+  "forecastHours": [
+    0,
+    6,
+    12,
+    18,
+    24,
+    30,
+    36,
+    42,
+    48,
+    54,
+    60,
+    66,
+    72,
+    78,
+    84,
+    90,
+    96,
+    102,
+    108,
+    114,
+    120,
+    126,
+    132,
+    138,
+    144
+  ],
+  "models": [
+    "ecmwf",
+    "gfs",
+    "icon"
+  ],
+  "minimumModelsPerCell": 2,
+  "variableNames": [
+    "t2m",
+    "d2m",
+    "u10",
+    "v10",
+    "msl",
+    "tp6h"
+  ],
+  "fileCount": 150,
+  "files": [
+    {
+      "path": "fields/t2m_f000.json",
+      "field": "t2m",
+      "forecastHour": 0,
+      "validTime": "2026-12-05T06:00:00Z",
+      "units": "degC",
+      "size": 33036403
+    },
+    {
+      "path": "fields/d2m_f000.json",
+      "field": "d2m",
+      "forecastHour": 0,
+      "validTime": "2026-12-05T06:00:00Z",
+      "units": "degC",
+      "size": 32922608
+    },
+    {
+      "path": "fields/u10_f000.json",
+      "field": "u10",
+      "forecastHour": 0,
+      "validTime": "2026-12-05T06:00:00Z",
+      "units": "m s-1",
+      "size": 33204131
+    },
+    {
+      "path": "fields/v10_f000.json",
+      "field": "v10",
+      "forecastHour": 0,
+      "validTime": "2026-12-05T06:00:00Z",
+      "units": "m s-1",
+      "size": 33198311
+    },
+    {
+      "path": "fields/msl_f000.json",
+      "field": "msl",
+      "forecastHour": 0,
+      "validTime": "2026-12-05T06:00:00Z",
+      "units": "hPa",
+      "size": 33148790
+    },
+    {
+      "path": "fields/tp6h_f000.json",
+      "field": "tp6h",
+      "forecastHour": 0,
+      "validTime": "2026-12-05T06:00:00Z",
+      "units": "mm",
+      "size": 10388926
+    },
+    {
+      "path": "fields/t2m_f006.json",
+      "field": "t2m",
+      "forecastHour": 6,
+      "validTime": "2026-12-05T12:00:00Z",
+      "units": "degC",
+      "size": 33045530
+    },
+    {
+      "path": "fields/d2m_f006.json",
+      "field": "d2m",
+      "forecastHour": 6,
+      "validTime": "2026-12-05T12:00:00Z",
+      "units": "degC",
+      "size": 32926975
+    },
+    {
+      "path": "fields/u10_f006.json",
+      "field": "u10",
+      "forecastHour": 6,
+      "validTime": "2026-12-05T12:00:00Z",
+      "units": "m s-1",
+      "size": 33197305
+    },
+    {
+      "path": "fields/v10_f006.json",
+      "field": "v10",
+      "forecastHour": 6,
+      "validTime": "2026-12-05T12:00:00Z",
+      "units": "m s-1",
+      "size": 33185949
+    },
+    {
+      "path": "fields/msl_f006.json",
+      "field": "msl",
+      "forecastHour": 6,
+      "validTime": "2026-12-05T12:00:00Z",
+      "units": "hPa",
+      "size": 33141890
+    },
+    {
+      "path": "fields/tp6h_f006.json",
+      "field": "tp6h",
+      "forecastHour": 6,
+      "validTime": "2026-12-05T12:00:00Z",
+      "units": "mm",
+      "size": 27737130
+    },
+    {
+      "path": "fields/t2m_f012.json",
+      "field": "t2m",
+      "forecastHour": 12,
+      "validTime": "2026-12-05T18:00:00Z",
+      "units": "degC",
+      "size": 33035483
+    },
+    {
+      "path": "fields/d2m_f012.json",
+      "field": "d2m",
+      "forecastHour": 12,
+      "validTime": "2026-12-05T18:00:00Z",
+      "units": "degC",
+      "size": 32925046
+    },
+    {
+      "path": "fields/u10_f012.json",
+      "field": "u10",
+      "forecastHour": 12,
+      "validTime": "2026-12-05T18:00:00Z",
+      "units": "m s-1",
+      "size": 33197043
+    },
+    {
+      "path": "fields/v10_f012.json",
+      "field": "v10",
+      "forecastHour": 12,
+      "validTime": "2026-12-05T18:00:00Z",
+      "units": "m s-1",
+      "size": 33190286
+    },
+    {
+      "path": "fields/msl_f012.json",
+      "field": "msl",
+      "forecastHour": 12,
+      "validTime": "2026-12-05T18:00:00Z",
+      "units": "hPa",
+      "size": 33097138
+    },
+    {
+      "path": "fields/tp6h_f012.json",
+      "field": "tp6h",
+      "forecastHour": 12,
+      "validTime": "2026-12-05T18:00:00Z",
+      "units": "mm",
+      "size": 28263510
+    },
+    {
+      "path": "fields/t2m_f018.json",
+      "field": "t2m",
+      "forecastHour": 18,
+      "validTime": "2026-12-06T00:00:00Z",
+      "units": "degC",
+      "size": 33035286
+    },
+    {
+      "path": "fields/d2m_f018.json",
+      "field": "d2m",
+      "forecastHour": 18,
+      "validTime": "2026-12-06T00:00:00Z",
+      "units": "degC",
+      "size": 32924349
+    },
+    {
+      "path": "fields/u10_f018.json",
+      "field": "u10",
+      "forecastHour": 18,
+      "validTime": "2026-12-06T00:00:00Z",
+      "units": "m s-1",
+      "size": 33187044
+    },
+    {
+      "path": "fields/v10_f018.json",
+      "field": "v10",
+      "forecastHour": 18,
+      "validTime": "2026-12-06T00:00:00Z",
+      "units": "m s-1",
+      "size": 33171153
+    },
+    {
+      "path": "fields/msl_f018.json",
+      "field": "msl",
+      "forecastHour": 18,
+      "validTime": "2026-12-06T00:00:00Z",
+      "units": "hPa",
+      "size": 33001757
+    },
+    {
+      "path": "fields/tp6h_f018.json",
+      "field": "tp6h",
+      "forecastHour": 18,
+      "validTime": "2026-12-06T00:00:00Z",
+      "units": "mm",
+      "size": 27797600
+    },
+    {
+      "path": "fields/t2m_f024.json",
+      "field": "t2m",
+      "forecastHour": 24,
+      "validTime": "2026-12-06T06:00:00Z",
+      "units": "degC",
+      "size": 33031325
+    },
+    {
+      "path": "fields/d2m_f024.json",
+      "field": "d2m",
+      "forecastHour": 24,
+      "validTime": "2026-12-06T06:00:00Z",
+      "units": "degC",
+      "size": 32928982
+    },
+    {
+      "path": "fields/u10_f024.json",
+      "field": "u10",
+      "forecastHour": 24,
+      "validTime": "2026-12-06T06:00:00Z",
+      "units": "m s-1",
+      "size": 33173098
+    },
+    {
+      "path": "fields/v10_f024.json",
+      "field": "v10",
+      "forecastHour": 24,
+      "validTime": "2026-12-06T06:00:00Z",
+      "units": "m s-1",
+      "size": 33162821
+    },
+    {
+      "path": "fields/msl_f024.json",
+      "field": "msl",
+      "forecastHour": 24,
+      "validTime": "2026-12-06T06:00:00Z",
+      "units": "hPa",
+      "size": 32948531
+    },
+    {
+      "path": "fields/tp6h_f024.json",
+      "field": "tp6h",
+      "forecastHour": 24,
+      "validTime": "2026-12-06T06:00:00Z",
+      "units": "mm",
+      "size": 28659136
+    },
+    {
+      "path": "fields/t2m_f030.json",
+      "field": "t2m",
+      "forecastHour": 30,
+      "validTime": "2026-12-06T12:00:00Z",
+      "units": "degC",
+      "size": 33030648
+    },
+    {
+      "path": "fields/d2m_f030.json",
+      "field": "d2m",
+      "forecastHour": 30,
+      "validTime": "2026-12-06T12:00:00Z",
+      "units": "degC",
+      "size": 32919154
+    },
+    {
+      "path": "fields/u10_f030.json",
+      "field": "u10",
+      "forecastHour": 30,
+      "validTime": "2026-12-06T12:00:00Z",
+      "units": "m s-1",
+      "size": 33170222
+    },
+    {
+      "path": "fields/v10_f030.json",
+      "field": "v10",
+      "forecastHour": 30,
+      "validTime": "2026-12-06T12:00:00Z",
+      "units": "m s-1",
+      "size": 33151398
+    },
+    {
+      "path": "fields/msl_f030.json",
+      "field": "msl",
+      "forecastHour": 30,
+      "validTime": "2026-12-06T12:00:00Z",
+      "units": "hPa",
+      "size": 32940500
+    },
+    {
+      "path": "fields/tp6h_f030.json",
+      "field": "tp6h",
+      "forecastHour": 30,
+      "validTime": "2026-12-06T12:00:00Z",
+      "units": "mm",
+      "size": 27558026
+    },
+    {
+      "path": "fields/t2m_f036.json",
+      "field": "t2m",
+      "forecastHour": 36,
+      "validTime": "2026-12-06T18:00:00Z",
+      "units": "degC",
+      "size": 33041004
+    },
+    {
+      "path": "fields/d2m_f036.json",
+      "field": "d2m",
+      "forecastHour": 36,
+      "validTime": "2026-12-06T18:00:00Z",
+      "units": "degC",
+      "size": 32914481
+    },
+    {
+      "path": "fields/u10_f036.json",
+      "field": "u10",
+      "forecastHour": 36,
+      "validTime": "2026-12-06T18:00:00Z",
+      "units": "m s-1",
+      "size": 33160721
+    },
+    {
+      "path": "fields/v10_f036.json",
+      "field": "v10",
+      "forecastHour": 36,
+      "validTime": "2026-12-06T18:00:00Z",
+      "units": "m s-1",
+      "size": 33145845
+    },
+    {
+      "path": "fields/msl_f036.json",
+      "field": "msl",
+      "forecastHour": 36,
+      "validTime": "2026-12-06T18:00:00Z",
+      "units": "hPa",
+      "size": 32884442
+    },
+    {
+      "path": "fields/tp6h_f036.json",
+      "field": "tp6h",
+      "forecastHour": 36,
+      "validTime": "2026-12-06T18:00:00Z",
+      "units": "mm",
+      "size": 27343615
+    },
+    {
+      "path": "fields/t2m_f042.json",
+      "field": "t2m",
+      "forecastHour": 42,
+      "validTime": "2026-12-07T00:00:00Z",
+      "units": "degC",
+      "size": 33036764
+    },
+    {
+      "path": "fields/d2m_f042.json",
+      "field": "d2m",
+      "forecastHour": 42,
+      "validTime": "2026-12-07T00:00:00Z",
+      "units": "degC",
+      "size": 32911308
+    },
+    {
+      "path": "fields/u10_f042.json",
+      "field": "u10",
+      "forecastHour": 42,
+      "validTime": "2026-12-07T00:00:00Z",
+      "units": "m s-1",
+      "size": 33159224
+    },
+    {
+      "path": "fields/v10_f042.json",
+      "field": "v10",
+      "forecastHour": 42,
+      "validTime": "2026-12-07T00:00:00Z",
+      "units": "m s-1",
+      "size": 33138320
+    },
+    {
+      "path": "fields/msl_f042.json",
+      "field": "msl",
+      "forecastHour": 42,
+      "validTime": "2026-12-07T00:00:00Z",
+      "units": "hPa",
+      "size": 32855791
+    },
+    {
+      "path": "fields/tp6h_f042.json",
+      "field": "tp6h",
+      "forecastHour": 42,
+      "validTime": "2026-12-07T00:00:00Z",
+      "units": "mm",
+      "size": 27185315
+    },
+    {
+      "path": "fields/t2m_f048.json",
+      "field": "t2m",
+      "forecastHour": 48,
+      "validTime": "2026-12-07T06:00:00Z",
+      "units": "degC",
+      "size": 33027901
+    },
+    {
+      "path": "fields/d2m_f048.json",
+      "field": "d2m",
+      "forecastHour": 48,
+      "validTime": "2026-12-07T06:00:00Z",
+      "units": "degC",
+      "size": 32904484
+    },
+    {
+      "path": "fields/u10_f048.json",
+      "field": "u10",
+      "forecastHour": 48,
+      "validTime": "2026-12-07T06:00:00Z",
+      "units": "m s-1",
+      "size": 33113715
+    },
+    {
+      "path": "fields/v10_f048.json",
+      "field": "v10",
+      "forecastHour": 48,
+      "validTime": "2026-12-07T06:00:00Z",
+      "units": "m s-1",
+      "size": 33113144
+    },
+    {
+      "path": "fields/msl_f048.json",
+      "field": "msl",
+      "forecastHour": 48,
+      "validTime": "2026-12-07T06:00:00Z",
+      "units": "hPa",
+      "size": 32922330
+    },
+    {
+      "path": "fields/tp6h_f048.json",
+      "field": "tp6h",
+      "forecastHour": 48,
+      "validTime": "2026-12-07T06:00:00Z",
+      "units": "mm",
+      "size": 28383212
+    },
+    {
+      "path": "fields/t2m_f054.json",
+      "field": "t2m",
+      "forecastHour": 54,
+      "validTime": "2026-12-07T12:00:00Z",
+      "units": "degC",
+      "size": 33029588
+    },
+    {
+      "path": "fields/d2m_f054.json",
+      "field": "d2m",
+      "forecastHour": 54,
+      "validTime": "2026-12-07T12:00:00Z",
+      "units": "degC",
+      "size": 32904213
+    },
+    {
+      "path": "fields/u10_f054.json",
+      "field": "u10",
+      "forecastHour": 54,
+      "validTime": "2026-12-07T12:00:00Z",
+      "units": "m s-1",
+      "size": 33081909
+    },
+    {
+      "path": "fields/v10_f054.json",
+      "field": "v10",
+      "forecastHour": 54,
+      "validTime": "2026-12-07T12:00:00Z",
+      "units": "m s-1",
+      "size": 33089088
+    },
+    {
+      "path": "fields/msl_f054.json",
+      "field": "msl",
+      "forecastHour": 54,
+      "validTime": "2026-12-07T12:00:00Z",
+      "units": "hPa",
+      "size": 32738239
+    },
+    {
+      "path": "fields/tp6h_f054.json",
+      "field": "tp6h",
+      "forecastHour": 54,
+      "validTime": "2026-12-07T12:00:00Z",
+      "units": "mm",
+      "size": 27876369
+    },
+    {
+      "path": "fields/t2m_f060.json",
+      "field": "t2m",
+      "forecastHour": 60,
+      "validTime": "2026-12-07T18:00:00Z",
+      "units": "degC",
+      "size": 33017426
+    },
+    {
+      "path": "fields/d2m_f060.json",
+      "field": "d2m",
+      "forecastHour": 60,
+      "validTime": "2026-12-07T18:00:00Z",
+      "units": "degC",
+      "size": 32884174
+    },
+    {
+      "path": "fields/u10_f060.json",
+      "field": "u10",
+      "forecastHour": 60,
+      "validTime": "2026-12-07T18:00:00Z",
+      "units": "m s-1",
+      "size": 33069261
+    },
+    {
+      "path": "fields/v10_f060.json",
+      "field": "v10",
+      "forecastHour": 60,
+      "validTime": "2026-12-07T18:00:00Z",
+      "units": "m s-1",
+      "size": 33067463
+    },
+    {
+      "path": "fields/msl_f060.json",
+      "field": "msl",
+      "forecastHour": 60,
+      "validTime": "2026-12-07T18:00:00Z",
+      "units": "hPa",
+      "size": 32844065
+    },
+    {
+      "path": "fields/tp6h_f060.json",
+      "field": "tp6h",
+      "forecastHour": 60,
+      "validTime": "2026-12-07T18:00:00Z",
+      "units": "mm",
+      "size": 26100797
+    },
+    {
+      "path": "fields/t2m_f066.json",
+      "field": "t2m",
+      "forecastHour": 66,
+      "validTime": "2026-12-08T00:00:00Z",
+      "units": "degC",
+      "size": 33004119
+    },
+    {
+      "path": "fields/d2m_f066.json",
+      "field": "d2m",
+      "forecastHour": 66,
+      "validTime": "2026-12-08T00:00:00Z",
+      "units": "degC",
+      "size": 32877786
+    },
+    {
+      "path": "fields/u10_f066.json",
+      "field": "u10",
+      "forecastHour": 66,
+      "validTime": "2026-12-08T00:00:00Z",
+      "units": "m s-1",
+      "size": 33072732
+    },
+    {
+      "path": "fields/v10_f066.json",
+      "field": "v10",
+      "forecastHour": 66,
+      "validTime": "2026-12-08T00:00:00Z",
+      "units": "m s-1",
+      "size": 33061558
+    },
+    {
+      "path": "fields/msl_f066.json",
+      "field": "msl",
+      "forecastHour": 66,
+      "validTime": "2026-12-08T00:00:00Z",
+      "units": "hPa",
+      "size": 32851928
+    },
+    {
+      "path": "fields/tp6h_f066.json",
+      "field": "tp6h",
+      "forecastHour": 66,
+      "validTime": "2026-12-08T00:00:00Z",
+      "units": "mm",
+      "size": 26015687
+    },
+    {
+      "path": "fields/t2m_f072.json",
+      "field": "t2m",
+      "forecastHour": 72,
+      "validTime": "2026-12-08T06:00:00Z",
+      "units": "degC",
+      "size": 32998148
+    },
+    {
+      "path": "fields/d2m_f072.json",
+      "field": "d2m",
+      "forecastHour": 72,
+      "validTime": "2026-12-08T06:00:00Z",
+      "units": "degC",
+      "size": 32865479
+    },
+    {
+      "path": "fields/u10_f072.json",
+      "field": "u10",
+      "forecastHour": 72,
+      "validTime": "2026-12-08T06:00:00Z",
+      "units": "m s-1",
+      "size": 33040056
+    },
+    {
+      "path": "fields/v10_f072.json",
+      "field": "v10",
+      "forecastHour": 72,
+      "validTime": "2026-12-08T06:00:00Z",
+      "units": "m s-1",
+      "size": 33044302
+    },
+    {
+      "path": "fields/msl_f072.json",
+      "field": "msl",
+      "forecastHour": 72,
+      "validTime": "2026-12-08T06:00:00Z",
+      "units": "hPa",
+      "size": 32657506
+    },
+    {
+      "path": "fields/tp6h_f072.json",
+      "field": "tp6h",
+      "forecastHour": 72,
+      "validTime": "2026-12-08T06:00:00Z",
+      "units": "mm",
+      "size": 26348979
+    },
+    {
+      "path": "fields/t2m_f078.json",
+      "field": "t2m",
+      "forecastHour": 78,
+      "validTime": "2026-12-08T12:00:00Z",
+      "units": "degC",
+      "size": 33003082
+    },
+    {
+      "path": "fields/d2m_f078.json",
+      "field": "d2m",
+      "forecastHour": 78,
+      "validTime": "2026-12-08T12:00:00Z",
+      "units": "degC",
+      "size": 32856153
+    },
+    {
+      "path": "fields/u10_f078.json",
+      "field": "u10",
+      "forecastHour": 78,
+      "validTime": "2026-12-08T12:00:00Z",
+      "units": "m s-1",
+      "size": 33014006
+    },
+    {
+      "path": "fields/v10_f078.json",
+      "field": "v10",
+      "forecastHour": 78,
+      "validTime": "2026-12-08T12:00:00Z",
+      "units": "m s-1",
+      "size": 33031768
+    },
+    {
+      "path": "fields/msl_f078.json",
+      "field": "msl",
+      "forecastHour": 78,
+      "validTime": "2026-12-08T12:00:00Z",
+      "units": "hPa",
+      "size": 32720554
+    },
+    {
+      "path": "fields/tp6h_f078.json",
+      "field": "tp6h",
+      "forecastHour": 78,
+      "validTime": "2026-12-08T12:00:00Z",
+      "units": "mm",
+      "size": 26619217
+    },
+    {
+      "path": "fields/t2m_f084.json",
+      "field": "t2m",
+      "forecastHour": 84,
+      "validTime": "2026-12-08T18:00:00Z",
+      "units": "degC",
+      "size": 32982797
+    },
+    {
+      "path": "fields/d2m_f084.json",
+      "field": "d2m",
+      "forecastHour": 84,
+      "validTime": "2026-12-08T18:00:00Z",
+      "units": "degC",
+      "size": 32838981
+    },
+    {
+      "path": "fields/u10_f084.json",
+      "field": "u10",
+      "forecastHour": 84,
+      "validTime": "2026-12-08T18:00:00Z",
+      "units": "m s-1",
+      "size": 33009166
+    },
+    {
+      "path": "fields/v10_f084.json",
+      "field": "v10",
+      "forecastHour": 84,
+      "validTime": "2026-12-08T18:00:00Z",
+      "units": "m s-1",
+      "size": 33022176
+    },
+    {
+      "path": "fields/msl_f084.json",
+      "field": "msl",
+      "forecastHour": 84,
+      "validTime": "2026-12-08T18:00:00Z",
+      "units": "hPa",
+      "size": 32705803
+    },
+    {
+      "path": "fields/tp6h_f084.json",
+      "field": "tp6h",
+      "forecastHour": 84,
+      "validTime": "2026-12-08T18:00:00Z",
+      "units": "mm",
+      "size": 26582622
+    },
+    {
+      "path": "fields/t2m_f090.json",
+      "field": "t2m",
+      "forecastHour": 90,
+      "validTime": "2026-12-09T00:00:00Z",
+      "units": "degC",
+      "size": 32976226
+    },
+    {
+      "path": "fields/d2m_f090.json",
+      "field": "d2m",
+      "forecastHour": 90,
+      "validTime": "2026-12-09T00:00:00Z",
+      "units": "degC",
+      "size": 32834828
+    },
+    {
+      "path": "fields/u10_f090.json",
+      "field": "u10",
+      "forecastHour": 90,
+      "validTime": "2026-12-09T00:00:00Z",
+      "units": "m s-1",
+      "size": 33011708
+    },
+    {
+      "path": "fields/v10_f090.json",
+      "field": "v10",
+      "forecastHour": 90,
+      "validTime": "2026-12-09T00:00:00Z",
+      "units": "m s-1",
+      "size": 33034381
+    },
+    {
+      "path": "fields/msl_f090.json",
+      "field": "msl",
+      "forecastHour": 90,
+      "validTime": "2026-12-09T00:00:00Z",
+      "units": "hPa",
+      "size": 32651301
+    },
+    {
+      "path": "fields/tp6h_f090.json",
+      "field": "tp6h",
+      "forecastHour": 90,
+      "validTime": "2026-12-09T00:00:00Z",
+      "units": "mm",
+      "size": 26413893
+    },
+    {
+      "path": "fields/t2m_f096.json",
+      "field": "t2m",
+      "forecastHour": 96,
+      "validTime": "2026-12-09T06:00:00Z",
+      "units": "degC",
+      "size": 32962610
+    },
+    {
+      "path": "fields/d2m_f096.json",
+      "field": "d2m",
+      "forecastHour": 96,
+      "validTime": "2026-12-09T06:00:00Z",
+      "units": "degC",
+      "size": 32819448
+    },
+    {
+      "path": "fields/u10_f096.json",
+      "field": "u10",
+      "forecastHour": 96,
+      "validTime": "2026-12-09T06:00:00Z",
+      "units": "m s-1",
+      "size": 32991207
+    },
+    {
+      "path": "fields/v10_f096.json",
+      "field": "v10",
+      "forecastHour": 96,
+      "validTime": "2026-12-09T06:00:00Z",
+      "units": "m s-1",
+      "size": 33048431
+    },
+    {
+      "path": "fields/msl_f096.json",
+      "field": "msl",
+      "forecastHour": 96,
+      "validTime": "2026-12-09T06:00:00Z",
+      "units": "hPa",
+      "size": 32551461
+    },
+    {
+      "path": "fields/tp6h_f096.json",
+      "field": "tp6h",
+      "forecastHour": 96,
+      "validTime": "2026-12-09T06:00:00Z",
+      "units": "mm",
+      "size": 26577368
+    },
+    {
+      "path": "fields/t2m_f102.json",
+      "field": "t2m",
+      "forecastHour": 102,
+      "validTime": "2026-12-09T12:00:00Z",
+      "units": "degC",
+      "size": 32956988
+    },
+    {
+      "path": "fields/d2m_f102.json",
+      "field": "d2m",
+      "forecastHour": 102,
+      "validTime": "2026-12-09T12:00:00Z",
+      "units": "degC",
+      "size": 32823192
+    },
+    {
+      "path": "fields/u10_f102.json",
+      "field": "u10",
+      "forecastHour": 102,
+      "validTime": "2026-12-09T12:00:00Z",
+      "units": "m s-1",
+      "size": 32977867
+    },
+    {
+      "path": "fields/v10_f102.json",
+      "field": "v10",
+      "forecastHour": 102,
+      "validTime": "2026-12-09T12:00:00Z",
+      "units": "m s-1",
+      "size": 33044266
+    },
+    {
+      "path": "fields/msl_f102.json",
+      "field": "msl",
+      "forecastHour": 102,
+      "validTime": "2026-12-09T12:00:00Z",
+      "units": "hPa",
+      "size": 32685265
+    },
+    {
+      "path": "fields/tp6h_f102.json",
+      "field": "tp6h",
+      "forecastHour": 102,
+      "validTime": "2026-12-09T12:00:00Z",
+      "units": "mm",
+      "size": 26702676
+    },
+    {
+      "path": "fields/t2m_f108.json",
+      "field": "t2m",
+      "forecastHour": 108,
+      "validTime": "2026-12-09T18:00:00Z",
+      "units": "degC",
+      "size": 32946315
+    },
+    {
+      "path": "fields/d2m_f108.json",
+      "field": "d2m",
+      "forecastHour": 108,
+      "validTime": "2026-12-09T18:00:00Z",
+      "units": "degC",
+      "size": 32806861
+    },
+    {
+      "path": "fields/u10_f108.json",
+      "field": "u10",
+      "forecastHour": 108,
+      "validTime": "2026-12-09T18:00:00Z",
+      "units": "m s-1",
+      "size": 32963858
+    },
+    {
+      "path": "fields/v10_f108.json",
+      "field": "v10",
+      "forecastHour": 108,
+      "validTime": "2026-12-09T18:00:00Z",
+      "units": "m s-1",
+      "size": 33048340
+    },
+    {
+      "path": "fields/msl_f108.json",
+      "field": "msl",
+      "forecastHour": 108,
+      "validTime": "2026-12-09T18:00:00Z",
+      "units": "hPa",
+      "size": 32657825
+    },
+    {
+      "path": "fields/tp6h_f108.json",
+      "field": "tp6h",
+      "forecastHour": 108,
+      "validTime": "2026-12-09T18:00:00Z",
+      "units": "mm",
+      "size": 26735417
+    },
+    {
+      "path": "fields/t2m_f114.json",
+      "field": "t2m",
+      "forecastHour": 114,
+      "validTime": "2026-12-10T00:00:00Z",
+      "units": "degC",
+      "size": 32940439
+    },
+    {
+      "path": "fields/d2m_f114.json",
+      "field": "d2m",
+      "forecastHour": 114,
+      "validTime": "2026-12-10T00:00:00Z",
+      "units": "degC",
+      "size": 32808729
+    },
+    {
+      "path": "fields/u10_f114.json",
+      "field": "u10",
+      "forecastHour": 114,
+      "validTime": "2026-12-10T00:00:00Z",
+      "units": "m s-1",
+      "size": 32971787
+    },
+    {
+      "path": "fields/v10_f114.json",
+      "field": "v10",
+      "forecastHour": 114,
+      "validTime": "2026-12-10T00:00:00Z",
+      "units": "m s-1",
+      "size": 33060314
+    },
+    {
+      "path": "fields/msl_f114.json",
+      "field": "msl",
+      "forecastHour": 114,
+      "validTime": "2026-12-10T00:00:00Z",
+      "units": "hPa",
+      "size": 32563389
+    },
+    {
+      "path": "fields/tp6h_f114.json",
+      "field": "tp6h",
+      "forecastHour": 114,
+      "validTime": "2026-12-10T00:00:00Z",
+      "units": "mm",
+      "size": 26657828
+    },
+    {
+      "path": "fields/t2m_f120.json",
+      "field": "t2m",
+      "forecastHour": 120,
+      "validTime": "2026-12-10T06:00:00Z",
+      "units": "degC",
+      "size": 32936422
+    },
+    {
+      "path": "fields/d2m_f120.json",
+      "field": "d2m",
+      "forecastHour": 120,
+      "validTime": "2026-12-10T06:00:00Z",
+      "units": "degC",
+      "size": 32807744
+    },
+    {
+      "path": "fields/u10_f120.json",
+      "field": "u10",
+      "forecastHour": 120,
+      "validTime": "2026-12-10T06:00:00Z",
+      "units": "m s-1",
+      "size": 32964163
+    },
+    {
+      "path": "fields/v10_f120.json",
+      "field": "v10",
+      "forecastHour": 120,
+      "validTime": "2026-12-10T06:00:00Z",
+      "units": "m s-1",
+      "size": 33049545
+    },
+    {
+      "path": "fields/msl_f120.json",
+      "field": "msl",
+      "forecastHour": 120,
+      "validTime": "2026-12-10T06:00:00Z",
+      "units": "hPa",
+      "size": 32652084
+    },
+    {
+      "path": "fields/tp6h_f120.json",
+      "field": "tp6h",
+      "forecastHour": 120,
+      "validTime": "2026-12-10T06:00:00Z",
+      "units": "mm",
+      "size": 26775510
+    },
+    {
+      "path": "fields/t2m_f126.json",
+      "field": "t2m",
+      "forecastHour": 126,
+      "validTime": "2026-12-10T12:00:00Z",
+      "units": "degC",
+      "size": 33116635
+    },
+    {
+      "path": "fields/d2m_f126.json",
+      "field": "d2m",
+      "forecastHour": 126,
+      "validTime": "2026-12-10T12:00:00Z",
+      "units": "degC",
+      "size": 32998569
+    },
+    {
+      "path": "fields/u10_f126.json",
+      "field": "u10",
+      "forecastHour": 126,
+      "validTime": "2026-12-10T12:00:00Z",
+      "units": "m s-1",
+      "size": 33248510
+    },
+    {
+      "path": "fields/v10_f126.json",
+      "field": "v10",
+      "forecastHour": 126,
+      "validTime": "2026-12-10T12:00:00Z",
+      "units": "m s-1",
+      "size": 33452426
+    },
+    {
+      "path": "fields/msl_f126.json",
+      "field": "msl",
+      "forecastHour": 126,
+      "validTime": "2026-12-10T12:00:00Z",
+      "units": "hPa",
+      "size": 32977075
+    },
+    {
+      "path": "fields/tp6h_f126.json",
+      "field": "tp6h",
+      "forecastHour": 126,
+      "validTime": "2026-12-10T12:00:00Z",
+      "units": "mm",
+      "size": 21763813
+    },
+    {
+      "path": "fields/t2m_f132.json",
+      "field": "t2m",
+      "forecastHour": 132,
+      "validTime": "2026-12-10T18:00:00Z",
+      "units": "degC",
+      "size": 33148469
+    },
+    {
+      "path": "fields/d2m_f132.json",
+      "field": "d2m",
+      "forecastHour": 132,
+      "validTime": "2026-12-10T18:00:00Z",
+      "units": "degC",
+      "size": 32904527
+    },
+    {
+      "path": "fields/u10_f132.json",
+      "field": "u10",
+      "forecastHour": 132,
+      "validTime": "2026-12-10T18:00:00Z",
+      "units": "m s-1",
+      "size": 32742664
+    },
+    {
+      "path": "fields/v10_f132.json",
+      "field": "v10",
+      "forecastHour": 132,
+      "validTime": "2026-12-10T18:00:00Z",
+      "units": "m s-1",
+      "size": 33504274
+    },
+    {
+      "path": "fields/msl_f132.json",
+      "field": "msl",
+      "forecastHour": 132,
+      "validTime": "2026-12-10T18:00:00Z",
+      "units": "hPa",
+      "size": 33000299
+    },
+    {
+      "path": "fields/tp6h_f132.json",
+      "field": "tp6h",
+      "forecastHour": 132,
+      "validTime": "2026-12-10T18:00:00Z",
+      "units": "mm",
+      "size": 21684771
+    },
+    {
+      "path": "fields/t2m_f138.json",
+      "field": "t2m",
+      "forecastHour": 138,
+      "validTime": "2026-12-11T00:00:00Z",
+      "units": "degC",
+      "size": 33130793
+    },
+    {
+      "path": "fields/d2m_f138.json",
+      "field": "d2m",
+      "forecastHour": 138,
+      "validTime": "2026-12-11T00:00:00Z",
+      "units": "degC",
+      "size": 33045772
+    },
+    {
+      "path": "fields/u10_f138.json",
+      "field": "u10",
+      "forecastHour": 138,
+      "validTime": "2026-12-11T00:00:00Z",
+      "units": "m s-1",
+      "size": 33285297
+    },
+    {
+      "path": "fields/v10_f138.json",
+      "field": "v10",
+      "forecastHour": 138,
+      "validTime": "2026-12-11T00:00:00Z",
+      "units": "m s-1",
+      "size": 32899656
+    },
+    {
+      "path": "fields/msl_f138.json",
+      "field": "msl",
+      "forecastHour": 138,
+      "validTime": "2026-12-11T00:00:00Z",
+      "units": "hPa",
+      "size": 32387363
+    },
+    {
+      "path": "fields/tp6h_f138.json",
+      "field": "tp6h",
+      "forecastHour": 138,
+      "validTime": "2026-12-11T00:00:00Z",
+      "units": "mm",
+      "size": 21518959
+    },
+    {
+      "path": "fields/t2m_f144.json",
+      "field": "t2m",
+      "forecastHour": 144,
+      "validTime": "2026-12-11T06:00:00Z",
+      "units": "degC",
+      "size": 33072679
+    },
+    {
+      "path": "fields/d2m_f144.json",
+      "field": "d2m",
+      "forecastHour": 144,
+      "validTime": "2026-12-11T06:00:00Z",
+      "units": "degC",
+      "size": 33112124
+    },
+    {
+      "path": "fields/u10_f144.json",
+      "field": "u10",
+      "forecastHour": 144,
+      "validTime": "2026-12-11T06:00:00Z",
+      "units": "m s-1",
+      "size": 32944847
+    },
+    {
+      "path": "fields/v10_f144.json",
+      "field": "v10",
+      "forecastHour": 144,
+      "validTime": "2026-12-11T06:00:00Z",
+      "units": "m s-1",
+      "size": 32890205
+    },
+    {
+      "path": "fields/msl_f144.json",
+      "field": "msl",
+      "forecastHour": 144,
+      "validTime": "2026-12-11T06:00:00Z",
+      "units": "hPa",
+      "size": 32761610
+    },
+    {
+      "path": "fields/tp6h_f144.json",
+      "field": "tp6h",
+      "forecastHour": 144,
+      "validTime": "2026-12-11T06:00:00Z",
+      "units": "mm",
+      "size": 21707053
+    }
+  ],
+  "qualityControl": {
+    "t2m": {
+      "hours": {
+        "0": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "6": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "12": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "18": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "24": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "30": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "36": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "42": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "48": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "54": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "60": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "66": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "72": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "78": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "84": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "90": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "96": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "102": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "108": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "114": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "120": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "126": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "132": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "138": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "144": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        }
+      },
+      "available_models": [
+        "ecmwf",
+        "gfs",
+        "icon"
+      ]
+    },
+    "d2m": {
+      "hours": {
+        "0": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "6": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "12": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "18": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "24": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "30": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "36": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "42": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "48": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "54": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "60": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "66": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "72": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "78": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "84": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "90": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "96": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "102": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "108": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "114": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "120": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "126": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "132": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "138": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "144": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        }
+      },
+      "available_models": [
+        "ecmwf",
+        "gfs",
+        "icon"
+      ]
+    },
+    "u10": {
+      "hours": {
+        "0": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "6": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "12": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "18": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "24": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "30": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "36": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "42": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "48": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "54": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "60": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "66": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "72": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "78": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "84": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "90": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "96": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "102": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "108": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "114": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "120": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "126": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "132": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "138": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "144": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        }
+      },
+      "available_models": [
+        "ecmwf",
+        "gfs",
+        "icon"
+      ]
+    },
+    "v10": {
+      "hours": {
+        "0": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "6": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "12": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "18": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "24": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "30": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "36": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "42": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "48": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "54": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "60": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "66": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "72": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "78": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "84": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "90": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "96": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "102": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "108": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "114": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "120": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "126": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "132": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "138": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "144": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        }
+      },
+      "available_models": [
+        "ecmwf",
+        "gfs",
+        "icon"
+      ]
+    },
+    "msl": {
+      "hours": {
+        "0": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "6": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "12": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "18": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "24": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "30": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "36": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "42": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "48": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "54": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "60": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "66": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "72": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "78": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "84": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "90": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "96": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "102": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "108": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "114": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "120": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "126": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "132": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "138": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "144": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        }
+      },
+      "available_models": [
+        "ecmwf",
+        "gfs",
+        "icon"
+      ]
+    },
+    "tp6h": {
+      "hours": {
+        "0": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "6": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            0,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "12": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "18": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "24": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "30": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "36": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "42": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "48": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "54": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "60": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "66": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "72": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "78": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "84": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "90": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "96": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "102": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "108": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "114": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "120": {
+          "contributing_models": 3,
+          "models": [
+            "ecmwf",
+            "gfs",
+            "icon"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "126": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "132": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "138": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        },
+        "144": {
+          "contributing_models": 2,
+          "models": [
+            "ecmwf",
+            "gfs"
+          ],
+          "finite_cells_per_source": [
+            1038240,
+            1038240
+          ],
+          "cells_with_minimum_models": 1038240
+        }
+      },
+      "available_models": [
+        "ecmwf",
+        "icon",
+        "gfs"
+      ]
+    }
+  },
+  "methodNotes": [
+    "Um JSON independente é publicado por variável e horário de previsão.",
+    "Cada matriz tem 721 x 1440 células na grade global de 0,25°.",
+    "Grades regulares usam interpolação linear; a grade nativa irregular do ICON usa vizinho mais próximo.",
+    "spread é o desvio padrão entre modelos; agreement é um índice descritivo, não uma probabilidade calibrada.",
+    "Valores sem modelos suficientes são null; campos ausentes não são preenchidos com zero.",
+    "tp6h só é calculado quando os metadados GRIB permitem identificar o intervalo temporal.",
+    "As grades regradeadas são armazenadas temporariamente em NPY e processadas lead por lead."
+  ]
+}
