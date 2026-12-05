@@ -9,6 +9,7 @@ import re
 import shutil
 import time
 import zipfile
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -65,6 +66,11 @@ def _get(session: requests.Session, url: str, *, params=None, headers=None, atte
             return response
         except requests.RequestException as exc:
             last_error = exc
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            # A 404/403/410 é uma resposta definitiva para o recurso solicitado;
+            # repetir só atrasa a descoberta de ciclos alternativos do ICON.
+            if status is not None and 400 <= status < 500 and status not in {408, 429}:
+                raise RuntimeError(f"HTTP {status} ao obter {url}: {exc}") from exc
             if attempt + 1 < attempts:
                 wait = min(4 * (attempt + 1), 20)
                 LOG.warning("Falha HTTP em %s (%s/%s): %s; nova tentativa em %ss", url, attempt + 1, attempts, exc, wait)
@@ -197,21 +203,101 @@ def _icon_v1_field(session: requests.Session, param: str, date: str, cycle: str,
     return raw
 
 
-def _download_icon_grid(session: requests.Session, date: str, cycle: str, root: Path, cache: dict[str, list[str]]) -> None:
-    """Baixa, uma única vez por rodada, as coordenadas CLAT/CLON da grade nativa do ICON.
+def _icon_grid_run_candidates(
+    session: requests.Session,
+    date: str,
+    cycle: str,
+    cache: dict[str, list[str]],
+) -> list[tuple[str, str]]:
+    """Retorna ciclos anteriores que publicaram CLAT e CLON em conjunto.
 
-    Sem isso, cfgrib não consegue associar latitude/longitude aos campos do ICON
-    (grade icosaédrica/não estruturada) e nenhuma variável é reconhecida depois.
+    CLAT/CLON são coordenadas invariantes da malha nativa. O DWD pode não
+    republicá-las em todos os ciclos, embora publique os campos meteorológicos
+    da rodada. Por isso, não se deve presumir que a grade esteja no mesmo ciclo
+    do T_2M/TOT_PREC.
+    """
+    requested_run = datetime.strptime(date + cycle, "%Y%m%d%H")
+    runs_by_field: list[set[datetime]] = []
+
+    for param in ICON_GRID_FIELDS:
+        root_url = f"{ICON_V1_BASE}/{param}/r/"
+        if root_url not in cache:
+            cache[root_url] = _directory_files(session, root_url)
+
+        available: set[datetime] = set()
+        for href in cache[root_url]:
+            entry = href.strip("/")
+            match = re.fullmatch(r"(\d{4}-\d{2}-\d{2})T(\d{2}):00", entry)
+            if not match:
+                continue
+            try:
+                run_time = datetime.strptime(
+                    match.group(1) + match.group(2), "%Y-%m-%d%H"
+                )
+            except ValueError:
+                continue
+            # Nunca usar uma grade publicada depois da rodada meteorológica.
+            if run_time <= requested_run:
+                available.add(run_time)
+        runs_by_field.append(available)
+
+    common_runs = set.intersection(*runs_by_field) if runs_by_field else set()
+    return [
+        (run.strftime("%Y%m%d"), run.strftime("%H"))
+        for run in sorted(common_runs, reverse=True)
+    ]
+
+
+def _download_icon_grid(session: requests.Session, date: str, cycle: str, root: Path, cache: dict[str, list[str]]) -> None:
+    """Baixa CLAT/CLON de um ciclo que realmente publicou os dois campos.
+
+    A grade é invariante para a malha ICON; o DWD não precisa republicá-la em
+    todos os ciclos. Preferimos a rodada solicitada e recuamos para o ciclo
+    anterior mais recente que contenha CLAT e CLON juntos.
     """
     path = icon_grid_path(root, date, cycle)
     if path.exists() and path.stat().st_size > 100:
         LOG.info("ICON: grade nativa (CLAT/CLON) já existe; mantendo cache")
         return
-    chunks: list[bytes] = []
-    for code in ICON_GRID_FIELDS:
-        LOG.info("DWD ICON: grade nativa %s (coordenadas da malha icosaédrica)", code)
-        chunks.append(_icon_v1_field(session, code, date, cycle, 0, cache))
-    _write_bytes(path, b"".join(chunks))
+
+    candidates = _icon_grid_run_candidates(session, date, cycle, cache)
+    if not candidates:
+        raise RuntimeError(
+            f"DWD ICON não possui um ciclo comum CLAT/CLON até {date}{cycle}"
+        )
+
+    last_error: Exception | None = None
+    for grid_date, grid_cycle in candidates:
+        chunks: list[bytes] = []
+        try:
+            for code in ICON_GRID_FIELDS:
+                LOG.info(
+                    "DWD ICON: grade nativa %s usando ciclo %s %sZ",
+                    code, grid_date, grid_cycle,
+                )
+                chunks.append(
+                    _icon_v1_field(session, code, grid_date, grid_cycle, 0, cache)
+                )
+        except RuntimeError as exc:
+            last_error = exc
+            LOG.warning(
+                "Grade ICON %s %sZ incompleta: %s; tentando ciclo anterior",
+                grid_date, grid_cycle, exc,
+            )
+            continue
+
+        _write_bytes(path, b"".join(chunks))
+        if (grid_date, grid_cycle) != (date, cycle):
+            LOG.info(
+                "ICON: grade CLAT/CLON reutilizada de %s %sZ para a rodada %s %sZ",
+                grid_date, grid_cycle, date, cycle,
+            )
+        return
+
+    raise RuntimeError(
+        f"Não foi possível obter CLAT/CLON para a grade ICON até {date}{cycle}: "
+        f"{last_error}"
+    )
 
 
 def download_icon(date: str, cycle: str, hours: list[int], root: Path) -> None:
