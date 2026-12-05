@@ -1,0 +1,1915 @@
+{
+  "schema": "sideral-global-nwp-region-manifest-v1",
+  "model_key": "icon_dwd",
+  "model": "ICON / DWD",
+  "provider": "DWD",
+  "source": "https://opendata.dwd.de/weather/nwp/v1/m/",
+  "resolution": "0.125° lat/lon após regrade da malha triangular nativa (Brasil e vizinhança)",
+  "run_utc": "2026-12-05T06:00:00+00:00",
+  "cycle_utc": "06",
+  "region": {
+    "id": "south_america",
+    "label": "Brasil e vizinhança",
+    "bounds": [
+      -76,
+      -36,
+      -32,
+      7
+    ]
+  },
+  "requested_forecast_hours": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    81,
+    84,
+    87,
+    90,
+    93,
+    96,
+    99,
+    102,
+    105,
+    108,
+    111,
+    114,
+    117,
+    120
+  ],
+  "forecast_hours": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    81,
+    84,
+    87,
+    90,
+    93,
+    96,
+    99,
+    102,
+    105,
+    108,
+    111,
+    114,
+    117,
+    120
+  ],
+  "missing_forecast_hours": [],
+  "validities": [
+    {
+      "forecast_hour": 0,
+      "valid_time": "2026-12-05T06:00:00+00:00",
+      "file": "F000.json.gz",
+      "files": [
+        "F000.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F000.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F000.json.gz"
+    },
+    {
+      "forecast_hour": 1,
+      "valid_time": "2026-12-05T07:00:00+00:00",
+      "file": "F001.json.gz",
+      "files": [
+        "F001.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F001.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F001.json.gz"
+    },
+    {
+      "forecast_hour": 2,
+      "valid_time": "2026-12-05T08:00:00+00:00",
+      "file": "F002.json.gz",
+      "files": [
+        "F002.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F002.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F002.json.gz"
+    },
+    {
+      "forecast_hour": 3,
+      "valid_time": "2026-12-05T09:00:00+00:00",
+      "file": "F003.json.gz",
+      "files": [
+        "F003.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F003.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F003.json.gz"
+    },
+    {
+      "forecast_hour": 4,
+      "valid_time": "2026-12-05T10:00:00+00:00",
+      "file": "F004.json.gz",
+      "files": [
+        "F004.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F004.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F004.json.gz"
+    },
+    {
+      "forecast_hour": 5,
+      "valid_time": "2026-12-05T11:00:00+00:00",
+      "file": "F005.json.gz",
+      "files": [
+        "F005.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F005.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F005.json.gz"
+    },
+    {
+      "forecast_hour": 6,
+      "valid_time": "2026-12-05T12:00:00+00:00",
+      "file": "F006.json.gz",
+      "files": [
+        "F006.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F006.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F006.json.gz"
+    },
+    {
+      "forecast_hour": 7,
+      "valid_time": "2026-12-05T13:00:00+00:00",
+      "file": "F007.json.gz",
+      "files": [
+        "F007.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F007.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F007.json.gz"
+    },
+    {
+      "forecast_hour": 8,
+      "valid_time": "2026-12-05T14:00:00+00:00",
+      "file": "F008.json.gz",
+      "files": [
+        "F008.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F008.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F008.json.gz"
+    },
+    {
+      "forecast_hour": 9,
+      "valid_time": "2026-12-05T15:00:00+00:00",
+      "file": "F009.json.gz",
+      "files": [
+        "F009.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F009.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F009.json.gz"
+    },
+    {
+      "forecast_hour": 10,
+      "valid_time": "2026-12-05T16:00:00+00:00",
+      "file": "F010.json.gz",
+      "files": [
+        "F010.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F010.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F010.json.gz"
+    },
+    {
+      "forecast_hour": 11,
+      "valid_time": "2026-12-05T17:00:00+00:00",
+      "file": "F011.json.gz",
+      "files": [
+        "F011.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F011.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F011.json.gz"
+    },
+    {
+      "forecast_hour": 12,
+      "valid_time": "2026-12-05T18:00:00+00:00",
+      "file": "F012.json.gz",
+      "files": [
+        "F012.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F012.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F012.json.gz"
+    },
+    {
+      "forecast_hour": 13,
+      "valid_time": "2026-12-05T19:00:00+00:00",
+      "file": "F013.json.gz",
+      "files": [
+        "F013.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F013.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F013.json.gz"
+    },
+    {
+      "forecast_hour": 14,
+      "valid_time": "2026-12-05T20:00:00+00:00",
+      "file": "F014.json.gz",
+      "files": [
+        "F014.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F014.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F014.json.gz"
+    },
+    {
+      "forecast_hour": 15,
+      "valid_time": "2026-12-05T21:00:00+00:00",
+      "file": "F015.json.gz",
+      "files": [
+        "F015.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F015.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F015.json.gz"
+    },
+    {
+      "forecast_hour": 16,
+      "valid_time": "2026-12-05T22:00:00+00:00",
+      "file": "F016.json.gz",
+      "files": [
+        "F016.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F016.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F016.json.gz"
+    },
+    {
+      "forecast_hour": 17,
+      "valid_time": "2026-12-05T23:00:00+00:00",
+      "file": "F017.json.gz",
+      "files": [
+        "F017.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F017.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F017.json.gz"
+    },
+    {
+      "forecast_hour": 18,
+      "valid_time": "2026-12-06T00:00:00+00:00",
+      "file": "F018.json.gz",
+      "files": [
+        "F018.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F018.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F018.json.gz"
+    },
+    {
+      "forecast_hour": 19,
+      "valid_time": "2026-12-06T01:00:00+00:00",
+      "file": "F019.json.gz",
+      "files": [
+        "F019.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F019.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F019.json.gz"
+    },
+    {
+      "forecast_hour": 20,
+      "valid_time": "2026-12-06T02:00:00+00:00",
+      "file": "F020.json.gz",
+      "files": [
+        "F020.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F020.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F020.json.gz"
+    },
+    {
+      "forecast_hour": 21,
+      "valid_time": "2026-12-06T03:00:00+00:00",
+      "file": "F021.json.gz",
+      "files": [
+        "F021.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F021.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F021.json.gz"
+    },
+    {
+      "forecast_hour": 22,
+      "valid_time": "2026-12-06T04:00:00+00:00",
+      "file": "F022.json.gz",
+      "files": [
+        "F022.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F022.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F022.json.gz"
+    },
+    {
+      "forecast_hour": 23,
+      "valid_time": "2026-12-06T05:00:00+00:00",
+      "file": "F023.json.gz",
+      "files": [
+        "F023.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F023.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F023.json.gz"
+    },
+    {
+      "forecast_hour": 24,
+      "valid_time": "2026-12-06T06:00:00+00:00",
+      "file": "F024.json.gz",
+      "files": [
+        "F024.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F024.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F024.json.gz"
+    },
+    {
+      "forecast_hour": 25,
+      "valid_time": "2026-12-06T07:00:00+00:00",
+      "file": "F025.json.gz",
+      "files": [
+        "F025.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F025.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F025.json.gz"
+    },
+    {
+      "forecast_hour": 26,
+      "valid_time": "2026-12-06T08:00:00+00:00",
+      "file": "F026.json.gz",
+      "files": [
+        "F026.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F026.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F026.json.gz"
+    },
+    {
+      "forecast_hour": 27,
+      "valid_time": "2026-12-06T09:00:00+00:00",
+      "file": "F027.json.gz",
+      "files": [
+        "F027.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F027.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F027.json.gz"
+    },
+    {
+      "forecast_hour": 28,
+      "valid_time": "2026-12-06T10:00:00+00:00",
+      "file": "F028.json.gz",
+      "files": [
+        "F028.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F028.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F028.json.gz"
+    },
+    {
+      "forecast_hour": 29,
+      "valid_time": "2026-12-06T11:00:00+00:00",
+      "file": "F029.json.gz",
+      "files": [
+        "F029.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F029.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F029.json.gz"
+    },
+    {
+      "forecast_hour": 30,
+      "valid_time": "2026-12-06T12:00:00+00:00",
+      "file": "F030.json.gz",
+      "files": [
+        "F030.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F030.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F030.json.gz"
+    },
+    {
+      "forecast_hour": 31,
+      "valid_time": "2026-12-06T13:00:00+00:00",
+      "file": "F031.json.gz",
+      "files": [
+        "F031.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F031.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F031.json.gz"
+    },
+    {
+      "forecast_hour": 32,
+      "valid_time": "2026-12-06T14:00:00+00:00",
+      "file": "F032.json.gz",
+      "files": [
+        "F032.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F032.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F032.json.gz"
+    },
+    {
+      "forecast_hour": 33,
+      "valid_time": "2026-12-06T15:00:00+00:00",
+      "file": "F033.json.gz",
+      "files": [
+        "F033.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F033.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F033.json.gz"
+    },
+    {
+      "forecast_hour": 34,
+      "valid_time": "2026-12-06T16:00:00+00:00",
+      "file": "F034.json.gz",
+      "files": [
+        "F034.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F034.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F034.json.gz"
+    },
+    {
+      "forecast_hour": 35,
+      "valid_time": "2026-12-06T17:00:00+00:00",
+      "file": "F035.json.gz",
+      "files": [
+        "F035.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F035.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F035.json.gz"
+    },
+    {
+      "forecast_hour": 36,
+      "valid_time": "2026-12-06T18:00:00+00:00",
+      "file": "F036.json.gz",
+      "files": [
+        "F036.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F036.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F036.json.gz"
+    },
+    {
+      "forecast_hour": 37,
+      "valid_time": "2026-12-06T19:00:00+00:00",
+      "file": "F037.json.gz",
+      "files": [
+        "F037.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F037.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F037.json.gz"
+    },
+    {
+      "forecast_hour": 38,
+      "valid_time": "2026-12-06T20:00:00+00:00",
+      "file": "F038.json.gz",
+      "files": [
+        "F038.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F038.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F038.json.gz"
+    },
+    {
+      "forecast_hour": 39,
+      "valid_time": "2026-12-06T21:00:00+00:00",
+      "file": "F039.json.gz",
+      "files": [
+        "F039.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F039.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F039.json.gz"
+    },
+    {
+      "forecast_hour": 40,
+      "valid_time": "2026-12-06T22:00:00+00:00",
+      "file": "F040.json.gz",
+      "files": [
+        "F040.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F040.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F040.json.gz"
+    },
+    {
+      "forecast_hour": 41,
+      "valid_time": "2026-12-06T23:00:00+00:00",
+      "file": "F041.json.gz",
+      "files": [
+        "F041.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F041.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F041.json.gz"
+    },
+    {
+      "forecast_hour": 42,
+      "valid_time": "2026-12-07T00:00:00+00:00",
+      "file": "F042.json.gz",
+      "files": [
+        "F042.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F042.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F042.json.gz"
+    },
+    {
+      "forecast_hour": 43,
+      "valid_time": "2026-12-07T01:00:00+00:00",
+      "file": "F043.json.gz",
+      "files": [
+        "F043.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F043.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F043.json.gz"
+    },
+    {
+      "forecast_hour": 44,
+      "valid_time": "2026-12-07T02:00:00+00:00",
+      "file": "F044.json.gz",
+      "files": [
+        "F044.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F044.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F044.json.gz"
+    },
+    {
+      "forecast_hour": 45,
+      "valid_time": "2026-12-07T03:00:00+00:00",
+      "file": "F045.json.gz",
+      "files": [
+        "F045.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F045.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F045.json.gz"
+    },
+    {
+      "forecast_hour": 46,
+      "valid_time": "2026-12-07T04:00:00+00:00",
+      "file": "F046.json.gz",
+      "files": [
+        "F046.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F046.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F046.json.gz"
+    },
+    {
+      "forecast_hour": 47,
+      "valid_time": "2026-12-07T05:00:00+00:00",
+      "file": "F047.json.gz",
+      "files": [
+        "F047.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F047.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F047.json.gz"
+    },
+    {
+      "forecast_hour": 48,
+      "valid_time": "2026-12-07T06:00:00+00:00",
+      "file": "F048.json.gz",
+      "files": [
+        "F048.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F048.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F048.json.gz"
+    },
+    {
+      "forecast_hour": 49,
+      "valid_time": "2026-12-07T07:00:00+00:00",
+      "file": "F049.json.gz",
+      "files": [
+        "F049.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F049.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F049.json.gz"
+    },
+    {
+      "forecast_hour": 50,
+      "valid_time": "2026-12-07T08:00:00+00:00",
+      "file": "F050.json.gz",
+      "files": [
+        "F050.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F050.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F050.json.gz"
+    },
+    {
+      "forecast_hour": 51,
+      "valid_time": "2026-12-07T09:00:00+00:00",
+      "file": "F051.json.gz",
+      "files": [
+        "F051.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F051.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F051.json.gz"
+    },
+    {
+      "forecast_hour": 52,
+      "valid_time": "2026-12-07T10:00:00+00:00",
+      "file": "F052.json.gz",
+      "files": [
+        "F052.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F052.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F052.json.gz"
+    },
+    {
+      "forecast_hour": 53,
+      "valid_time": "2026-12-07T11:00:00+00:00",
+      "file": "F053.json.gz",
+      "files": [
+        "F053.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F053.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F053.json.gz"
+    },
+    {
+      "forecast_hour": 54,
+      "valid_time": "2026-12-07T12:00:00+00:00",
+      "file": "F054.json.gz",
+      "files": [
+        "F054.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F054.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F054.json.gz"
+    },
+    {
+      "forecast_hour": 55,
+      "valid_time": "2026-12-07T13:00:00+00:00",
+      "file": "F055.json.gz",
+      "files": [
+        "F055.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F055.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F055.json.gz"
+    },
+    {
+      "forecast_hour": 56,
+      "valid_time": "2026-12-07T14:00:00+00:00",
+      "file": "F056.json.gz",
+      "files": [
+        "F056.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F056.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F056.json.gz"
+    },
+    {
+      "forecast_hour": 57,
+      "valid_time": "2026-12-07T15:00:00+00:00",
+      "file": "F057.json.gz",
+      "files": [
+        "F057.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F057.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F057.json.gz"
+    },
+    {
+      "forecast_hour": 58,
+      "valid_time": "2026-12-07T16:00:00+00:00",
+      "file": "F058.json.gz",
+      "files": [
+        "F058.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F058.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F058.json.gz"
+    },
+    {
+      "forecast_hour": 59,
+      "valid_time": "2026-12-07T17:00:00+00:00",
+      "file": "F059.json.gz",
+      "files": [
+        "F059.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F059.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F059.json.gz"
+    },
+    {
+      "forecast_hour": 60,
+      "valid_time": "2026-12-07T18:00:00+00:00",
+      "file": "F060.json.gz",
+      "files": [
+        "F060.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F060.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F060.json.gz"
+    },
+    {
+      "forecast_hour": 61,
+      "valid_time": "2026-12-07T19:00:00+00:00",
+      "file": "F061.json.gz",
+      "files": [
+        "F061.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F061.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F061.json.gz"
+    },
+    {
+      "forecast_hour": 62,
+      "valid_time": "2026-12-07T20:00:00+00:00",
+      "file": "F062.json.gz",
+      "files": [
+        "F062.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F062.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F062.json.gz"
+    },
+    {
+      "forecast_hour": 63,
+      "valid_time": "2026-12-07T21:00:00+00:00",
+      "file": "F063.json.gz",
+      "files": [
+        "F063.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F063.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F063.json.gz"
+    },
+    {
+      "forecast_hour": 64,
+      "valid_time": "2026-12-07T22:00:00+00:00",
+      "file": "F064.json.gz",
+      "files": [
+        "F064.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F064.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F064.json.gz"
+    },
+    {
+      "forecast_hour": 65,
+      "valid_time": "2026-12-07T23:00:00+00:00",
+      "file": "F065.json.gz",
+      "files": [
+        "F065.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F065.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F065.json.gz"
+    },
+    {
+      "forecast_hour": 66,
+      "valid_time": "2026-12-08T00:00:00+00:00",
+      "file": "F066.json.gz",
+      "files": [
+        "F066.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F066.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F066.json.gz"
+    },
+    {
+      "forecast_hour": 67,
+      "valid_time": "2026-12-08T01:00:00+00:00",
+      "file": "F067.json.gz",
+      "files": [
+        "F067.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F067.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F067.json.gz"
+    },
+    {
+      "forecast_hour": 68,
+      "valid_time": "2026-12-08T02:00:00+00:00",
+      "file": "F068.json.gz",
+      "files": [
+        "F068.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F068.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F068.json.gz"
+    },
+    {
+      "forecast_hour": 69,
+      "valid_time": "2026-12-08T03:00:00+00:00",
+      "file": "F069.json.gz",
+      "files": [
+        "F069.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F069.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F069.json.gz"
+    },
+    {
+      "forecast_hour": 70,
+      "valid_time": "2026-12-08T04:00:00+00:00",
+      "file": "F070.json.gz",
+      "files": [
+        "F070.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F070.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F070.json.gz"
+    },
+    {
+      "forecast_hour": 71,
+      "valid_time": "2026-12-08T05:00:00+00:00",
+      "file": "F071.json.gz",
+      "files": [
+        "F071.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F071.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F071.json.gz"
+    },
+    {
+      "forecast_hour": 72,
+      "valid_time": "2026-12-08T06:00:00+00:00",
+      "file": "F072.json.gz",
+      "files": [
+        "F072.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F072.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F072.json.gz"
+    },
+    {
+      "forecast_hour": 73,
+      "valid_time": "2026-12-08T07:00:00+00:00",
+      "file": "F073.json.gz",
+      "files": [
+        "F073.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F073.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F073.json.gz"
+    },
+    {
+      "forecast_hour": 74,
+      "valid_time": "2026-12-08T08:00:00+00:00",
+      "file": "F074.json.gz",
+      "files": [
+        "F074.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F074.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F074.json.gz"
+    },
+    {
+      "forecast_hour": 75,
+      "valid_time": "2026-12-08T09:00:00+00:00",
+      "file": "F075.json.gz",
+      "files": [
+        "F075.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F075.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F075.json.gz"
+    },
+    {
+      "forecast_hour": 76,
+      "valid_time": "2026-12-08T10:00:00+00:00",
+      "file": "F076.json.gz",
+      "files": [
+        "F076.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F076.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F076.json.gz"
+    },
+    {
+      "forecast_hour": 77,
+      "valid_time": "2026-12-08T11:00:00+00:00",
+      "file": "F077.json.gz",
+      "files": [
+        "F077.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F077.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F077.json.gz"
+    },
+    {
+      "forecast_hour": 78,
+      "valid_time": "2026-12-08T12:00:00+00:00",
+      "file": "F078.json.gz",
+      "files": [
+        "F078.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F078.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F078.json.gz"
+    },
+    {
+      "forecast_hour": 81,
+      "valid_time": "2026-12-08T15:00:00+00:00",
+      "file": "F081.json.gz",
+      "files": [
+        "F081.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F081.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F081.json.gz"
+    },
+    {
+      "forecast_hour": 84,
+      "valid_time": "2026-12-08T18:00:00+00:00",
+      "file": "F084.json.gz",
+      "files": [
+        "F084.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F084.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F084.json.gz"
+    },
+    {
+      "forecast_hour": 87,
+      "valid_time": "2026-12-08T21:00:00+00:00",
+      "file": "F087.json.gz",
+      "files": [
+        "F087.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F087.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F087.json.gz"
+    },
+    {
+      "forecast_hour": 90,
+      "valid_time": "2026-12-09T00:00:00+00:00",
+      "file": "F090.json.gz",
+      "files": [
+        "F090.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F090.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F090.json.gz"
+    },
+    {
+      "forecast_hour": 93,
+      "valid_time": "2026-12-09T03:00:00+00:00",
+      "file": "F093.json.gz",
+      "files": [
+        "F093.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F093.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F093.json.gz"
+    },
+    {
+      "forecast_hour": 96,
+      "valid_time": "2026-12-09T06:00:00+00:00",
+      "file": "F096.json.gz",
+      "files": [
+        "F096.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F096.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F096.json.gz"
+    },
+    {
+      "forecast_hour": 99,
+      "valid_time": "2026-12-09T09:00:00+00:00",
+      "file": "F099.json.gz",
+      "files": [
+        "F099.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F099.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F099.json.gz"
+    },
+    {
+      "forecast_hour": 102,
+      "valid_time": "2026-12-09T12:00:00+00:00",
+      "file": "F102.json.gz",
+      "files": [
+        "F102.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F102.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F102.json.gz"
+    },
+    {
+      "forecast_hour": 105,
+      "valid_time": "2026-12-09T15:00:00+00:00",
+      "file": "F105.json.gz",
+      "files": [
+        "F105.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F105.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F105.json.gz"
+    },
+    {
+      "forecast_hour": 108,
+      "valid_time": "2026-12-09T18:00:00+00:00",
+      "file": "F108.json.gz",
+      "files": [
+        "F108.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F108.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F108.json.gz"
+    },
+    {
+      "forecast_hour": 111,
+      "valid_time": "2026-12-09T21:00:00+00:00",
+      "file": "F111.json.gz",
+      "files": [
+        "F111.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F111.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F111.json.gz"
+    },
+    {
+      "forecast_hour": 114,
+      "valid_time": "2026-12-10T00:00:00+00:00",
+      "file": "F114.json.gz",
+      "files": [
+        "F114.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F114.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F114.json.gz"
+    },
+    {
+      "forecast_hour": 117,
+      "valid_time": "2026-12-10T03:00:00+00:00",
+      "file": "F117.json.gz",
+      "files": [
+        "F117.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F117.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F117.json.gz"
+    },
+    {
+      "forecast_hour": 120,
+      "valid_time": "2026-12-10T06:00:00+00:00",
+      "file": "F120.json.gz",
+      "files": [
+        "F120.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 25,
+      "download_urls": [
+        "data/icon_dwd/south_america/F120.json.gz"
+      ],
+      "download_url": "data/icon_dwd/south_america/F120.json.gz"
+    }
+  ],
+  "variables": [
+    {
+      "short_name": "CAPE_ML",
+      "name": "Convective Available Potential Energy, mean layer",
+      "units": "J kg-1",
+      "level_type": "unknown",
+      "level": "0",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "CLCT",
+      "name": "Total Cloud Cover",
+      "units": "%",
+      "level_type": "surface",
+      "level": "0",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "prmsl",
+      "name": "Pressure reduced to MSL",
+      "units": "Pa",
+      "level_type": "meanSea",
+      "level": "0",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "2r",
+      "name": "2 metre relative humidity",
+      "units": "%",
+      "level_type": "heightAboveGround",
+      "level": "2",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "CAPE_CON",
+      "name": "Convective Available Potential Energy",
+      "units": "J kg-1",
+      "level_type": "surface",
+      "level": "0",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "tp",
+      "name": "Total Precipitation",
+      "units": "kg m**-2",
+      "level_type": "surface",
+      "level": "0",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "10u",
+      "name": "10 metre U wind component",
+      "units": "m s**-1",
+      "level_type": "heightAboveGround",
+      "level": "10",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "2d",
+      "name": "2 metre dewpoint temperature",
+      "units": "K",
+      "level_type": "heightAboveGround",
+      "level": "2",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "2t",
+      "name": "2 metre temperature",
+      "units": "K",
+      "level_type": "heightAboveGround",
+      "level": "2",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "10v",
+      "name": "10 metre V wind component",
+      "units": "m s**-1",
+      "level_type": "heightAboveGround",
+      "level": "10",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "z",
+      "name": "Geopotential",
+      "units": "m**2 s**-2",
+      "level_type": "isobaricInhPa",
+      "level": "250",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "z",
+      "name": "Geopotential",
+      "units": "m**2 s**-2",
+      "level_type": "isobaricInhPa",
+      "level": "500",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "z",
+      "name": "Geopotential",
+      "units": "m**2 s**-2",
+      "level_type": "isobaricInhPa",
+      "level": "850",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "r",
+      "name": "Relative humidity",
+      "units": "%",
+      "level_type": "isobaricInhPa",
+      "level": "250",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "r",
+      "name": "Relative humidity",
+      "units": "%",
+      "level_type": "isobaricInhPa",
+      "level": "500",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "r",
+      "name": "Relative humidity",
+      "units": "%",
+      "level_type": "isobaricInhPa",
+      "level": "850",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "t",
+      "name": "Temperature",
+      "units": "K",
+      "level_type": "isobaricInhPa",
+      "level": "250",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "t",
+      "name": "Temperature",
+      "units": "K",
+      "level_type": "isobaricInhPa",
+      "level": "500",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "t",
+      "name": "Temperature",
+      "units": "K",
+      "level_type": "isobaricInhPa",
+      "level": "850",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "u",
+      "name": "U component of wind",
+      "units": "m s**-1",
+      "level_type": "isobaricInhPa",
+      "level": "250",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "u",
+      "name": "U component of wind",
+      "units": "m s**-1",
+      "level_type": "isobaricInhPa",
+      "level": "500",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "u",
+      "name": "U component of wind",
+      "units": "m s**-1",
+      "level_type": "isobaricInhPa",
+      "level": "850",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "v",
+      "name": "V component of wind",
+      "units": "m s**-1",
+      "level_type": "isobaricInhPa",
+      "level": "250",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "v",
+      "name": "V component of wind",
+      "units": "m s**-1",
+      "level_type": "isobaricInhPa",
+      "level": "500",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "v",
+      "name": "V component of wind",
+      "units": "m s**-1",
+      "level_type": "isobaricInhPa",
+      "level": "850",
+      "grid_type": "regular_ll"
+    }
+  ],
+  "variable_level_count": 25,
+  "field_count": 2325,
+  "data_format": "JSON gzip independente por validade; validades grandes podem ser divididas em FNNN.json.gz e FNNN-partNNN.json.gz. Use validities[].files/download_urls para recuperar todos os campos.",
+  "collection_status": "partial",
+  "attribution": null,
+  "collection_errors_count": 1,
+  "data_directory": "data/icon_dwd/south_america/",
+  "files": [
+    "F000.json.gz",
+    "F001.json.gz",
+    "F002.json.gz",
+    "F003.json.gz",
+    "F004.json.gz",
+    "F005.json.gz",
+    "F006.json.gz",
+    "F007.json.gz",
+    "F008.json.gz",
+    "F009.json.gz",
+    "F010.json.gz",
+    "F011.json.gz",
+    "F012.json.gz",
+    "F013.json.gz",
+    "F014.json.gz",
+    "F015.json.gz",
+    "F016.json.gz",
+    "F017.json.gz",
+    "F018.json.gz",
+    "F019.json.gz",
+    "F020.json.gz",
+    "F021.json.gz",
+    "F022.json.gz",
+    "F023.json.gz",
+    "F024.json.gz",
+    "F025.json.gz",
+    "F026.json.gz",
+    "F027.json.gz",
+    "F028.json.gz",
+    "F029.json.gz",
+    "F030.json.gz",
+    "F031.json.gz",
+    "F032.json.gz",
+    "F033.json.gz",
+    "F034.json.gz",
+    "F035.json.gz",
+    "F036.json.gz",
+    "F037.json.gz",
+    "F038.json.gz",
+    "F039.json.gz",
+    "F040.json.gz",
+    "F041.json.gz",
+    "F042.json.gz",
+    "F043.json.gz",
+    "F044.json.gz",
+    "F045.json.gz",
+    "F046.json.gz",
+    "F047.json.gz",
+    "F048.json.gz",
+    "F049.json.gz",
+    "F050.json.gz",
+    "F051.json.gz",
+    "F052.json.gz",
+    "F053.json.gz",
+    "F054.json.gz",
+    "F055.json.gz",
+    "F056.json.gz",
+    "F057.json.gz",
+    "F058.json.gz",
+    "F059.json.gz",
+    "F060.json.gz",
+    "F061.json.gz",
+    "F062.json.gz",
+    "F063.json.gz",
+    "F064.json.gz",
+    "F065.json.gz",
+    "F066.json.gz",
+    "F067.json.gz",
+    "F068.json.gz",
+    "F069.json.gz",
+    "F070.json.gz",
+    "F071.json.gz",
+    "F072.json.gz",
+    "F073.json.gz",
+    "F074.json.gz",
+    "F075.json.gz",
+    "F076.json.gz",
+    "F077.json.gz",
+    "F078.json.gz",
+    "F081.json.gz",
+    "F084.json.gz",
+    "F087.json.gz",
+    "F090.json.gz",
+    "F093.json.gz",
+    "F096.json.gz",
+    "F099.json.gz",
+    "F102.json.gz",
+    "F105.json.gz",
+    "F108.json.gz",
+    "F111.json.gz",
+    "F114.json.gz",
+    "F117.json.gz",
+    "F120.json.gz"
+  ],
+  "download_base_url": "data/icon_dwd/south_america/",
+  "file_urls": {
+    "F000.json.gz": "data/icon_dwd/south_america/F000.json.gz",
+    "F001.json.gz": "data/icon_dwd/south_america/F001.json.gz",
+    "F002.json.gz": "data/icon_dwd/south_america/F002.json.gz",
+    "F003.json.gz": "data/icon_dwd/south_america/F003.json.gz",
+    "F004.json.gz": "data/icon_dwd/south_america/F004.json.gz",
+    "F005.json.gz": "data/icon_dwd/south_america/F005.json.gz",
+    "F006.json.gz": "data/icon_dwd/south_america/F006.json.gz",
+    "F007.json.gz": "data/icon_dwd/south_america/F007.json.gz",
+    "F008.json.gz": "data/icon_dwd/south_america/F008.json.gz",
+    "F009.json.gz": "data/icon_dwd/south_america/F009.json.gz",
+    "F010.json.gz": "data/icon_dwd/south_america/F010.json.gz",
+    "F011.json.gz": "data/icon_dwd/south_america/F011.json.gz",
+    "F012.json.gz": "data/icon_dwd/south_america/F012.json.gz",
+    "F013.json.gz": "data/icon_dwd/south_america/F013.json.gz",
+    "F014.json.gz": "data/icon_dwd/south_america/F014.json.gz",
+    "F015.json.gz": "data/icon_dwd/south_america/F015.json.gz",
+    "F016.json.gz": "data/icon_dwd/south_america/F016.json.gz",
+    "F017.json.gz": "data/icon_dwd/south_america/F017.json.gz",
+    "F018.json.gz": "data/icon_dwd/south_america/F018.json.gz",
+    "F019.json.gz": "data/icon_dwd/south_america/F019.json.gz",
+    "F020.json.gz": "data/icon_dwd/south_america/F020.json.gz",
+    "F021.json.gz": "data/icon_dwd/south_america/F021.json.gz",
+    "F022.json.gz": "data/icon_dwd/south_america/F022.json.gz",
+    "F023.json.gz": "data/icon_dwd/south_america/F023.json.gz",
+    "F024.json.gz": "data/icon_dwd/south_america/F024.json.gz",
+    "F025.json.gz": "data/icon_dwd/south_america/F025.json.gz",
+    "F026.json.gz": "data/icon_dwd/south_america/F026.json.gz",
+    "F027.json.gz": "data/icon_dwd/south_america/F027.json.gz",
+    "F028.json.gz": "data/icon_dwd/south_america/F028.json.gz",
+    "F029.json.gz": "data/icon_dwd/south_america/F029.json.gz",
+    "F030.json.gz": "data/icon_dwd/south_america/F030.json.gz",
+    "F031.json.gz": "data/icon_dwd/south_america/F031.json.gz",
+    "F032.json.gz": "data/icon_dwd/south_america/F032.json.gz",
+    "F033.json.gz": "data/icon_dwd/south_america/F033.json.gz",
+    "F034.json.gz": "data/icon_dwd/south_america/F034.json.gz",
+    "F035.json.gz": "data/icon_dwd/south_america/F035.json.gz",
+    "F036.json.gz": "data/icon_dwd/south_america/F036.json.gz",
+    "F037.json.gz": "data/icon_dwd/south_america/F037.json.gz",
+    "F038.json.gz": "data/icon_dwd/south_america/F038.json.gz",
+    "F039.json.gz": "data/icon_dwd/south_america/F039.json.gz",
+    "F040.json.gz": "data/icon_dwd/south_america/F040.json.gz",
+    "F041.json.gz": "data/icon_dwd/south_america/F041.json.gz",
+    "F042.json.gz": "data/icon_dwd/south_america/F042.json.gz",
+    "F043.json.gz": "data/icon_dwd/south_america/F043.json.gz",
+    "F044.json.gz": "data/icon_dwd/south_america/F044.json.gz",
+    "F045.json.gz": "data/icon_dwd/south_america/F045.json.gz",
+    "F046.json.gz": "data/icon_dwd/south_america/F046.json.gz",
+    "F047.json.gz": "data/icon_dwd/south_america/F047.json.gz",
+    "F048.json.gz": "data/icon_dwd/south_america/F048.json.gz",
+    "F049.json.gz": "data/icon_dwd/south_america/F049.json.gz",
+    "F050.json.gz": "data/icon_dwd/south_america/F050.json.gz",
+    "F051.json.gz": "data/icon_dwd/south_america/F051.json.gz",
+    "F052.json.gz": "data/icon_dwd/south_america/F052.json.gz",
+    "F053.json.gz": "data/icon_dwd/south_america/F053.json.gz",
+    "F054.json.gz": "data/icon_dwd/south_america/F054.json.gz",
+    "F055.json.gz": "data/icon_dwd/south_america/F055.json.gz",
+    "F056.json.gz": "data/icon_dwd/south_america/F056.json.gz",
+    "F057.json.gz": "data/icon_dwd/south_america/F057.json.gz",
+    "F058.json.gz": "data/icon_dwd/south_america/F058.json.gz",
+    "F059.json.gz": "data/icon_dwd/south_america/F059.json.gz",
+    "F060.json.gz": "data/icon_dwd/south_america/F060.json.gz",
+    "F061.json.gz": "data/icon_dwd/south_america/F061.json.gz",
+    "F062.json.gz": "data/icon_dwd/south_america/F062.json.gz",
+    "F063.json.gz": "data/icon_dwd/south_america/F063.json.gz",
+    "F064.json.gz": "data/icon_dwd/south_america/F064.json.gz",
+    "F065.json.gz": "data/icon_dwd/south_america/F065.json.gz",
+    "F066.json.gz": "data/icon_dwd/south_america/F066.json.gz",
+    "F067.json.gz": "data/icon_dwd/south_america/F067.json.gz",
+    "F068.json.gz": "data/icon_dwd/south_america/F068.json.gz",
+    "F069.json.gz": "data/icon_dwd/south_america/F069.json.gz",
+    "F070.json.gz": "data/icon_dwd/south_america/F070.json.gz",
+    "F071.json.gz": "data/icon_dwd/south_america/F071.json.gz",
+    "F072.json.gz": "data/icon_dwd/south_america/F072.json.gz",
+    "F073.json.gz": "data/icon_dwd/south_america/F073.json.gz",
+    "F074.json.gz": "data/icon_dwd/south_america/F074.json.gz",
+    "F075.json.gz": "data/icon_dwd/south_america/F075.json.gz",
+    "F076.json.gz": "data/icon_dwd/south_america/F076.json.gz",
+    "F077.json.gz": "data/icon_dwd/south_america/F077.json.gz",
+    "F078.json.gz": "data/icon_dwd/south_america/F078.json.gz",
+    "F081.json.gz": "data/icon_dwd/south_america/F081.json.gz",
+    "F084.json.gz": "data/icon_dwd/south_america/F084.json.gz",
+    "F087.json.gz": "data/icon_dwd/south_america/F087.json.gz",
+    "F090.json.gz": "data/icon_dwd/south_america/F090.json.gz",
+    "F093.json.gz": "data/icon_dwd/south_america/F093.json.gz",
+    "F096.json.gz": "data/icon_dwd/south_america/F096.json.gz",
+    "F099.json.gz": "data/icon_dwd/south_america/F099.json.gz",
+    "F102.json.gz": "data/icon_dwd/south_america/F102.json.gz",
+    "F105.json.gz": "data/icon_dwd/south_america/F105.json.gz",
+    "F108.json.gz": "data/icon_dwd/south_america/F108.json.gz",
+    "F111.json.gz": "data/icon_dwd/south_america/F111.json.gz",
+    "F114.json.gz": "data/icon_dwd/south_america/F114.json.gz",
+    "F117.json.gz": "data/icon_dwd/south_america/F117.json.gz",
+    "F120.json.gz": "data/icon_dwd/south_america/F120.json.gz"
+  }
+}
