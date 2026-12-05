@@ -60,24 +60,65 @@ sideral_ensure_eccodes_tools() {
     printf '%s\tpriority:1\n%s\tpriority:2\n' "${primary%/}/" "${secondary%/}/" |
       sudo tee "$apt_mirror_list" >/dev/null
     # Also support runner images that still use direct Ubuntu archive URLs.
+    # Only *.ubuntu.com hosts are rewritten: third-party repositories such as
+    # https://packages.microsoft.com/ubuntu/22.04/prod also contain "/ubuntu/"
+    # and, once pointed at an Ubuntu mirror, 404 and abort apt-get update.
     for source_file in "${sources[@]}"; do
-      sudo sed -E -i "s#https?://[^[:space:]\"']+/ubuntu/?#${primary%/}/#g" "$source_file"
+      sudo sed -E -i "s#https?://([A-Za-z0-9-]+\.)*ubuntu\.com/ubuntu/?#${primary%/}/#g" "$source_file"
     done
   }
 
   _sideral_try_apt() {
+    local rc=0
     sudo timeout --signal=TERM --kill-after=10s 180s apt-get update \
       -o Acquire::Retries=1 \
       -o Acquire::http::Timeout=20 \
       -o Acquire::https::Timeout=20 \
       -o Acquire::ForceIPv4=true \
-      -o Acquire::Queue-Mode=access || return $?
+      -o Acquire::Queue-Mode=access || rc=$?
+    if (( rc == 124 || rc == 137 )); then
+      echo "apt-get update excedeu o tempo limite (rc=$rc)." >&2
+      return "$rc"
+    elif (( rc != 0 )); then
+      # A failing third-party repository makes apt-get update exit non-zero
+      # even when the Ubuntu indexes were refreshed; let install decide.
+      echo "apt-get update terminou com rc=$rc; tentando instalar com os índices obtidos." >&2
+    fi
     sudo timeout --signal=TERM --kill-after=10s 480s apt-get install -y --no-install-recommends \
       -o Acquire::Retries=1 \
       -o Acquire::http::Timeout=20 \
       -o Acquire::https::Timeout=20 \
       -o Acquire::ForceIPv4=true \
       libeccodes-tools
+  }
+
+  _sideral_try_pip() {
+    local py prefix bin_dir lib_path t
+    py="$(command -v python3 || true)"
+    [[ -n "$py" ]] || return 1
+    prefix="${RUNNER_TEMP:-/tmp}/sideral-eccodeslib"
+    echo "apt indisponível; instalando ecCodes CLI pelo wheel eccodeslib (PyPI)."
+    rm -rf "$prefix"
+    timeout --signal=TERM --kill-after=10s 300s "$py" -m pip install \
+      --disable-pip-version-check --no-input --quiet --only-binary=:all: \
+      --target "$prefix/site" eccodeslib || return 1
+    bin_dir="$prefix/bin"
+    lib_path="$prefix/site/eccodeslib/lib64:$prefix/site/eccodeslib/lib:$prefix/site/eckitlib/lib64:$prefix/site/eckitlib/lib"
+    mkdir -p "$bin_dir"
+    for t in "${tools[@]}"; do
+      [[ -x "$prefix/site/eccodeslib/bin/$t" ]] || { echo "eccodeslib sem $t" >&2; return 1; }
+      cat > "$bin_dir/$t" <<EOF
+#!/usr/bin/env bash
+export LD_LIBRARY_PATH="$lib_path\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+exec "$prefix/site/eccodeslib/bin/$t" "\$@"
+EOF
+      chmod +x "$bin_dir/$t"
+      "$bin_dir/$t" -V >/dev/null 2>&1 || { echo "eccodeslib: $t não executa neste runner" >&2; return 1; }
+    done
+    export PATH="$bin_dir:$PATH"
+    [[ -n "${GITHUB_PATH:-}" ]] && printf '%s\n' "$bin_dir" >> "$GITHUB_PATH"
+    echo "ecCodes CLI disponível via eccodeslib: $("$bin_dir/grib_set" -V 2>&1 | tr -s '\n' ' ')"
+    return 0
   }
 
   echo "ecCodes ausente; tentando o espelho Ubuntu padrão com timeout limitado."
@@ -108,6 +149,12 @@ sideral_ensure_eccodes_tools() {
 
   _sideral_restore_sources
   rm -rf "$backup_dir"
+
+  # PyPI fallback: ECMWF's eccodeslib wheel ships grib_set/grib_copy/grib_count
+  # with its own libraries, so it does not depend on any Ubuntu mirror.
+  if _sideral_try_pip; then
+    return 0
+  fi
 
   # Last resort for WRF jobs that already use the official DTC WPS/WRF container.
   image="${SIDERAL_WRF_IMAGE:-dtcenter/wps_wrf@sha256:418e36889e469a1038bf343986116a056f7a4744be4306091ef3d7e44881be63}"

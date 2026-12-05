@@ -11,7 +11,6 @@ import time
 import zipfile
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import urljoin
 
 import requests
 
@@ -21,26 +20,34 @@ LOG = logging.getLogger("sideral_multimodels_025.download")
 USER_AGENT = "Sideral-MultiModels-0.25/0.1 (meteorological research; contact: sideralmeteorologia@gmail.com)"
 TIMEOUT = (20, 180)
 
-# O DWD distribui estes parâmetros em diretórios separados. Cada campo é convertido
-# para GRIB2 descomprimido e concatenado: GRIB2 permite múltiplas mensagens por arquivo.
+# DWD Open Data v1: um GRIB2 descomprimido por parâmetro e passo, em
+# https://opendata.dwd.de/weather/nwp/v1/m/icon/p/<PARAM>/r/<AAAA-MM-DDTHH:00>/s/PT<hhh>H00M.grib2.
+# A árvore antiga /weather/nwp/icon/grib/<ciclo>/ foi retirada pelo DWD em dez/2026
+# (404 desde 2026-12-04). GRIB2 permite várias mensagens por arquivo, então os
+# campos de cada passo são concatenados.
+ICON_V1_BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon/p"
 ICON_FIELDS = {
-    "t2m": ("t_2m", "T_2M"),
-    "d2m": ("td_2m", "TD_2M"),
-    "u10": ("u_10m", "U_10M"),
-    "v10": ("v_10m", "V_10M"),
-    "msl": ("pmsl", "PMSL"),
-    "tp6h": ("tot_prec", "TOT_PREC"),
+    "t2m": "T_2M",
+    "d2m": "TD_2M",
+    "u10": "U_10M",
+    "v10": "V_10M",
+    "msl": "PMSL",
+    "tp6h": "TOT_PREC",
 }
 
 # O ICON global é publicado na grade icosaédrica nativa, e o GRIB2 de cada campo
 # não traz latitude/longitude (ecCodes não resolve coordenadas para
-# gridType='unstructured_grid'). O DWD publica separadamente, por rodada, dois
-# campos invariantes no tempo com as coordenadas de cada célula da malha nativa:
-# CLAT e CLON, em https://opendata.dwd.de/weather/nwp/icon/grib/<ciclo>/clat|clon/.
-ICON_GRID_FIELDS = {
-    "clat": ("clat", "CLAT"),
-    "clon": ("clon", "CLON"),
-}
+# gridType='unstructured_grid'). O DWD publica, por rodada, os campos invariantes
+# CLAT e CLON (passo PT000H00M) com as coordenadas de cada célula da malha nativa.
+ICON_GRID_FIELDS = ("CLAT", "CLON")
+
+
+def icon_v1_step_dir(param: str, date: str, cycle: str) -> str:
+    return f"{ICON_V1_BASE}/{param}/r/{date[:4]}-{date[4:6]}-{date[6:8]}T{cycle}%3A00/s/"
+
+
+def icon_v1_url(param: str, date: str, cycle: str, lead: int) -> str:
+    return f"{icon_v1_step_dir(param, date, cycle)}PT{lead:03d}H00M.grib2"
 
 
 def _session() -> requests.Session:
@@ -171,7 +178,26 @@ def _directory_files(session: requests.Session, directory_url: str) -> list[str]
     return re.findall(r'href=["\']([^"\']+)["\']', response.text, flags=re.IGNORECASE)
 
 
-def _download_icon_grid(session: requests.Session, base: str, date: str, cycle: str, root: Path, cache: dict[str, list[str]]) -> None:
+def _icon_v1_field(session: requests.Session, param: str, date: str, cycle: str, lead: int,
+                   cache: dict[str, list[str]]) -> bytes:
+    directory_url = icon_v1_step_dir(param, date, cycle)
+    if directory_url not in cache:
+        try:
+            cache[directory_url] = _directory_files(session, directory_url)
+        except RuntimeError as exc:
+            raise RuntimeError(f"DWD ICON não publicou {param} para {date}{cycle}: {exc}") from exc
+    name = f"PT{lead:03d}H00M.grib2"
+    if name not in cache[directory_url]:
+        raise RuntimeError(f"DWD ICON não publicou {param} para {date}{cycle} F{lead:03d}")
+    url = icon_v1_url(param, date, cycle, lead)
+    response = _get(session, url)
+    raw = _decompress(response.content, response.url)
+    if not raw.startswith(b"GRIB"):
+        raise RuntimeError(f"Resposta ICON inesperada para {url}; não parece GRIB2")
+    return raw
+
+
+def _download_icon_grid(session: requests.Session, date: str, cycle: str, root: Path, cache: dict[str, list[str]]) -> None:
     """Baixa, uma única vez por rodada, as coordenadas CLAT/CLON da grade nativa do ICON.
 
     Sem isso, cfgrib não consegue associar latitude/longitude aos campos do ICON
@@ -182,32 +208,14 @@ def _download_icon_grid(session: requests.Session, base: str, date: str, cycle: 
         LOG.info("ICON: grade nativa (CLAT/CLON) já existe; mantendo cache")
         return
     chunks: list[bytes] = []
-    for _name, (folder, code) in ICON_GRID_FIELDS.items():
-        directory_url = urljoin(base, folder + "/")
-        if directory_url not in cache:
-            cache[directory_url] = _directory_files(session, directory_url)
-        # Campo invariante no tempo: o nome oficial não tem lead/step, por exemplo
-        # icon_global_icosahedral_time-invariant_YYYYMMDDHH_CLAT.grib2.bz2
-        pattern = re.compile(
-            rf"{re.escape(date + cycle)}_{re.escape(code)}\.grib2(?:\.bz2|\.gz)?$",
-            re.IGNORECASE,
-        )
-        match = next((name for name in cache[directory_url] if pattern.search(name)), None)
-        if not match:
-            raise RuntimeError(f"DWD ICON não publicou a grade nativa ({code}, invariante) para {date}{cycle}")
-        url = urljoin(directory_url, match)
+    for code in ICON_GRID_FIELDS:
         LOG.info("DWD ICON: grade nativa %s (coordenadas da malha icosaédrica)", code)
-        response = _get(session, url)
-        raw = _decompress(response.content, response.url)
-        if not raw.startswith(b"GRIB"):
-            raise RuntimeError(f"Resposta ICON inesperada para {url}; não parece GRIB2")
-        chunks.append(raw)
+        chunks.append(_icon_v1_field(session, code, date, cycle, 0, cache))
     _write_bytes(path, b"".join(chunks))
 
 
 def download_icon(date: str, cycle: str, hours: list[int], root: Path) -> None:
     session = _session()
-    base = f"https://opendata.dwd.de/weather/nwp/icon/grib/{cycle}/"
     cache: dict[str, list[str]] = {}
     max_horizon = native_forecast_horizon("icon", cycle)
     eligible_hours = [lead for lead in hours if lead <= max_horizon]
@@ -219,32 +227,16 @@ def download_icon(date: str, cycle: str, hours: list[int], root: Path) -> None:
             )
     if eligible_hours:
         # As coordenadas da grade nativa não dependem do lead; baixamos uma vez por rodada.
-        _download_icon_grid(session, base, date, cycle, root, cache)
+        _download_icon_grid(session, date, cycle, root, cache)
     for lead in eligible_hours:
         path = raw_path(root, "icon", date, cycle, lead)
         if path.exists() and path.stat().st_size > 100:
             LOG.info("ICON F%03d já existe; mantendo cache", lead)
             continue
         chunks: list[bytes] = []
-        for _field, (folder, code) in ICON_FIELDS.items():
-            directory_url = urljoin(base, folder + "/")
-            if directory_url not in cache:
-                cache[directory_url] = _directory_files(session, directory_url)
-            # Exemplo de nome oficial: icon_global_icosahedral_single-level_YYYYMMDDHH_006_T_2M.grib2.bz2
-            pattern = re.compile(
-                rf"{re.escape(date + cycle)}_{lead:03d}_{re.escape(code)}\.grib2(?:\.bz2|\.gz)?$",
-                re.IGNORECASE,
-            )
-            match = next((name for name in cache[directory_url] if pattern.search(name)), None)
-            if not match:
-                raise RuntimeError(f"DWD ICON não publicou {folder} para {date}{cycle} F{lead:03d}")
-            url = urljoin(directory_url, match)
-            LOG.info("DWD ICON: %s F%03d", folder, lead)
-            response = _get(session, url)
-            raw = _decompress(response.content, response.url)
-            if not raw.startswith(b"GRIB"):
-                raise RuntimeError(f"Resposta ICON inesperada para {url}; não parece GRIB2")
-            chunks.append(raw)
+        for param in ICON_FIELDS.values():
+            LOG.info("DWD ICON: %s F%03d", param, lead)
+            chunks.append(_icon_v1_field(session, param, date, cycle, lead, cache))
         _write_bytes(path, b"".join(chunks))
 
 
