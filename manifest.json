@@ -1,0 +1,115 @@
+{
+  "schema": "sideral-model-release-v1",
+  "publisherVersion": 2,
+  "productId": "sondagens-ecmwf-ifs",
+  "releaseTag": "sideral-data-sondagens-ecmwf-ifs-latest",
+  "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/tag/sideral-data-sondagens-ecmwf-ifs-latest",
+  "releaseApiUrl": "https://api.github.com/repos/sideralmeteorologia/sideral-web/releases/tags/sideral-data-sondagens-ecmwf-ifs-latest",
+  "rawBranch": "sideral-data-sondagens-ecmwf-ifs-latest",
+  "rawManifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-ecmwf-ifs-latest/manifest.json",
+  "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-ecmwf-ifs-latest/manifest.json",
+  "rawBaseUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-ecmwf-ifs-latest",
+  "storage": "raw.githubusercontent.com",
+  "releaseShards": [
+    {
+      "index": 1,
+      "tag": "sideral-data-sondagens-ecmwf-ifs-latest",
+      "url": "https://github.com/sideralmeteorologia/sideral-web/releases/tag/sideral-data-sondagens-ecmwf-ifs-latest",
+      "assetCount": 4
+    }
+  ],
+  "rawShards": [
+    {
+      "index": 1,
+      "branch": "sideral-data-sondagens-ecmwf-ifs-latest",
+      "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-ecmwf-ifs-latest/manifest.json",
+      "assetCount": 4,
+      "bytes": 103545512
+    }
+  ],
+  "workflow": {
+    "name": "SIDERAL | Sondagens ECMWF IFS",
+    "path": ".github/workflows/sondagens-ecmwf-ifs.yml",
+    "runId": "47504548578",
+    "runUrl": "https://github.com/sideralmeteorologia/sideral-web/actions/runs/47504548578",
+    "branch": "main",
+    "commit": "3c904ec21347dc79ef005efbc72074e1781b86db",
+    "completedAt": "2026-12-05T09:32:48Z"
+  },
+  "publishedAt": "2026-12-05T09:32:48.743955+00:00",
+  "fileCount": 2,
+  "assetCount": 4,
+  "files": [
+    {
+      "path": "metadata.json",
+      "size": 924,
+      "sha256": "2d70aa80238ceb3b4a4a21a5d23f1b665140850dc86c29241fe0bd8bc8d26595",
+      "contentType": "application/json",
+      "parts": [
+        {
+          "name": "metadata-12e598daec.json",
+          "size": 924,
+          "sha256": "2d70aa80238ceb3b4a4a21a5d23f1b665140850dc86c29241fe0bd8bc8d26595",
+          "contentType": "application/json",
+          "part": 1,
+          "releaseTag": "sideral-data-sondagens-ecmwf-ifs-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-sondagens-ecmwf-ifs-latest/metadata-12e598daec.json",
+          "rawBranch": "sideral-data-sondagens-ecmwf-ifs-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-ecmwf-ifs-latest/assets/metadata-12e598daec.json"
+        }
+      ],
+      "asset": "metadata-12e598daec.json"
+    },
+    {
+      "path": "soundings.bin",
+      "size": 103544588,
+      "sha256": "aba33638b24bfd85961e051df633a87eeb292ae2c092128426b5986cb1bd0627",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "soundings-5e65b0a40f.bin.part001",
+          "size": 47185920,
+          "sha256": "cc852590719a0901bbb345d79c7c90e75d82fdf2b3927366449ed07136017f28",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-sondagens-ecmwf-ifs-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-sondagens-ecmwf-ifs-latest/soundings-5e65b0a40f.bin.part001",
+          "rawBranch": "sideral-data-sondagens-ecmwf-ifs-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-ecmwf-ifs-latest/assets/soundings-5e65b0a40f.bin.part001"
+        },
+        {
+          "name": "soundings-5e65b0a40f.bin.part002",
+          "size": 47185920,
+          "sha256": "fd6292a1b9cea2a794a942ddba2b17ab2f454749eabe13665f57100acf7f6a14",
+          "contentType": "application/octet-stream",
+          "part": 2,
+          "releaseTag": "sideral-data-sondagens-ecmwf-ifs-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-sondagens-ecmwf-ifs-latest/soundings-5e65b0a40f.bin.part002",
+          "rawBranch": "sideral-data-sondagens-ecmwf-ifs-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-ecmwf-ifs-latest/assets/soundings-5e65b0a40f.bin.part002"
+        },
+        {
+          "name": "soundings-5e65b0a40f.bin.part003",
+          "size": 9172748,
+          "sha256": "087116b3f5de6c661b66c9d3911a40e7345004848a0ad6c1a416d3fc2237b553",
+          "contentType": "application/octet-stream",
+          "part": 3,
+          "releaseTag": "sideral-data-sondagens-ecmwf-ifs-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-sondagens-ecmwf-ifs-latest/soundings-5e65b0a40f.bin.part003",
+          "rawBranch": "sideral-data-sondagens-ecmwf-ifs-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-ecmwf-ifs-latest/assets/soundings-5e65b0a40f.bin.part003"
+        }
+      ],
+      "chunked": true,
+      "reassemble": "Concatenate parts in ascending part order to reconstruct the original file."
+    }
+  ],
+  "notes": [
+    "Cada arquivo final é listado individualmente com SHA-256, tamanho, MIME type e partes.",
+    "Arquivos .json.gz são publicados só comprimidos; descompacte no navegador com DecompressionStream('gzip').",
+    "Arquivos grandes são divididos em partes de até 45 MiB, descritas em parts.",
+    "Os ativos são distribuídos em várias Releases quando necessário; consulte releaseShards.",
+    "O espelho raw usa branches limitadas por volume; parts[].url aponta para a branch que contém cada parte.",
+    "O publicador preserva os outros arquivos de dados sem modificar o conteúdo meteorológico."
+  ]
+}
