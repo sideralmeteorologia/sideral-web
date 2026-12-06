@@ -12,6 +12,7 @@ import zipfile
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
+from urllib.parse import unquote
 
 import requests
 
@@ -226,7 +227,10 @@ def _icon_grid_run_candidates(
 
         available: set[datetime] = set()
         for href in cache[root_url]:
-            entry = href.strip("/")
+            # Apache escapes the run-time colon as %3A in DWD href values.
+            # Decode before matching so current cycles are not silently discarded.
+            entry = unquote(href.split("?", 1)[0].split("#", 1)[0]).rstrip("/")
+            entry = entry.rsplit("/", 1)[-1]
             match = re.fullmatch(r"(\d{4}-\d{2}-\d{2})T(\d{2}):00", entry)
             if not match:
                 continue
