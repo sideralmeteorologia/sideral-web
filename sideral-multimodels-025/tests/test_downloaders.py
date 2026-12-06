@@ -108,3 +108,36 @@ def test_get_does_not_retry_permanent_http_404(monkeypatch):
         downloaders._get(session, "https://example.invalid/missing")
 
     assert session.calls == 1
+
+
+def test_icon_grid_candidates_decode_dwd_percent_encoded_cycle_names(monkeypatch):
+    listings = {
+        "/CLAT/r/": [
+            "../",
+            "2026-12-05T18%3A00/",
+            "2026-12-06T00%3A00/",
+            "2026-12-06T06%3A00/",
+        ],
+        "/CLON/r/": [
+            "../",
+            "2026-12-05T18%3A00/",
+            "2026-12-06T00%3A00/",
+        ],
+    }
+
+    def directory_files(_session, url):
+        for suffix, entries in listings.items():
+            if url.endswith(suffix):
+                return entries
+        raise AssertionError(f"URL inesperada: {url}")
+
+    monkeypatch.setattr(downloaders, "_directory_files", directory_files)
+    candidates = downloaders._icon_grid_run_candidates(
+        object(), "20261206", "00", {}
+    )
+
+    # A rodada futura 06Z é ignorada; 00Z e 18Z são reconhecidas após unquote.
+    assert candidates == [
+        ("20261206", "00"),
+        ("20261205", "18"),
+    ]
