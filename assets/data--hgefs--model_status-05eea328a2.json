@@ -1,0 +1,13 @@
+{
+  "schema": "sideral-global-nwp-model-status-v1",
+  "model_key": "hgefs",
+  "status": "partial",
+  "run_utc": "2026-12-06T00:00:00+00:00",
+  "message": "2 regiões preparadas; 2718 campos GRIB convertidos para JSON; 4 ocorrências de coleta/regrade registradas.",
+  "errors": [
+    "F000 hgefs/sfc: RuntimeError: hgefs/sfc F000 falhou após 1 tentativa(s): ValueError: 🦨 GRIB2 file not found: self.model='hgefs' self.date=Timestamp('2026-12-06 00:00:00') self.fxx=0",
+    "F234 hgefs/pres: RuntimeError: hgefs/pres F234 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F234.",
+    "F240 hgefs/sfc: RuntimeError: hgefs/sfc F240 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F240.",
+    "F240 hgefs/pres: RuntimeError: hgefs/pres F240 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F240."
+  ]
+}
