@@ -4,7 +4,11 @@ on:
   push:
     branches: [main]
     paths:
-      - "radar-nowcasting/**"
+      - "radar-nowcasting/ppi_vr.py"
+      - "radar-nowcasting/map_preview.py"
+      - "radar-nowcasting/tests/test_ppi_vr.py"
+      - "radar-nowcasting/tests/test_map_preview.py"
+      - "radar-nowcasting/tests/fixtures/legend.json"
       - ".github/workflows/radar-nowcasting-ppi-vr-pilot.yml"
   workflow_dispatch:
     inputs:

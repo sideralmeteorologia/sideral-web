@@ -56,3 +56,20 @@ Os testes da renderização usam mapa-base offline para não depender de chamada
 ## Publicação
 
 A GitHub Release `sideral-data-radar-ppi-vr-latest` publica o par PNG + BIN mais recente. A branch raw com o mesmo nome contém os dois arquivos em `assets/`. Não é publicado JSON como produto.
+
+
+## Motor de produtos CAPPI (Py-ART + xarray)
+
+O workflow `.github/workflows/radar-nowcasting-products.yml` consulta a coleção STAC do INPE `br-weather-radar-cappi-1`, baixa o asset multinível `cappi15l` e gera BIN + PNG por produto.
+
+Produtos gerados:
+- `Z_02KM` até o último nível disponível: refletividade observada em cada altitude CAPPI.
+- `CREF`: máximo da refletividade entre os níveis disponíveis.
+- `ET`: echo top estimado com limiar de 18 dBZ e resolução vertical de 1 km.
+- `VIL`: VIL parcial, integrado apenas entre as altitudes CAPPI fornecidas (normalmente 2–16 km).
+- `VILD`: VIL parcial dividido pela altura do echo top.
+- `RR`: estimativa Marshall–Palmer calculada com o CAPPI mais próximo de 3 km; não representa precipitação de superfície calibrada.
+
+O INPE já entrega CAPPI como grade cartesiana, portanto o NetCDF é lido com xarray. Py-ART fornece a paleta NWS de refletividade nas imagens e é a base para futura ingestão de volumes polares nativos. Os produtos não são apresentados como momentos polarimétricos. W, ZDR, CC, KDP, PHIDP, HID, HHC e D0 permanecem pendentes até existirem os dados instrumentais correspondentes.
+
+O BIN usa o formato `SRGRID01`, cabeçalho fixo de 136 bytes e matriz float32 little-endian, com timestamp UTC, radar, produto, unidade, estado OBSERVED/DERIVED/ESTIMATED e limites geográficos. Cada PNG identifica produto, radar, horário, unidade e metodologia.

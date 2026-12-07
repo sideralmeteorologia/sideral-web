@@ -71,6 +71,15 @@ def latest_multilevel_item(radar: str) -> dict[str, Any]:
             item for item in features
             if str(item.get("properties", {}).get("radar", "")).lower() == radar.lower()
         ]
+    if not features:
+        fallback_url = f"{STAC_URL}collections/{COLLECTION}/items?limit=1000"
+        with urlopen(Request(fallback_url, headers={"User-Agent": "SideralMeteorologia-RadarProducts/1.0"}),
+                     timeout=45) as response:
+            fallback_features = json.loads(response.read().decode("utf-8")).get("features", [])
+        features = [
+            item for item in fallback_features
+            if str(item.get("properties", {}).get("radar", "")).lower() == radar.lower()
+        ]
     features = [
         item for item in features
         if str(item.get("properties", {}).get("radar", "")).lower() == radar.lower()

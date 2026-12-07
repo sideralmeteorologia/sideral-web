@@ -20,7 +20,7 @@ permissions:
   contents: write
 concurrency:
   group: sideral-radar-cappi-products
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   process-and-publish:
