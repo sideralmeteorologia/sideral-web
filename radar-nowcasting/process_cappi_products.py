@@ -216,9 +216,11 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray):
     positive_shi = shi_ok & (shi > 0.0)
     mesh[positive_shi] = (2.54 * np.sqrt(shi[positive_shi])).astype(np.float32)
     warning_threshold = max(57.5 * freezing_level_km - 121.0, 20.0)
-    posh[positive_shi] = np.clip(
-        29.0 * np.log(shi[positive_shi] / warning_threshold) + 50.0,
-        0.0, 100.0,
+    posh[positive_shi] = (
+        np.round(np.clip(
+            29.0 * np.log(shi[positive_shi] / warning_threshold) + 50.0,
+            0.0, 100.0,
+        ) / 10.0) * 10.0
     ).astype(np.float32)
 
     composite = np.where(any_data, cref, NODATA).astype(np.float32)
