@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Derive experimental Doppler diagnostics from the Sideral PPI-V image grid.
+
+IMPORTANT: input values are digitized from a rendered CPTEC PNG. The source
+legend has no physical unit and the samples are not native radar gates.
+Outputs are therefore image-derived experimental diagnostics, never m/s.
+"""
+from __future__ import annotations
+import argparse
+import json
+import struct
+from pathlib import Path
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+PPI_HEADER = struct.Struct("<8sHHIIiBBBB16s16s4sHHff4s")
+OUT_HEADER = struct.Struct("<8sHHIIff16s16s16s8s8s16s")
+OUT_MAGIC = b"SRDOP001"
+NODATA = np.float32(-9999.0)
+
+
+def read_ppi(path: Path):
+    raw = path.read_bytes()
+    if len(raw) < PPI_HEADER.size:
+        raise ValueError("PPI-V BIN truncado")
+    f = PPI_HEADER.unpack(raw[:PPI_HEADER.size])
+    magic, version, hsize, width, height, nodata, dtype, scale, unit = f[:9]
+    if (magic, version, hsize, dtype, scale) != (b"SRADVR02", 2, 80, 1, 10):
+        raise ValueError("Formato PPI-V não suportado")
+    if len(raw) != hsize + width * height * 2:
+        raise ValueError("Dimensões do PPI-V não correspondem ao payload")
+    grid = np.frombuffer(raw, dtype="<i2", offset=hsize).reshape(height, width)
+    values = grid.astype(np.float32) / float(scale)
+    values[grid == nodata] = np.nan
+    return values, {
+        "width": width, "height": height, "rangeMaxKm": float(f[15]),
+        "gateSpacingKm": float(f[16]), "timestamp": f[10].rstrip(b"\\0").decode(),
+        "station": f[11].rstrip(b"\\0").decode(), "unitCode": unit,
+        "nativeGates": False, "source": "digitized_rendered_PPI_V",
+    }
+
+
+def derive(vr: np.ndarray, meta: dict):
+    if vr.ndim != 2 or vr.shape[0] != 360:
+        raise ValueError(f"Esperada matriz polar 360 x gates; recebida {vr.shape}")
+    nr, ng = vr.shape
+    dr = max(float(meta["gateSpacingKm"]), 1e-6)
+    r = np.maximum((np.arange(ng, dtype=np.float32) + .5) * dr, dr / 2)
+    # Azimuthal derivative in degrees converted to arc length at each range.
+    dtheta = 2 * np.pi / nr
+    valid = np.isfinite(vr)
+    filled = np.where(valid, vr, 0.0)
+    # Circular azimuth derivative (per km).
+    az_next = np.roll(filled, -1, axis=0)
+    az_prev = np.roll(filled, 1, axis=0)
+    az_valid = np.roll(valid, -1, axis=0) & np.roll(valid, 1, axis=0) & valid
+    shear = (az_next - az_prev) / (2 * dtheta * r[None, :])
+    shear[~az_valid] = np.nan
+    # Radial divergence proxy: dVr/dr + Vr/r. This is not full 2-D divergence.
+    radial = np.gradient(filled, dr, axis=1)
+    divergence = radial + filled / r[None, :]
+    div_valid = valid.copy()
+    div_valid[:, 0] = False
+    div_valid[:, -1] = False
+    divergence[~div_valid] = np.nan
+    # Rotation proxy from azimuthal shear and local radius.
+    vrot = 0.5 * shear * r[None, :]
+    # NROT: dimensionless normalized absolute azimuthal shear (0..1).
+    finite = np.abs(shear[np.isfinite(shear)])
+    scale = float(np.percentile(finite, 99)) if finite.size else 0.0
+    nrot = np.clip(np.abs(shear) / scale, 0, 1) if scale > 0 else np.full_like(shear, np.nan)
+    return {
+        "NROT": (nrot, "1", "normalized absolute azimuthal shear"),
+        "SHEAR": (shear, "legend-unit/km", "azimuthal derivative of image-derived radial-velocity values"),
+        "DIVERGENCIA": (divergence, "legend-unit/km", "radial divergence proxy dVr/dr + Vr/r; not full 2-D divergence"),
+        "VROT": (vrot, "legend-unit", "rotation proxy 0.5 * azimuthal shear * range"),
+    }
+
+
+def write_product(path: Path, grid: np.ndarray, meta: dict, product: str, unit: str, method: str):
+    h, w = grid.shape
+    ts = meta["timestamp"].encode()[:16].ljust(16, b"\\0")
+    station = meta["station"].encode()[:16].ljust(16, b"\\0")
+    prod = product.encode()[:16].ljust(16, b"\\0")
+    u = unit.encode()[:8].ljust(8, b"\\0")
+    status = b"ESTIMATED".ljust(8, b"\\0")
+    method_b = method.encode("utf-8")[:16].ljust(16, b"\\0")
+    header = OUT_HEADER.pack(OUT_MAGIC, 1, OUT_HEADER.size, w, h, float(NODATA), 1.0,
+                             ts, station, prod, u, status, method_b)
+    values = np.where(np.isfinite(grid), grid, NODATA).astype("<f4")
+    path.write_bytes(header + values.tobytes())
+
+
+def render(path: Path, grid: np.ndarray, product: str, unit: str, meta: dict):
+    fig, ax = plt.subplots(figsize=(9, 8), subplot_kw={"projection": "polar"})
+    theta = np.linspace(0, 2*np.pi, grid.shape[0], endpoint=False)
+    r = (np.arange(grid.shape[1]) + .5) * meta["gateSpacingKm"]
+    masked = np.ma.masked_invalid(grid)
+    mesh = ax.pcolormesh(theta, r, masked.T, shading="auto", cmap="turbo")
+    ax.set_theta_zero_location("N")
+    ax.set_theta_direction(-1)
+    ax.set_title(f"SIDERAL | {meta['station']} | {product}\\n{meta['timestamp']} UTC | ESTIMATIVA DE IMAGEM")
+    fig.colorbar(mesh, ax=ax, pad=.1, label=unit)
+    fig.text(.5, .015, "PPI-V digitalizado; unidade da legenda não informada; não são gates nativos",
+             ha="center", fontsize=8)
+    fig.savefig(path, dpi=130, bbox_inches="tight")
+    plt.close(fig)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--input", type=Path, required=True)
+    p.add_argument("--output-dir", type=Path, required=True)
+    a = p.parse_args()
+    vr, meta = read_ppi(a.input)
+    products = derive(vr, meta)
+    a.output_dir.mkdir(parents=True, exist_ok=True)
+    summary = []
+    for name, (grid, unit, method) in products.items():
+        stem = f"doppler_{name.lower()}_{meta['timestamp']}"
+        bp, pp = a.output_dir / f"{stem}.bin", a.output_dir / f"{stem}.png"
+        write_product(bp, grid, meta, name, unit, method)
+        render(pp, grid, name, unit, meta)
+        summary.append({"product": name, "bin": str(bp), "png": str(pp),
+                        "validPixels": int(np.isfinite(grid).sum()), "unit": unit,
+                        "status": "ESTIMATED_IMAGE_DERIVED", "method": method})
+    print(json.dumps({"source": str(a.input), "sourceMetadata": meta,
+                      "products": summary}, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
