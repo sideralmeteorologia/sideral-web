@@ -7,6 +7,7 @@ on:
       - "radar-nowcasting/process_cappi_products.py"
       - "radar-nowcasting/tests/test_cappi_products.py"
       - "radar-nowcasting/requirements-products.txt"
+      - "radar-nowcasting/requirements-products.txt"
       - ".github/workflows/radar-nowcasting-products.yml"
   workflow_dispatch:
     inputs:
@@ -25,7 +26,7 @@ concurrency:
 jobs:
   process-and-publish:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -88,7 +89,9 @@ jobs:
           cat > "$notes" <<'EOF'
           SIDERAL RADAR — INPE CAPPI multinível | BIN + PNG.
 
-          Inclui Z em cada altitude CAPPI disponível (2–16 km), CREF, ET, VIL parcial, VILD e RR estimada.
+          Inclui Z em cada altitude CAPPI disponível (2–16 km), COMPOSTA/CREF, ET, VIL parcial, VILD, RR estimada, MESH e POSH.
+          MESH e POSH são estimativas experimentais baseadas na integração vertical de refletividade e nível de congelamento assumido em 4 km; não são algoritmos operacionais calibrados nem substituem sondagem térmica.
+          PNG: valores zero e células sem dados são transparentes; BIN preserva os valores numéricos originais.
           Py-ART fornece a paleta NWSRef para refletividade; o NetCDF CAPPI já é uma grade cartesiana e é lido com xarray.
 
           Limitações:
@@ -96,6 +99,7 @@ jobs:
           - VIL integra somente os níveis CAPPI disponíveis (normalmente 2–16 km), sem camada abaixo de 2 km.
           - VILD é VIL parcial dividido pelo echo top.
           - RR usa Marshall–Palmer no CAPPI mais próximo de 3 km; não representa chuva de superfície calibrada.
+          - MESH/POSH usam proxy experimental de refletividade vertical e nível 0 °C assumido em 4 km; não são produtos operacionais calibrados.
           - W, ZDR, CC, KDP, PHIDP, HID, HHC e D0 não são inventados sem momentos/sinais apropriados.
           EOF
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -103,11 +107,22 @@ jobs:
           else
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "SIDERAL RADAR | Py-ART CAPPI | BIN + PNG" --notes-file "$notes" --prerelease --target main
           fi
-          while IFS= read -r old_asset; do
-            case "$old_asset" in *.bin|*.png) gh release delete-asset "$RELEASE_TAG" "$old_asset" --repo "$GITHUB_REPOSITORY" --yes ;; esac
-          done < <(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           mapfile -t assets < <(find "$RUNNER_TEMP/radar-products" -maxdepth 1 -type f \( -name '*.bin' -o -name '*.png' \) -print | sort)
-          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"
+          # Upload one file at a time with pacing and retry to avoid GitHub secondary limits.
+          for asset in "${assets[@]}"; do
+            uploaded=false
+            for attempt in 1 2 3 4 5; do
+              if gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber "$asset"; then
+                uploaded=true
+                break
+              fi
+              delay=$((attempt * 30))
+              echo "Upload temporariamente limitado; nova tentativa em ${delay}s: $(basename "$asset")"
+              sleep "$delay"
+            done
+            [[ "$uploaded" == true ]] || { echo "Falha definitiva no upload: $asset" >&2; exit 1; }
+            sleep 1
+          done
       - name: Publish raw BIN + PNG branch
         env:
           GH_TOKEN: ${{ github.token }}
