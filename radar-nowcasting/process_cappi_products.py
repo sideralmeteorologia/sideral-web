@@ -179,9 +179,12 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray):
     rr = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
     rr[rr_ok] = np.power(z3[rr_ok] / MP_A, 1.0 / MP_B).astype(np.float32)
 
+    composite = np.where(any_data, cref, NODATA).astype(np.float32)
     products.update({
-        "CREF": (np.where(any_data, cref, NODATA), "dBZ", "DERIVED", -1.0,
-                 {"method": "maximum across available CAPPI levels"}),
+        "COMPOSTA": (composite, "dBZ", "DERIVED", -1.0,
+                     {"method": "maximum reflectivity across available CAPPI levels"}),
+        "CREF": (composite, "dBZ", "DERIVED", -1.0,
+                 {"method": "maximum across available CAPPI levels; same grid as COMPOSTA"}),
         "ET": (et, "km", "ESTIMATED", -1.0,
                {"method": "highest CAPPI level >= threshold", "thresholdDbz": ET_THRESHOLD_DBZ,
                 "verticalResolutionKm": 1.0}),
