@@ -179,40 +179,46 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray):
     rr = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
     rr[rr_ok] = np.power(z3[rr_ok] / MP_A, 1.0 / MP_B).astype(np.float32)
 
-    # Experimental hail diagnostics from the vertical reflectivity profile.
-    # CAPPI files do not provide an environmental temperature profile, so the 0 C
-    # level is an explicit assumption (default 4 km), not an observed sounding.
+    # Witt et al. (1998) hail algorithm: vertical hail kinetic-energy flux,
+    # temperature weighting, SHI, MESH and POSH. CAPPI has no temperature
+    # profile, so the 0 C and -20 C heights are explicit environmental
+    # assumptions, not observed/model-derived isotherms.
     freezing_level_km = 4.0
+    minus20_level_km = 7.0
     z_km = levels_m.astype(float) / 1000.0
-    above_freezing = z_km[:, None, None] >= freezing_level_km
-    hail_valid = valid & above_freezing
-    dz_km = np.diff(z_km)
-    shi_proxy = np.zeros(dbz.shape[1:], dtype=np.float64)
-    hail_depth = np.zeros(dbz.shape[1:], dtype=np.float64)
-    hail_core = np.zeros(dbz.shape[1:], dtype=np.float64)
-    for i, dz in enumerate(dz_km):
-        pair = hail_valid[i] & hail_valid[i + 1]
-        # Weight stronger echoes above the assumed freezing level; integrate
-        # vertically instead of using a single-level reflectivity threshold.
-        z0 = np.maximum(dbz[i].astype(float) - 40.0, 0.0)
-        z1 = np.maximum(dbz[i + 1].astype(float) - 40.0, 0.0)
-        weight0 = np.clip((z_km[i] - freezing_level_km + 1.0) / 4.0, 0.0, 1.0)
-        weight1 = np.clip((z_km[i + 1] - freezing_level_km + 1.0) / 4.0, 0.0, 1.0)
-        shi_proxy[pair] += 0.5 * (z0[pair] * weight0 + z1[pair] * weight1) * dz
-        hail_depth[pair] += dz
-        hail_core[pair] = np.maximum(hail_core[pair], np.maximum(z0[pair], z1[pair]))
-    hail_ok = (hail_depth > 0) & has_echo
-    # Scaled, explicitly experimental MESH-like diameter proxy (mm); this is
-    # not the canonical SHI/MESH algorithm because no temperature sounding or
-    # dual-polarization hail observations are available in this CAPPI feed.
+    temp_weight = np.clip(
+        (z_km - freezing_level_km) / (minus20_level_km - freezing_level_km),
+        0.0, 1.0,
+    )
+    shi = np.zeros(dbz.shape[1:], dtype=np.float64)
+    shi_coverage = np.zeros(dbz.shape[1:], dtype=bool)
+    for i, dz_m in enumerate(np.diff(levels_m.astype(float))):
+        pair = valid[i] & valid[i + 1]
+        if not np.any(pair):
+            continue
+        z0 = dbz[i].astype(float)
+        z1 = dbz[i + 1].astype(float)
+        wz0 = np.clip((z0 - 40.0) / 10.0, 0.0, 1.0)
+        wz1 = np.clip((z1 - 40.0) / 10.0, 0.0, 1.0)
+        energy0 = 5.0e-6 * np.power(10.0, 0.084 * np.clip(z0, -20.0, 100.0)) * wz0
+        energy1 = 5.0e-6 * np.power(10.0, 0.084 * np.clip(z1, -20.0, 100.0)) * wz1
+        layer_shi = 0.1 * 0.5 * (
+            temp_weight[i] * energy0 + temp_weight[i + 1] * energy1
+        ) * dz_m
+        shi[pair] += layer_shi[pair]
+        shi_coverage |= pair
+    shi_ok = shi_coverage & any_data
     mesh = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
-    mesh[hail_ok] = (2.54 * np.sqrt(np.maximum(shi_proxy[hail_ok], 0.0)) * 0.35).astype(np.float32)
-    # POSH-like hail-potential index (0–100), based on integrated strong-echo
-    # depth and maximum above-freezing reflectivity; not a calibrated probability.
     posh = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
-    posh[hail_ok] = np.clip(
-        100.0 * (1.0 - np.exp(-shi_proxy[hail_ok] / 80.0))
-        * np.clip(hail_depth[hail_ok] / 4.0, 0.0, 1.0), 0.0, 100.0
+    # Preserve zero in BIN; render_png masks zero only in the PNG.
+    mesh[any_data] = 0.0
+    posh[any_data] = 0.0
+    positive_shi = shi_ok & (shi > 0.0)
+    mesh[positive_shi] = (2.54 * np.sqrt(shi[positive_shi])).astype(np.float32)
+    warning_threshold = max(57.5 * freezing_level_km - 121.0, 20.0)
+    posh[positive_shi] = np.clip(
+        29.0 * np.log(shi[positive_shi] / warning_threshold) + 50.0,
+        0.0, 100.0,
     ).astype(np.float32)
 
     composite = np.where(any_data, cref, NODATA).astype(np.float32)
@@ -222,11 +228,13 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray):
         "CREF": (composite, "dBZ", "DERIVED", -1.0,
                  {"method": "maximum across available CAPPI levels; same grid as COMPOSTA"}),
         "MESH": (mesh, "mm", "ESTIMATED", -1.0,
-                 {"method": "experimental vertically integrated strong-echo hail-size proxy; not canonical MESH",
-                  "freezingLevelAssumedKm": freezing_level_km, "notOperationalHailSize": True}),
+                 {"method": "Witt et al. (1998): MESH=2.54*sqrt(SHI), SHI from vertically integrated hail kinetic-energy flux",
+                  "freezingLevelAssumedKm": freezing_level_km, "minus20LevelAssumedKm": minus20_level_km,
+                  "environmentalIsothermsAssumed": True}),
         "POSH": (posh, "%", "ESTIMATED", -1.0,
-                 {"method": "experimental integrated above-freezing hail-potential index; not calibrated probability",
-                  "freezingLevelAssumedKm": freezing_level_km, "notCalibratedProbability": True}),
+                 {"method": "Witt et al. (1998): POSH=29*ln(SHI/WT)+50, WT=max(57.5*H0-121,20)",
+                  "freezingLevelAssumedKm": freezing_level_km, "minus20LevelAssumedKm": minus20_level_km,
+                  "environmentalIsothermsAssumed": True, "regionalCalibrationRequired": True}),
         "ET": (et, "km", "ESTIMATED", -1.0,
                {"method": "highest CAPPI level >= threshold", "thresholdDbz": ET_THRESHOLD_DBZ,
                 "verticalResolutionKm": 1.0}),
@@ -316,11 +324,11 @@ def render_png(grid, lat, lon, radar, product, timestamp, unit, status, method, 
     if method.get("notSurfaceGaugeCalibrated"):
         note += " | estimativa, não chuva de superfície calibrada"
     if method.get("freezingLevelAssumedKm") is not None:
-        note += f" | nível 0 °C assumido: {method['freezingLevelAssumedKm']:.1f} km"
-    if method.get("notOperationalHailSize"):
-        note += " | proxy experimental, não MESH operacional"
-    if method.get("notCalibratedProbability"):
-        note += " | índice experimental, não probabilidade calibrada"
+        note += f" | 0 °C assumido: {method['freezingLevelAssumedKm']:.1f} km"
+    if method.get("minus20LevelAssumedKm") is not None:
+        note += f" | -20 °C assumido: {method['minus20LevelAssumedKm']:.1f} km"
+    if method.get("regionalCalibrationRequired"):
+        note += " | POSH requer calibração regional"
     fig.text(0.5, 0.01, note, ha="center", fontsize=8)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=130, transparent=True, metadata={
