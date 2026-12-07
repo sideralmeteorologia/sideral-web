@@ -36,8 +36,8 @@ def read_ppi(path: Path):
     values[grid == nodata] = np.nan
     return values, {
         "width": width, "height": height, "rangeMaxKm": float(f[15]),
-        "gateSpacingKm": float(f[16]), "timestamp": f[10].rstrip(b"\\0").decode(),
-        "station": f[11].rstrip(b"\\0").decode(), "unitCode": unit,
+        "gateSpacingKm": float(f[16]), "timestamp": f[10].rstrip(bytes([0])).decode(),
+        "station": f[11].rstrip(bytes([0])).decode(), "unitCode": unit,
         "nativeGates": False, "source": "digitized_rendered_PPI_V",
     }
 
@@ -81,12 +81,12 @@ def derive(vr: np.ndarray, meta: dict):
 
 def write_product(path: Path, grid: np.ndarray, meta: dict, product: str, unit: str, method: str):
     h, w = grid.shape
-    ts = meta["timestamp"].encode()[:16].ljust(16, b"\\0")
-    station = meta["station"].encode()[:16].ljust(16, b"\\0")
-    prod = product.encode()[:16].ljust(16, b"\\0")
-    u = unit.encode()[:8].ljust(8, b"\\0")
-    status = b"ESTIMATED".ljust(8, b"\\0")
-    method_b = method.encode("utf-8")[:16].ljust(16, b"\\0")
+    ts = meta["timestamp"].encode()[:16].ljust(16, bytes([0]))
+    station = meta["station"].encode()[:16].ljust(16, bytes([0]))
+    prod = product.encode()[:16].ljust(16, bytes([0]))
+    u = unit.encode()[:8].ljust(8, bytes([0]))
+    status = b"ESTIMATED".ljust(8, bytes([0]))
+    method_b = method.encode("utf-8")[:16].ljust(16, bytes([0]))
     header = OUT_HEADER.pack(OUT_MAGIC, 1, OUT_HEADER.size, w, h, float(NODATA), 1.0,
                              ts, station, prod, u, status, method_b)
     values = np.where(np.isfinite(grid), grid, NODATA).astype("<f4")
