@@ -2,7 +2,7 @@
 """Convert CPTEC PPI-V PNG colors into a 360-ray polar Sideral binary grid.
 
 This is an image-derived velocity estimate, not the radar's native Doppler gate
-format. The binary file has a 64-byte little-endian header followed by a
+format. The binary file has a 80-byte little-endian header followed by a
 row-major int16 grid. Values are stored in tenths of the legend's unit.
 """
 from __future__ import annotations
