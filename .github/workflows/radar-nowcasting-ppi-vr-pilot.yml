@@ -1,4 +1,4 @@
-name: SIDERAL RADAR | PPI-V Pico do Couto (piloto)
+name: SIDERAL RADAR | PPI-V Pico do Couto (BIN piloto)
 
 on:
   push:
@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   extract-and-publish:
-    name: Extrair PPI-V e publicar JSON de teste
+    name: Extrair PPI-V e publicar BIN de teste
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -47,7 +47,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r radar-nowcasting/requirements.txt
 
-      - name: Testar extrator
+      - name: Testar extrator e formato BIN
         working-directory: radar-nowcasting
         run: |
           python -m compileall -q .
@@ -57,13 +57,13 @@ jobs:
         id: frame
         shell: bash
         env:
-          INPUT_TIMESTAMP: ${{ inputs.timestamp }}
-          INPUT_FRAME_URL: ${{ inputs.frame_url }}
+          INPUT_TIMESTAMP: \${{ inputs.timestamp }}
+          INPUT_FRAME_URL: \${{ inputs.frame_url }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            timestamp="${INPUT_TIMESTAMP:-202612071610}"
-            frame_url="${INPUT_FRAME_URL:-https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071610/full?v=3840203563&r=6b16ddcc}"
+            timestamp="\${INPUT_TIMESTAMP:-202612071610}"
+            frame_url="\${INPUT_FRAME_URL:-https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071610/full?v=3840203563&r=6b16ddcc}"
           else
             timestamp="202612071610"
             frame_url="https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071610/full?v=3840203563&r=6b16ddcc"
@@ -74,112 +74,91 @@ jobs:
             echo "frame_url=$frame_url"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Baixar frame PPI-V, legenda e extrair valores
+      - name: Baixar frame e legenda e gerar grade BIN
         env:
-          FRAME_TIMESTAMP: ${{ steps.frame.outputs.timestamp }}
-          FRAME_URL: ${{ steps.frame.outputs.frame_url }}
+          FRAME_TIMESTAMP: \${{ steps.frame.outputs.timestamp }}
+          FRAME_URL: \${{ steps.frame.outputs.frame_url }}
         run: |
           set -euo pipefail
           mkdir -p output
           python radar-nowcasting/ppi_vr.py \
             --timestamp "$FRAME_TIMESTAMP" \
             --frame-url "$FRAME_URL" \
-            --output "output/ppi_vr_${FRAME_TIMESTAMP}.json"
+            --output "output/ppi_vr_\${FRAME_TIMESTAMP}.bin"
 
-      - name: Validar JSON gerado
+      - name: Validar cabeçalho e payload binário
         run: |
           set -euo pipefail
           python - <<'PY'
-          import json
+          import struct
           from pathlib import Path
-          files = sorted(Path("output").glob("ppi_vr_*.json"))
-          if len(files) != 1:
-              raise SystemExit(f"Esperado exatamente um JSON PPI-V; encontrados: {len(files)}")
-          data = json.loads(files[0].read_text(encoding="utf-8"))
-          assert data["schema"] == "sideral.radar.ppi-vr.image-derived.v1"
-          assert data["product"]["layerId"] == "decea~picocouto~ppi~ppivr"
-          assert data["grid"]["width"] > 0 and data["grid"]["height"] > 0
-          assert data["qualityControl"]["classifiedPixels"] > 0
-          assert data["georeferencing"]["status"] == "not_calibrated"
-          print(f"JSON validado: {files[0]} ({files[0].stat().st_size} bytes)")
-          print("Pixels classificados:", data["qualityControl"]["classifiedPixels"])
-          print("Unidade informada pela API:", data["product"]["unit"])
+          import numpy as np
+          path = next(Path("output").glob("ppi_vr_*.bin"))
+          data = path.read_bytes()
+          header = struct.Struct("<8sHHIIiBBBB16s16s4s")
+          if len(data) < header.size:
+              raise SystemExit("BIN sem cabeçalho completo")
+          magic, version, header_size, width, height, nodata, dtype, scale, unit, flags, ts, station, reserved = header.unpack(data[:header.size])
+          if (magic, version, header_size, dtype, scale) != (b"SRADVR01", 1, 64, 1, 10):
+              raise SystemExit("Cabeçalho SIDERAL-RADAR-BIN inválido")
+          expected = header.size + width * height * 2
+          if len(data) != expected:
+              raise SystemExit(f"Tamanho BIN inválido: {len(data)} != {expected}")
+          values = np.frombuffer(data, dtype="<i2", offset=header.size)
+          valid = values[values != nodata]
+          if not valid.size:
+              raise SystemExit("BIN não contém pixels classificados")
+          print(f"BIN validado: {path} | {width}x{height} | {len(data)} bytes")
+          print(f"Valores classificados: {valid.size}; mínimo={valid.min()/scale:.1f}; máximo={valid.max()/scale:.1f}")
+          print("Unidade física: não informada pela legenda; não assumir m/s.")
           PY
 
-      - name: Preparar manifesto para navegador
-        env:
-          DATA_BRANCH: sideral-data-radar-ppi-vr-latest
-          RELEASE_TAG: sideral-data-radar-ppi-vr-latest
+      - name: Preparar diretório raw
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/radar-public/assets"
-          cp output/ppi_vr_*.json "$RUNNER_TEMP/radar-public/assets/"
-          python - <<'PY'
-          import hashlib, json, os
-          from datetime import datetime, timezone
-          from pathlib import Path
-          root = Path(os.environ["RUNNER_TEMP"]) / "radar-public"
-          files = []
-          for path in sorted((root / "assets").glob("*.json")):
-              body = path.read_bytes()
-              files.append({
-                  "path": path.name,
-                  "size": len(body),
-                  "sha256": hashlib.sha256(body).hexdigest(),
-                  "contentType": "application/json",
-                  "url": f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/{os.environ['DATA_BRANCH']}/assets/{path.name}",
-                  "releaseUrl": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['RELEASE_TAG']}/{path.name}",
-              })
-          manifest = {
-              "productId": "radar-ppi-vr-pico-do-couto",
-              "provider": "CPTEC/INPE",
-              "generatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-              "status": "image_derived_estimate_not_raw_doppler_gates",
-              "georeferencing": "not_calibrated_pixel_grid",
-              "files": files,
-          }
-          (root / "manifest.json").write_text(
-              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
-              encoding="utf-8",
-          )
-          PY
+          cp output/ppi_vr_*.bin "$RUNNER_TEMP/radar-public/assets/"
 
-      - name: Criar ou atualizar GitHub Release do piloto
+      - name: Criar ou atualizar GitHub Release binária
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: \${{ github.token }}
           RELEASE_TAG: sideral-data-radar-ppi-vr-latest
         run: |
           set -euo pipefail
           notes="$RUNNER_TEMP/radar-release-notes.md"
           cat > "$notes" <<'EOF'
-          Piloto SIDERAL RADAR — PPI-V do radar DECEA Pico do Couto.
+          SIDERAL RADAR — PPI-V Pico do Couto em formato binário SIDERAL-RADAR-BIN v1.
 
-          Os JSONs são valores aproximados recuperados da paleta colorida da imagem PNG PPI-V do CPTEC/INPE. Não são bins Doppler originais. A legenda atual não informa unidade (unit null) e o georreferenciamento permanece pendente de metadados oficiais de projeção/extent.
+          O ativo .bin contém cabeçalho de 64 bytes e uma matriz int16 little-endian, com escala x10. Os valores foram digitalizados da paleta do PNG PPI-V do CPTEC/INPE; não são gates Doppler originais. A legenda não informa unidade (unit null), e a georreferência ainda não foi calibrada.
           EOF
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --title "SIDERAL RADAR | PPI-V Pico do Couto | latest" \
+              --title "SIDERAL RADAR | PPI-V Pico do Couto | BIN latest" \
               --notes-file "$notes" --prerelease
           else
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --title "SIDERAL RADAR | PPI-V Pico do Couto | latest" \
+              --title "SIDERAL RADAR | PPI-V Pico do Couto | BIN latest" \
               --notes-file "$notes" --prerelease --target main
           fi
-          mapfile -t assets < <(find "$RUNNER_TEMP/radar-public/assets" -maxdepth 1 -type f -print | sort)
-          gh release upload "$RELEASE_TAG" "${assets[@]}" "$RUNNER_TEMP/radar-public/manifest.json" \
-            --repo "$GITHUB_REPOSITORY" --clobber
+          while IFS= read -r old_asset; do
+            [[ "$old_asset" == *.json ]] || continue
+            gh release delete-asset "$RELEASE_TAG" "$old_asset" --repo "$GITHUB_REPOSITORY" --yes
+          done < <(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          mapfile -t assets < <(find "$RUNNER_TEMP/radar-public/assets" -maxdepth 1 -type f -name '*.bin' -print | sort)
+          gh release upload "$RELEASE_TAG" "\${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
 
-      - name: Publicar espelho raw CORS para o navegador
+      - name: Publicar somente BIN na branch raw
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: \${{ github.token }}
           DATA_BRANCH: sideral-data-radar-ppi-vr-latest
         run: |
           set -euo pipefail
           gh auth setup-git
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$DATA_BRANCH" >/dev/null 2>&1 || true
           git -C "$RUNNER_TEMP/radar-public" init
           git -C "$RUNNER_TEMP/radar-public" config user.name "github-actions[bot]"
           git -C "$RUNNER_TEMP/radar-public" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$RUNNER_TEMP/radar-public" add -A
-          git -C "$RUNNER_TEMP/radar-public" commit -m "Publish latest PPI-V image-derived data"
-          git -C "$RUNNER_TEMP/radar-public" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git -C "$RUNNER_TEMP/radar-public" push --force origin "HEAD:refs/heads/${DATA_BRANCH}"
+          git -C "$RUNNER_TEMP/radar-public" commit -m "Publish latest PPI-V binary grid"
+          git -C "$RUNNER_TEMP/radar-public" remote add origin "https://github.com/\${GITHUB_REPOSITORY}.git"
+          git -C "$RUNNER_TEMP/radar-public" push --force origin "HEAD:refs/heads/\${DATA_BRANCH}"

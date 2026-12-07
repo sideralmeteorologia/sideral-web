@@ -4,9 +4,11 @@ import json
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
-from ppi_vr import NODATA, build_document, classify_rgba, parse_legend
+from ppi_vr import (
+    HEADER, MAGIC, NODATA, VALUE_SCALE, classify_rgba,
+    decode_binary, encode_binary, parse_legend,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -23,12 +25,28 @@ def test_legend_has_twenty_classes_and_null_unit():
     assert parsed[10]["value"] == 0.0
 
 
-def test_classifier_maps_known_color_and_transparent_nodata():
+def test_binary_header_and_roundtrip():
+    grid = np.array([[-500, -250, 0], [150, 450, NODATA]], dtype=np.int16)
+    packed = encode_binary(grid, "202612071610")
+    assert len(packed) == HEADER.size + grid.size * 2
+    assert packed[:8] == MAGIC
+    meta, restored = decode_binary(packed)
+    assert meta["version"] == 1
+    assert meta["headerBytes"] == 64
+    assert meta["width"] == 3
+    assert meta["height"] == 2
+    assert meta["dtype"] == "int16-le"
+    assert meta["valueScale"] == VALUE_SCALE
+    assert meta["unitCode"] == 0
+    assert meta["timestamp"] == "202612071610"
+    assert np.array_equal(restored, grid)
+
+
+def test_classifier_keeps_transparency_as_nodata():
     legend = parse_legend(load_legend())
-    palette = np.array([entry["rgb"] for entry in legend], dtype=np.uint8)
     rgba = np.zeros((1, 3, 4), dtype=np.uint8)
-    rgba[0, 0] = [*palette[0], 255]
-    rgba[0, 1] = [*palette[10], 255]
+    rgba[0, 0] = [*legend[0]["rgb"], 255]
+    rgba[0, 1] = [*legend[10]["rgb"], 255]
     rgba[0, 2] = [0, 0, 0, 0]
     grid, qc = classify_rgba(rgba, legend)
     assert int(grid[0, 0]) == -500
@@ -37,7 +55,7 @@ def test_classifier_maps_known_color_and_transparent_nodata():
     assert qc["classifiedPixels"] == 2
 
 
-def test_intermediate_color_is_interpolated_between_legend_classes():
+def test_intermediate_color_is_interpolated():
     legend = parse_legend(load_legend())
     first = np.array(legend[9]["rgb"], dtype=np.float32)
     second = np.array(legend[10]["rgb"], dtype=np.float32)
@@ -47,38 +65,20 @@ def test_intermediate_color_is_interpolated_between_legend_classes():
     assert abs(int(grid[0, 0]) - (-25)) <= 2
 
 
-def test_build_document_preserves_grid_and_marks_georef_pending():
-    legend_payload = load_legend()
-    palette = np.array([entry["rgb"] for entry in parse_legend(legend_payload)], dtype=np.uint8)
-    rgba = np.zeros((4, 5, 4), dtype=np.uint8)
-    rgba[:, :4, :] = [*palette[9], 255]
-    rgba[:, 4, :] = [0, 0, 0, 0]
-    import io
-    buffer = io.BytesIO()
-    Image.fromarray(rgba).save(buffer, format="PNG")
-    doc = build_document(
-        buffer.getvalue(), legend_payload, "202612071610",
-        "fixture://sample.png", "fixture://legend.json",
-    )
-    assert doc["grid"]["width"] == 5
-    assert doc["grid"]["height"] == 4
-    assert doc["qualityControl"]["classifiedPixels"] == 16
-    assert doc["georeferencing"]["status"] == "not_calibrated"
-    assert doc["product"]["unit"] is None
+def test_binary_rejects_truncated_payload():
+    grid = np.zeros((2, 2), dtype=np.int16)
+    packed = encode_binary(grid, "202612071610")
+    try:
+        decode_binary(packed[:-1])
+    except ValueError as exc:
+        assert "Tamanho BIN incorreto" in str(exc)
+    else:
+        raise AssertionError("BIN truncado deveria falhar")
 
 
 def test_invalid_timestamp_is_rejected():
-    legend = load_legend()
-    rgba = np.zeros((1, 1, 4), dtype=np.uint8)
-    rgba[0, 0] = [*parse_legend(legend)[0]["rgb"], 255]
-    import io
-    buffer = io.BytesIO()
-    Image.fromarray(rgba).save(buffer, format="PNG")
     try:
-        build_document(
-            buffer.getvalue(), legend, "bad",
-            "fixture://image.png", "fixture://legend.json",
-        )
+        encode_binary(np.zeros((1, 1), dtype=np.int16), "bad")
     except ValueError as exc:
         assert "YYYYMMDDHHMM" in str(exc)
     else:

@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Extract image-derived radial velocity values from CPTEC PPI-V radar frames.
+"""Convert CPTEC PPI-V PNG colors into a compact Sideral binary grid.
 
-The source is a rendered PNG, not the original Doppler gate data. Results are
-therefore image-derived estimates and must retain the source legend and QC.
-Geographic coordinates are intentionally withheld until image geometry is
-calibrated from authoritative layer metadata.
+This is an image-derived velocity estimate, not the radar's native Doppler gate
+format. The binary file has a 64-byte little-endian header followed by a
+row-major int16 grid. Values are stored in tenths of the legend's unit.
 """
 from __future__ import annotations
 
@@ -12,6 +11,7 @@ import argparse
 import hashlib
 import json
 import re
+import struct
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -26,8 +26,23 @@ DEFAULT_LEGEND_URL = (
     "https://nowcasting.cptec.inpe.br/api/v1/paths/radar/layers/"
     f"{DEFAULT_LAYER}/legend"
 )
-NODATA = -32768  # int16 sentinel; data are stored in tenths of the legend unit.
-USER_AGENT = "SideralMeteorologia-RadarNowcasting/0.1 (image-derived PPI-V pilot)"
+DEFAULT_FRAME_BASE = (
+    "https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/"
+    f"{DEFAULT_LAYER}"
+)
+NODATA = -32768
+USER_AGENT = "SideralMeteorologia-RadarNowcasting/0.2 (binary PPI-V pilot)"
+
+# 64-byte header:
+# magic[8], version[u16], header_bytes[u16], width[u32], height[u32],
+# nodata[i32], dtype_code[u8], scale[u8], unit_code[u8], flags[u8],
+# timestamp[16], station[16], reserved[4].
+HEADER = struct.Struct("<8sHHIIiBBBB16s16s4s")
+MAGIC = b"SRADVR01"
+VERSION = 1
+DTYPE_INT16_LE = 1
+UNIT_UNKNOWN = 0
+VALUE_SCALE = 10
 
 
 def http_get(url: str, timeout: int = 45) -> bytes:
@@ -71,7 +86,7 @@ def classify_rgba(
     legend: list[dict[str, Any]],
     max_color_distance: float = 42.0,
 ) -> tuple[np.ndarray, dict[str, Any]]:
-    """Map opaque pixels to interpolated legend values, stored as tenths."""
+    """Classify opaque pixels against line segments between legend RGB colors."""
     if rgba.ndim != 3 or rgba.shape[2] != 4:
         raise ValueError("A imagem precisa ser RGBA.")
     rows, cols, _ = rgba.shape
@@ -99,34 +114,127 @@ def classify_rgba(
         best_value[better] = values[i] + t[better] * (values[i + 1] - values[i])
 
     accepted = valid_alpha & (best_dist2 <= max_color_distance**2)
-    out[accepted] = np.rint(best_value[accepted] * 10.0).astype(np.int16)
+    out[accepted] = np.rint(best_value[accepted] * VALUE_SCALE).astype(np.int16)
     grid = out.reshape(rows, cols)
-    valid = grid != NODATA
     residual = np.sqrt(best_dist2[accepted])
     qc = {
         "totalPixels": int(rows * cols),
         "opaquePixels": int(valid_alpha.sum()),
         "classifiedPixels": int(accepted.sum()),
-        "nodataPixels": int((~valid).sum()),
+        "nodataPixels": int((grid == NODATA).sum()),
         "classifiedPercentOfOpaque": round(
             100.0 * int(accepted.sum()) / max(1, int(valid_alpha.sum())), 3
         ),
         "meanPaletteDistanceRgb": round(float(residual.mean()), 3) if residual.size else None,
         "p95PaletteDistanceRgb": round(float(np.percentile(residual, 95)), 3) if residual.size else None,
         "maxPaletteDistanceRgb": round(float(residual.max()), 3) if residual.size else None,
-        "maxAcceptedPaletteDistanceRgb": max_color_distance,
     }
     return grid, qc
 
 
-def stats_for_grid(grid: np.ndarray) -> dict[str, Any]:
-    valid = grid[grid != NODATA].astype(np.float64) / 10.0
-    if not valid.size:
-        return {
-            "count": 0, "min": None, "max": None, "mean": None,
-            "p05": None, "p50": None, "p95": None,
-        }
-    return {
+def encode_binary(grid: np.ndarray, timestamp: str) -> bytes:
+    """Encode a PPI-V grid in Sideral Radar Binary v1."""
+    if not re.fullmatch(r"\d{12}", timestamp):
+        raise ValueError("timestamp deve estar no formato YYYYMMDDHHMM.")
+    if grid.ndim != 2 or grid.dtype.kind not in {"i", "u"}:
+        raise ValueError("A grade precisa ser uma matriz inteira 2D.")
+    height, width = grid.shape
+    if width > 0xFFFFFFFF or height > 0xFFFFFFFF:
+        raise ValueError("Dimensões excedem o formato binário.")
+    if np.any(grid < -32768) or np.any(grid > 32767):
+        raise ValueError("Valores fora do intervalo int16.")
+    timestamp_bytes = timestamp.encode("ascii").ljust(16, b"\0")
+    station_bytes = b"PICO_DO_COUTO".ljust(16, b"\0")
+    header = HEADER.pack(
+        MAGIC, VERSION, HEADER.size, width, height, NODATA,
+        DTYPE_INT16_LE, VALUE_SCALE, UNIT_UNKNOWN, 0,
+        timestamp_bytes, station_bytes, b"\0" * 4,
+    )
+    payload = np.asarray(grid, dtype="<i2", order="C").tobytes(order="C")
+    return header + payload
+
+
+def decode_binary(data: bytes) -> tuple[dict[str, Any], np.ndarray]:
+    """Read and validate a Sideral Radar Binary v1 file."""
+    if len(data) < HEADER.size:
+        raise ValueError("Arquivo BIN menor que o cabeçalho.")
+    fields = HEADER.unpack(data[:HEADER.size])
+    (magic, version, header_size, width, height, nodata,
+     dtype_code, scale, unit_code, flags, timestamp, station, _) = fields
+    if magic != MAGIC or version != VERSION or header_size != HEADER.size:
+        raise ValueError("Magic/version/cabeçalho BIN incompatível.")
+    if dtype_code != DTYPE_INT16_LE or scale != VALUE_SCALE:
+        raise ValueError("Codificação numérica BIN não suportada.")
+    expected = HEADER.size + width * height * 2
+    if len(data) != expected:
+        raise ValueError(f"Tamanho BIN incorreto: {len(data)}; esperado {expected}.")
+    grid = np.frombuffer(data, dtype="<i2", offset=HEADER.size).reshape(height, width).copy()
+    if nodata != NODATA:
+        raise ValueError("Sentinela nodata inesperada.")
+    meta = {
+        "version": version,
+        "headerBytes": header_size,
+        "width": width,
+        "height": height,
+        "nodata": nodata,
+        "dtype": "int16-le",
+        "valueScale": scale,
+        "unitCode": unit_code,
+        "timestamp": timestamp.rstrip(b"\0").decode("ascii"),
+        "station": station.rstrip(b"\0").decode("ascii"),
+        "flags": flags,
+        "payloadBytes": width * height * 2,
+    }
+    return meta, grid
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--timestamp", required=True, help="Horário UTC YYYYMMDDHHMM")
+    parser.add_argument("--frame-url", default="", help="URL completa do frame PNG")
+    parser.add_argument("--image", type=Path, help="PNG local para teste")
+    parser.add_argument("--legend-url", default=DEFAULT_LEGEND_URL)
+    parser.add_argument("--legend-file", type=Path, help="JSON local da legenda")
+    parser.add_argument("--output", type=Path, required=True, help="Arquivo binário .bin")
+    parser.add_argument("--max-color-distance", type=float, default=42.0)
+    args = parser.parse_args(argv)
+
+    if bool(args.image) == bool(args.frame_url):
+        parser.error("Informe exatamente um entre --image e --frame-url.")
+    if args.output.suffix.lower() != ".bin":
+        parser.error("--output precisa terminar em .bin.")
+    frame_time = datetime.strptime(args.timestamp, "%Y%m%d%H%M").replace(tzinfo=timezone.utc)
+
+    if args.legend_file:
+        legend_payload = json.loads(args.legend_file.read_text(encoding="utf-8"))
+    else:
+        legend_payload = json.loads(http_get(args.legend_url).decode("utf-8"))
+    legend = parse_legend(legend_payload)
+
+    if args.image:
+        image_bytes = args.image.read_bytes()
+    else:
+        image_bytes = http_get(args.frame_url)
+
+    from io import BytesIO
+    try:
+        image = Image.open(BytesIO(image_bytes)).convert("RGBA")
+    except Exception as exc:
+        raise ValueError(f"Imagem de radar inválida: {exc}") from exc
+
+    grid, qc = classify_rgba(np.asarray(image, dtype=np.uint8), legend, args.max_color_distance)
+    if qc["classifiedPixels"] == 0:
+        raise ValueError("Nenhum pixel correspondeu à legenda Doppler.")
+
+    binary = encode_binary(grid, args.timestamp)
+    meta, check_grid = decode_binary(binary)
+    if not np.array_equal(grid, check_grid):
+        raise RuntimeError("Falha na verificação de ida e volta do BIN.")
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_bytes(binary)
+    valid = grid[grid != NODATA].astype(np.float64) / VALUE_SCALE
+    stats = {
         "count": int(valid.size),
         "min": round(float(valid.min()), 1),
         "max": round(float(valid.max()), 1),
@@ -135,134 +243,17 @@ def stats_for_grid(grid: np.ndarray) -> dict[str, Any]:
         "p50": round(float(np.percentile(valid, 50)), 1),
         "p95": round(float(np.percentile(valid, 95)), 1),
     }
-
-
-def build_document(
-    image_bytes: bytes,
-    legend_payload: dict[str, Any],
-    timestamp: str,
-    source_url: str,
-    legend_url: str,
-    max_color_distance: float = 42.0,
-) -> dict[str, Any]:
-    if not re.fullmatch(r"\d{12}", timestamp):
-        raise ValueError("timestamp deve estar no formato YYYYMMDDHHMM.")
-    frame_time = datetime.strptime(timestamp, "%Y%m%d%H%M").replace(tzinfo=timezone.utc)
-    legend = parse_legend(legend_payload)
-    try:
-        from io import BytesIO
-        image = Image.open(BytesIO(image_bytes)).convert("RGBA")
-    except Exception as exc:
-        raise ValueError(f"Imagem de radar inválida: {exc}") from exc
-    rgba = np.asarray(image, dtype=np.uint8)
-    grid, qc = classify_rgba(rgba, legend, max_color_distance=max_color_distance)
-    if qc["classifiedPixels"] == 0:
-        raise ValueError("Nenhum pixel correspondeu à legenda Doppler.")
-
-    return {
-        "schema": "sideral.radar.ppi-vr.image-derived.v1",
-        "product": {
-            "id": "ppi-vr",
-            "name": "PPI-V — velocidade radial Doppler (extraída de imagem)",
-            "radar": "DECEA Pico do Couto",
-            "layerId": DEFAULT_LAYER,
-            "elevation": 1,
-            "timestamp": frame_time.isoformat().replace("+00:00", "Z"),
-            "sourceOrganization": "CPTEC/INPE",
-            "unit": legend_payload.get("unit"),
-            "unitStatus": (
-                "not_provided_by_source_legend"
-                if legend_payload.get("unit") is None else "provided_by_source"
-            ),
-            "dataStatus": "image_derived_estimate_not_raw_doppler_gates",
-        },
-        "source": {
-            "frameUrl": source_url,
-            "legendUrl": legend_url,
-            "imageSha256": hashlib.sha256(image_bytes).hexdigest(),
-            "legendOrigin": legend_payload.get("origin"),
-            "retrievedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-        },
-        "grid": {
-            "width": int(image.width),
-            "height": int(image.height),
-            "encoding": "int16_tenths_of_legend_unit",
-            "nodata": NODATA,
-            "pixelOrigin": "top_left",
-            "pixelCenterConvention": "integer_pixel_centers",
-            "values": grid.tolist(),
-        },
-        "legend": [
-            {"value": item["value"], "label": item["label"], "color": item["color"]}
-            for item in legend
-        ],
-        "georeferencing": {
-            "status": "not_calibrated",
-            "reason": (
-                "A legenda e o PNG não informam centro em pixels, extensão espacial, "
-                "resolução ou projeção. Latitude/longitude não serão inventadas."
-            ),
-            "required": [
-                "radar_center_pixel_x", "radar_center_pixel_y",
-                "map_projection_or_range_km", "image_orientation",
-            ],
-            "radarStationCoordinates": None,
-        },
-        "qualityControl": qc,
-        "statistics": stats_for_grid(grid),
-        "limitations": [
-            "Produto digitalizado de PNG; não recupera os bins Doppler originais.",
-            "A legenda informa unit=null; a unidade física não foi assumida.",
-            "A escala de cores foi interpolada entre amostras vizinhas; os valores são aproximados.",
-            "Pixels transparentes ou fora da paleta são nodata.",
-            "Sem projeção/extent, a grade permanece em coordenadas de pixel, não latitude/longitude.",
-        ],
-    }
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--timestamp", required=True, help="Tempo UTC YYYYMMDDHHMM")
-    parser.add_argument("--frame-url", default="", help="URL completa da imagem PPI-V")
-    parser.add_argument("--image", type=Path, help="PNG local (modo fixture/teste)")
-    parser.add_argument("--legend-url", default=DEFAULT_LEGEND_URL)
-    parser.add_argument("--legend-file", type=Path, help="JSON local da legenda")
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--max-color-distance", type=float, default=42.0)
-    args = parser.parse_args(argv)
-
-    if bool(args.image) == bool(args.frame_url):
-        parser.error("Informe exatamente um entre --image e --frame-url.")
-    if args.legend_file:
-        legend_payload = json.loads(args.legend_file.read_text(encoding="utf-8"))
-    else:
-        legend_payload = json.loads(http_get(args.legend_url).decode("utf-8"))
-    if args.image:
-        image_bytes = args.image.read_bytes()
-        source_url = f"fixture://{args.image.name}"
-    else:
-        image_bytes = http_get(args.frame_url)
-        source_url = args.frame_url
-    document = build_document(
-        image_bytes,
-        legend_payload,
-        args.timestamp,
-        source_url,
-        args.legend_url if not args.legend_file else f"fixture://{args.legend_file.name}",
-        args.max_color_distance,
-    )
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n",
-        encoding="utf-8",
-    )
     print(json.dumps({
         "output": str(args.output),
-        "shape": [document["grid"]["height"], document["grid"]["width"]],
-        "qualityControl": document["qualityControl"],
-        "statistics": document["statistics"],
-        "georeferencing": document["georeferencing"]["status"],
-        "unit": document["product"]["unit"],
+        "format": "SIDERAL-RADAR-BIN-v1",
+        "sizeBytes": len(binary),
+        "header": meta,
+        "qualityControl": qc,
+        "statistics": stats,
+        "legendUnit": legend_payload.get("unit"),
+        "georeferencing": "not_calibrated",
+        "imageSha256": hashlib.sha256(image_bytes).hexdigest(),
+        "timestampUtc": frame_time.isoformat().replace("+00:00", "Z"),
     }, ensure_ascii=False, indent=2))
     return 0
 

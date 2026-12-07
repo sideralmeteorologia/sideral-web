@@ -1,42 +1,42 @@
-# Sideral Radar — piloto PPI-V (Pico do Couto)
+# Sideral Radar — piloto binário PPI-V (Pico do Couto)
 
-Este módulo testa a recuperação de valores de velocidade radial Doppler a partir do PNG PPI-V publicado pelo CPTEC/INPE.
+O runner publica um arquivo binário `.bin`, não JSON, com uma grade compacta de velocidades radiais aproximadas extraídas da imagem PPI-V do CPTEC/INPE.
 
-## O que o piloto faz
+## Formato SIDERAL-RADAR-BIN v1
 
-1. Obtém a imagem PPI-V e a legenda JSON da camada `decea~picocouto~ppi~ppivr`.
-2. Interpreta a paleta de 20 classes fornecida pela API (valores de -50 a 45).
-3. Converte cada pixel opaco para uma estimativa numérica, projetando sua cor entre duas amostras RGB adjacentes da legenda. A matriz armazena décimos da unidade informada pela legenda.
-4. Mantém pixels transparentes ou fora da paleta como nodata.
-5. Gera JSON com matriz em coordenadas de pixel, estatísticas, hash da imagem, legenda e indicadores de qualidade.
+O arquivo contém um cabeçalho fixo de 64 bytes, seguido de uma matriz de valores inteiros de 16 bits em little-endian, organizada por linhas (row-major).
 
-## Limitações da primeira etapa
+| Campo | Tipo | Descrição |
+|---|---|---|
+| magic | 8 bytes | `SRADVR01` |
+| version | uint16 | versão 1 |
+| headerBytes | uint16 | 64 |
+| width | uint32 | colunas |
+| height | uint32 | linhas |
+| nodata | int32 | -32768 |
+| dtypeCode | uint8 | 1 = int16 little-endian |
+| valueScale | uint8 | 10; dividir os valores por 10 |
+| unitCode | uint8 | 0 = unidade não informada pela legenda |
+| flags | uint8 | reservado |
+| timestamp | 16 bytes | YYYYMMDDHHMM em UTC |
+| station | 16 bytes | PICO_DO_COUTO |
+| reserved | 4 bytes | reservado |
 
-A legenda recebida declara `unit: null`. Portanto, o sistema não afirma que os valores estejam em m/s.
+Depois do cabeçalho há exatamente `width * height * 2` bytes. O valor -32768 representa pixel sem dado. O bin contém a grade em coordenadas de pixel; não contém latitude/longitude até a geometria oficial do frame ser calibrada.
 
-O frame PNG não fornece, por si só, centro em pixels, projeção ou extensão geográfica. Por isso, latitude/longitude não são inventadas: o JSON declara `georeferencing.status = not_calibrated`.
+## Limitações científicas
 
-Para gerar coordenadas geográficas, precisamos obter e validar a geometria oficial do frame: posição do centro do radar na imagem, projeção, orientação e alcance/extent.
-
-O resultado é uma digitalização aproximada da imagem publicada, não os bins Doppler originais.
+A legenda CPTEC fornecida retorna `unit: null`, então não assumimos m/s. O produto é uma digitalização aproximada de PNG, e não os bins/gates Doppler originais do radar. Para dados nativos de gate é necessário obter o volume bruto do radar em formato disponibilizado pelo operador.
 
 ## Execução local
 
-Instale as dependências:
-
     python -m pip install -r radar-nowcasting/requirements.txt
+    python radar-nowcasting/ppi_vr.py --timestamp 202612071610 --frame-url "URL_DO_FRAME" --output output/ppi_vr_202612071610.bin
 
-Com uma imagem online:
+Modo de teste com imagem e legenda locais:
 
-    python radar-nowcasting/ppi_vr.py --timestamp 202612071610 --frame-url "URL_DO_FRAME" --output output/ppi_vr.json
+    python radar-nowcasting/ppi_vr.py --timestamp 202612071610 --image frame.png --legend-file radar-nowcasting/tests/fixtures/legend.json --output output/ppi_vr_202612071610.bin
 
-Com PNG e legenda locais:
+## Publicação
 
-    python radar-nowcasting/ppi_vr.py --timestamp 202612071610 --image frame.png --legend-file radar-nowcasting/tests/fixtures/legend.json --output output/ppi_vr.json
-
-## GitHub Actions
-
-O workflow .github/workflows/radar-nowcasting-ppi-vr-pilot.yml executa testes e processa o frame de referência. Também oferece workflow_dispatch para outro horário/URL.
-
-O JSON individual é publicado na Release sideral-data-radar-ppi-vr-latest e na branch raw de mesmo nome para leitura pelo navegador.
-
+O workflow publica somente o ativo de dados `.bin` na GitHub Release `sideral-data-radar-ppi-vr-latest` e diretamente em `assets/` na branch raw de mesmo nome. O navegador lê o arquivo como `ArrayBuffer` e interpreta os 64 bytes de cabeçalho.
