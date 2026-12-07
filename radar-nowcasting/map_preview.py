@@ -133,6 +133,55 @@ def _fetch_esri_basemap() -> tuple[Image.Image, int]:
     return mosaic.crop(crop).resize((WIDTH, MAP_HEIGHT), Image.Resampling.LANCZOS), fetched
 
 
+def _fetch_esri_reference_overlay() -> tuple[Image.Image, int]:
+    """Fetch Esri's transparent administrative-boundary/place-name reference tiles."""
+    north, west, south, east = _viewport()
+    zoom = 8
+    x0, y0 = _mercator_world_px(north, west, zoom)
+    x1, y1 = _mercator_world_px(south, east, zoom)
+    left, top = min(x0, x1), min(y0, y1)
+    right, bottom = max(x0, x1), max(y0, y1)
+    tx0, ty0 = int(left // 256), int(top // 256)
+    tx1, ty1 = int((right - 1) // 256), int((bottom - 1) // 256)
+    mosaic = Image.new("RGBA", ((tx1 - tx0 + 1) * 256, (ty1 - ty0 + 1) * 256), (0, 0, 0, 0))
+    fetched = 0
+
+    def get_tile(x: int, y: int) -> tuple[int, int, Image.Image | None]:
+        url = (
+            "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/"
+            f"World_Boundaries_and_Places/MapServer/tile/{zoom}/{y}/{x}"
+        )
+        try:
+            tile = Image.open(BytesIO(_http_get(url))).convert("RGBA")
+            if tile.size != (256, 256):
+                tile = tile.resize((256, 256), Image.Resampling.BILINEAR)
+            return x, y, tile
+        except Exception:
+            return x, y, None
+
+    coords = [(x, y) for y in range(ty0, ty1 + 1) for x in range(tx0, tx1 + 1)]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(get_tile, x, y) for x, y in coords]
+        for future in as_completed(futures):
+            x, y, tile = future.result()
+            if tile is not None:
+                mosaic.alpha_composite(tile, ((x - tx0) * 256, (y - ty0) * 256))
+                fetched += 1
+
+    if fetched == 0:
+        raise RuntimeError("Nenhum tile de fronteiras Esri foi recebido.")
+    crop = (
+        max(0, int(round(left - tx0 * 256))),
+        max(0, int(round(top - ty0 * 256))),
+        min(mosaic.width, int(round(right - tx0 * 256))),
+        min(mosaic.height, int(round(bottom - ty0 * 256))),
+    )
+    if crop[2] <= crop[0] or crop[3] <= crop[1]:
+        raise RuntimeError("Recorte inválido do overlay Esri.")
+    overlay = mosaic.crop(crop).resize((WIDTH, MAP_HEIGHT), Image.Resampling.LANCZOS)
+    return overlay, fetched
+
+
 def _fetch_and_draw_boundaries(base: Image.Image) -> tuple[int, list[str]]:
     north, west, south, east = _viewport()
     query = (
@@ -254,6 +303,7 @@ def render_map_preview(
     width, height = source.size
 
     tiles = 0
+    reference_tiles = 0
     boundaries = 0
     labels: list[str] = []
     if fetch_basemap:
@@ -264,7 +314,14 @@ def render_map_preview(
         try:
             boundaries, labels = _fetch_and_draw_boundaries(base)
         except Exception:
-            # The satellite background and radar remain useful if Overpass is unavailable.
+            # Keep rendering if Overpass is unavailable.
+            pass
+        try:
+            reference_overlay, reference_tiles = _fetch_esri_reference_overlay()
+            base_rgba = Image.alpha_composite(base.convert("RGBA"), reference_overlay)
+            base = base_rgba.convert("RGB")
+        except Exception:
+            # The imagery layer remains available if the reference layer is unavailable.
             pass
     else:
         base = _fallback_background()
@@ -328,11 +385,15 @@ def render_map_preview(
     base_rgba.alpha_composite(header, (0, 0))
 
     draw = ImageDraw.Draw(base_rgba, "RGBA")
-    footer = (
-        f"Imagem: Esri World Imagery  ·  Limites administrativos OSM: {boundaries} relações"
-        if tiles else
-        "Mapa-base indisponível nesta execução · alinhamento cartográfico provisório"
-    )
+    if tiles and reference_tiles:
+        footer = (
+            "Imagem: Esri World Imagery  ·  Fronteiras/nomes: Esri, HERE, Garmin, "
+            "OpenStreetMap contributors"
+        )
+    elif tiles:
+        footer = "Imagem: Esri World Imagery  ·  Camada de fronteiras indisponível"
+    else:
+        footer = "Mapa-base indisponível nesta execução · alinhamento cartográfico provisório"
     draw.rounded_rectangle((12, HEIGHT - 25, WIDTH - 12, HEIGHT - 7), radius=5,
                            fill=(3, 9, 16, 178))
     draw.text((20, HEIGHT - 16), footer, font=_font(9), fill=(255, 255, 255, 230), anchor="lm")
@@ -349,6 +410,8 @@ def render_map_preview(
     metadata.add_text("RadarLongitude", str(RADAR_LON))
     metadata.add_text("LegendUnit", unit_note)
     metadata.add_text("Basemap", "Esri World Imagery" if tiles else "offline fallback")
+    metadata.add_text("ReferenceOverlay", "Esri World Boundaries and Places" if reference_tiles else "unavailable")
+    metadata.add_text("ReferenceOverlayTiles", str(reference_tiles))
     metadata.add_text("Boundaries", f"OpenStreetMap relations: {boundaries}")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     base_rgba.convert("RGB").save(output_path, format="PNG", optimize=True, pnginfo=metadata)
@@ -358,6 +421,7 @@ def render_map_preview(
         "width": WIDTH,
         "height": HEIGHT,
         "basemapTiles": tiles,
+        "referenceOverlayTiles": reference_tiles,
         "boundaryRelations": boundaries,
         "municipalityLabels": labels,
         "radarCenter": {"latitude": RADAR_LAT, "longitude": RADAR_LON},
