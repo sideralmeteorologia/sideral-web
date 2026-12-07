@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Sideral CAPPI processor: observed Z levels and estimated/derived products."""
+from __future__ import annotations
+import argparse, json, struct, tempfile, warnings
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.request import Request, urlopen
+from typing import Any
+import numpy as np
+import xarray as xr
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.colors import Normalize
+import pyart
+from pystac_client import Client
+
+STAC_URL = "https://data.inpe.br/bdc/stac/v1/"
+COLLECTION = "br-weather-radar-cappi-1"
+NODATA = np.float32(-9999.0)
+MAGIC = b"SRGRID01"
+HEADER = struct.Struct("<8sHHIIff16s16s16s8s8sfdddd8s")  # 136 bytes
+ET_THRESHOLD_DBZ = 18.0
+MP_A, MP_B = 200.0, 1.6
+
+
+def get_bytes(url: str) -> bytes:
+    request = Request(url, headers={"User-Agent": "SideralMeteorologia-RadarProducts/1.0"})
+    with urlopen(request, timeout=90) as response:
+        if response.status != 200:
+            raise RuntimeError(f"HTTP {response.status}: {url}")
+        return response.read()
+
+
+def item_time(item: Any) -> datetime:
+    value = item.properties.get("datetime") or item.properties.get("start_datetime")
+    if not value:
+        raise ValueError(f"Item {item.id} sem horário.")
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return value.replace(tzinfo=value.tzinfo or timezone.utc).astimezone(timezone.utc)
+
+
+def latest_multilevel_item(client: Client, radar: str):
+    try:
+        items = list(client.search(
+            collections=[COLLECTION], query={"radar": {"eq": radar}}, max_items=300
+        ).items())
+    except Exception:
+        items = [i for i in client.search(collections=[COLLECTION], max_items=1000).items()
+                 if str(i.properties.get("radar", "")).lower() == radar.lower()]
+    items = [i for i in items if "cappi15l" in i.assets]
+    if not items:
+        raise RuntimeError(f"Não há asset cappi15l disponível para {radar}.")
+    return max(items, key=item_time)
+
+
+def _coord(ds, names):
+    for name in names:
+        if name in ds.coords:
+            return np.asarray(ds.coords[name].values, dtype=float).squeeze()
+        if name in ds.variables and ds[name].ndim <= 2:
+            return np.asarray(ds[name].values, dtype=float).squeeze()
+    raise ValueError(f"Coordenada ausente: {names}")
+
+
+def load_cappi15l(payload: bytes):
+    with tempfile.NamedTemporaryFile(suffix=".nc") as tmp:
+        tmp.write(payload); tmp.flush()
+        with xr.open_dataset(tmp.name, decode_cf=True, mask_and_scale=True) as ds:
+            if "dbz" not in ds:
+                raise ValueError("NetCDF sem variável dbz.")
+            field = ds["dbz"]
+            if "time" in field.dims:
+                field = field.isel(time=0)
+            if "sfc" not in field.dims:
+                raise ValueError("NetCDF sem níveis CAPPI na dimensão sfc.")
+            field = field.transpose("sfc", "lat", "lon")
+            masked = np.ma.asarray(field.values, dtype=np.float32)
+            data = np.asarray(np.ma.filled(masked, NODATA), dtype=np.float32)
+            data[(~np.isfinite(data)) | (data <= -90) | (data > 100)] = NODATA
+            lat, lon = _coord(ds, ("lat", "latitude")), _coord(ds, ("lon", "longitude"))
+            levels = _coord(ds, ("sfc", "altitude", "height"))
+            units = str(ds["sfc"].attrs.get("units", "")).lower()
+            if levels.size != data.shape[0]:
+                levels = np.arange(2000, 2000 + 1000 * data.shape[0], 1000, dtype=float)
+            if "km" in units or (np.nanmax(levels) <= 100 and np.nanmin(levels) >= 0):
+                levels = levels * 1000
+            if np.nanmax(levels) < 1000:
+                raise ValueError(f"Unidade de altitude não reconhecida: {levels}")
+            order = np.argsort(levels)
+            levels, data = np.asarray(levels[order]), data[order]
+            if data.shape != (len(levels), len(lat), len(lon)):
+                raise ValueError(f"Dimensões incompatíveis: dbz={data.shape}, lat={lat.shape}, lon={lon.shape}")
+            source = {"variable": "dbz", "units": ds["dbz"].attrs.get("units", "dBZ"),
+                      "fillValuesSanitized": True, "dimensions": list(ds["dbz"].dims)}
+    if len(levels) < 2:
+        raise ValueError("CAPPI multinível precisa de pelo menos dois níveis.")
+    return data, levels, lat, lon, source
+
+
+def calculate_products(dbz: np.ndarray, levels_m: np.ndarray):
+    valid = np.isfinite(dbz) & (dbz != NODATA) & (dbz > -90) & (dbz <= 100)
+    products = {}
+    for i, altitude in enumerate(levels_m):
+        km = int(round(float(altitude) / 1000))
+        products[f"Z_{km:02d}KM"] = (
+            np.where(valid[i], dbz[i], NODATA).astype(np.float32),
+            "dBZ", "OBSERVED", float(altitude), {"method": "INPE CAPPI multi-level"},
+        )
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        cref_raw = np.nanmax(np.where(valid, dbz, np.nan), axis=0)
+    any_data = np.any(valid, axis=0)
+    cref = np.where(any_data, cref_raw, NODATA).astype(np.float32)
+
+    echo = valid & (dbz >= ET_THRESHOLD_DBZ)
+    has_echo = np.any(echo, axis=0)
+    et = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
+    if np.any(has_echo):
+        heights = np.broadcast_to(levels_m[:, None, None] / 1000, dbz.shape)
+        et[has_echo] = np.max(np.where(echo, heights, -np.inf), axis=0)[has_echo]
+
+    # Partial VIL over the available 2–16 km CAPPI levels only.
+    zlin = np.power(10.0, np.clip(dbz.astype(float), -20, 80) / 10.0)
+    lwc = 3.44e-6 * np.power(zlin, 4.0 / 7.0)  # kg m-3
+    lwc[~valid] = np.nan
+    vil = np.zeros(dbz.shape[1:], dtype=float)
+    covered = np.zeros(dbz.shape[1:], dtype=bool)
+    for i in range(len(levels_m) - 1):
+        pair = np.isfinite(lwc[i]) & np.isfinite(lwc[i + 1])
+        vil[pair] += 0.5 * (lwc[i][pair] + lwc[i + 1][pair]) * float(levels_m[i + 1] - levels_m[i])
+        covered |= pair
+    vil = np.where(covered, vil, NODATA).astype(np.float32)
+
+    vild = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
+    vild_ok = covered & has_echo & (et > 0)
+    vild[vild_ok] = vil[vild_ok] / et[vild_ok]
+
+    # Marshall–Palmer Z-R estimate from the CAPPI level closest to 3 km.
+    rr_i = int(np.argmin(np.abs(levels_m - 3000)))
+    rr_ok = valid[rr_i]
+    z3 = np.power(10.0, np.clip(dbz[rr_i].astype(float), -20, 80) / 10.0)
+    rr = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
+    rr[rr_ok] = np.power(z3[rr_ok] / MP_A, 1.0 / MP_B).astype(np.float32)
+
+    products.update({
+        "CREF": (np.where(any_data, cref, NODATA), "dBZ", "DERIVED", -1.0,
+                 {"method": "maximum across available CAPPI levels"}),
+        "ET": (et, "km", "ESTIMATED", -1.0,
+               {"method": "highest CAPPI level >= threshold", "thresholdDbz": ET_THRESHOLD_DBZ,
+                "verticalResolutionKm": 1.0}),
+        "VIL": (vil, "kg/m2", "ESTIMATED", -1.0,
+                {"method": "partial trapezoidal integration 3.44e-6 * Z^(4/7)",
+                 "coverage": f"{levels_m[0]/1000:.1f}-{levels_m[-1]/1000:.1f} km"}),
+        "VILD": (vild, "g/m3", "ESTIMATED", -1.0,
+                 {"method": "partial VIL divided by echo-top height"}),
+        "RR": (rr, "mm/h", "ESTIMATED", float(levels_m[rr_i]),
+               {"method": "Marshall-Palmer Z-R", "A": MP_A, "B": MP_B,
+                "inputAltitudeKm": round(float(levels_m[rr_i])/1000, 2),
+                "notSurfaceGaugeCalibrated": True}),
+    })
+    return products
+
+
+def encode_bin(grid, timestamp, radar, product, unit, status, altitude_m, lat, lon):
+    if grid.shape != (len(lat), len(lon)):
+        raise ValueError("Grade e coordenadas não correspondem.")
+    if len(timestamp) != 12 or not timestamp.isdigit():
+        raise ValueError("Timestamp inválido; esperado YYYYMMDDHHMM UTC.")
+    values = np.asarray(grid, dtype="<f4", order="C")
+    header = HEADER.pack(
+        MAGIC, 1, HEADER.size, grid.shape[1], grid.shape[0], float(NODATA), 1.0,
+        timestamp.encode().ljust(16, b"\0"),
+        radar.upper().encode()[:16].ljust(16, b"\0"),
+        product.upper().encode()[:16].ljust(16, b"\0"),
+        unit.encode()[:8].ljust(8, b"\0"), status.encode()[:8].ljust(8, b"\0"),
+        float(altitude_m), float(np.min(lat)), float(np.max(lat)),
+        float(np.min(lon)), float(np.max(lon)), b"\0" * 8,
+    )
+    return header + values.tobytes()
+
+
+def decode_bin(payload):
+    if len(payload) < HEADER.size:
+        raise ValueError("BIN truncado.")
+    f = HEADER.unpack(payload[:HEADER.size])
+    magic, version, hsize, width, height = f[:5]
+    if (magic, version, hsize) != (MAGIC, 1, 136):
+        raise ValueError("Cabeçalho SIDERAL GRID inválido.")
+    if len(payload) != hsize + width * height * 4:
+        raise ValueError("Tamanho do BIN não corresponde à grade.")
+    return np.frombuffer(payload, dtype="<f4", offset=hsize).reshape(height, width).copy()
+
+
+def _cmap(product):
+    if product.startswith("Z_") or product == "CREF":
+        try:
+            return pyart.graph.cm.NWSRef
+        except Exception:
+            return "turbo"
+    return "turbo"
+
+
+def render_png(grid, lat, lon, radar, product, timestamp, unit, status, method, path):
+    masked = np.ma.masked_where((grid == NODATA) | ~np.isfinite(grid), grid)
+    if product.startswith("Z_") or product == "CREF":
+        vmin, vmax = -10, 70
+    elif product == "ET":
+        vmin, vmax = 0, 16
+    elif product == "VIL":
+        vmin, vmax = 0, 60
+    elif product == "VILD":
+        vmin, vmax = 0, 10
+    else:
+        vmin, vmax = 0, 100
+    fig, ax = plt.subplots(figsize=(12, 8), constrained_layout=True)
+    mesh = ax.pcolormesh(lon, lat, masked, shading="auto", cmap=_cmap(product),
+                         norm=Normalize(vmin=vmin, vmax=vmax))
+    cb = fig.colorbar(mesh, ax=ax, shrink=0.86, pad=0.02)
+    cb.set_label(unit)
+    ax.set_xlabel("Longitude")
+    ax.set_ylabel("Latitude")
+    ax.set_title(f"SIDERAL RADAR | {radar.upper()} | {product}\n{timestamp} UTC | {status}")
+    ax.grid(True, alpha=0.25)
+    note = method.get("method", "")
+    if method.get("coverage"):
+        note += " | " + method["coverage"]
+    if method.get("thresholdDbz"):
+        note += f" | threshold {method['thresholdDbz']} dBZ"
+    if method.get("notSurfaceGaugeCalibrated"):
+        note += " | estimativa, não chuva de superfície calibrada"
+    fig.text(0.5, 0.01, note, ha="center", fontsize=8)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=130, metadata={
+        "Title": f"Sideral Radar {radar} {product}",
+        "Description": f"{status}; {unit}; {note}",
+        "Software": f"Py-ART {getattr(pyart, '__version__', 'unknown')} + Sideral",
+    })
+    plt.close(fig)
+
+
+def process_one(client, radar, output):
+    item = latest_multilevel_item(client, radar)
+    timestamp = item_time(item).strftime("%Y%m%d%H%M")
+    asset = item.assets["cappi15l"]
+    dbz, levels, lat, lon, source = load_cappi15l(get_bytes(asset.href))
+    products = calculate_products(dbz, levels)
+    output.mkdir(parents=True, exist_ok=True)
+    files = []
+    for product, (grid, unit, status, altitude, method) in products.items():
+        stem = f"{radar}_{product.lower()}_{timestamp}"
+        bin_path, png_path = output / f"{stem}.bin", output / f"{stem}.png"
+        packed = encode_bin(grid, timestamp, radar, product, unit, status, altitude, lat, lon)
+        if not np.array_equal(decode_bin(packed), grid.astype(np.float32)):
+            raise RuntimeError(f"Round-trip BIN falhou em {radar}/{product}")
+        bin_path.write_bytes(packed)
+        render_png(grid, lat, lon, radar, product, timestamp, unit, status, method, png_path)
+        valid = grid[(grid != NODATA) & np.isfinite(grid)]
+        print(f"PRODUCT {radar} {product} {status} unit={unit} n={valid.size} "
+              f"min={valid.min() if valid.size else 'NA'} max={valid.max() if valid.size else 'NA'}")
+        files += [str(bin_path), str(png_path)]
+    return {"radar": radar, "item": item.id, "timestampUtc": timestamp,
+            "source": source, "levelsM": levels.tolist(), "products": list(products),
+            "files": files, "pyartVersion": getattr(pyart, "__version__", "unknown")}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--radars", default="macae", help="Nomes separados por vírgula.")
+    parser.add_argument("--output-dir", type=Path, default=Path("output"))
+    args = parser.parse_args()
+    radars = [x.strip().lower() for x in args.radars.split(",") if x.strip()]
+    if not radars:
+        raise SystemExit("Nenhum radar informado.")
+    client = Client.open(STAC_URL)
+    results = [process_one(client, radar, args.output_dir) for radar in radars]
+    print(json.dumps({"collection": COLLECTION, "results": results,
+                      "files": sum(len(x["files"]) for x in results)}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
