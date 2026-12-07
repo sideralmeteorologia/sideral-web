@@ -2,18 +2,18 @@
 
 O piloto baixa o frame PPI-V do CPTEC/INPE, digitaliza as cores da legenda para uma grade binária e publica dois produtos sincronizados:
 
-- `ppi_vr_<timestamp>.bin`: matriz int16 little-endian para leitura por código.
+- `ppi_vr_<timestamp>.bin`: matriz polar int16 little-endian: 360 azimutes (0° norte, sentido horário) × gates radiais.
 - `ppi_vr_<timestamp>.png`: visualização cartográfica com fundo Esri World Imagery, limites administrativos OpenStreetMap quando disponíveis, marcador do radar, horário e barra de cores da legenda CPTEC.
 
 A PNG é uma prévia visual, não uma captura copiada do Previsão Masters. O estilo segue a referência enviada, mas não reproduz recursos proprietários nem adiciona estações que não tenham uma fonte identificada.
 
-## Formato SIDERAL-RADAR-BIN v1
+## Formato SIDERAL-RADAR-BIN v2
 
-O arquivo contém um cabeçalho fixo de 64 bytes, seguido de uma matriz de valores inteiros de 16 bits em little-endian, organizada por linhas (row-major).
+O arquivo contém um cabeçalho fixo de 80 bytes, seguido de uma matriz de valores inteiros de 16 bits em little-endian, organizada por linhas (row-major).
 
 | Campo | Tipo | Descrição |
 |---|---|---|
-| magic | 8 bytes | `SRADVR01` |
+| magic | 8 bytes | `SRADVR02` |
 | version | uint16 | versão 1 |
 | headerBytes | uint16 | 64 |
 | width | uint32 | colunas |
@@ -27,7 +27,7 @@ O arquivo contém um cabeçalho fixo de 64 bytes, seguido de uma matriz de valor
 | station | 16 bytes | PICO_DO_COUTO |
 | reserved | 4 bytes | reservado |
 
-Depois do cabeçalho há exatamente `width * height * 2` bytes. O valor -32768 representa pixel sem dado. O BIN permanece em coordenadas de pixel e não contém latitude/longitude calibradas.
+Depois do cabeçalho há exatamente `360 * gates * 2` bytes. O valor -32768 representa pixel sem dado. O BIN permanece em coordenadas de pixel e não contém latitude/longitude calibradas.
 
 ## Como a PNG é montada
 
@@ -38,7 +38,7 @@ Depois do cabeçalho há exatamente `width * height * 2` bytes. O valor -32768 r
 - Marcador: coordenada publicada do Pico do Couto.
 - Legenda: cores e valores da própria legenda CPTEC, sem alterar nem inventar unidade.
 
-**Atenção à georreferência:** o frame PNG do CPTEC usado neste piloto não fornece a transformação geográfica da grade. Para tornar a visualização cartográfica útil, o renderizador usa provisoriamente o centro publicado do radar (22,450° S; 43,297° W) e 250 km de alcance quantitativo publicado para o Pico do Couto. Esse alinhamento ainda não foi validado contra coordenadas de gates ou arquivo de volume bruto. A PNG contém essa limitação nos metadados e no rodapé.
+**Atenção à geometria: o BIN agora contém 360 azimutes e gates radiais amostrados bilinearmente a partir do PPI PNG. Esses gates são amostras derivadas da imagem, não gates Doppler nativos; a resolução radial depende dos pixels do frame. A varredura identificada é a primeira elevação, mas o ângulo em graus não é fornecido pelo endpoint atual. Super-resolução nativa não é inferida nem inventada.\n\nAtenção à georreferência:** o frame PNG do CPTEC usado neste piloto não fornece a transformação geográfica da grade. Para tornar a visualização cartográfica útil, o renderizador usa provisoriamente o centro publicado do radar (22,450° S; 43,297° W) e 250 km de alcance quantitativo publicado para o Pico do Couto. Esse alinhamento ainda não foi validado contra coordenadas de gates ou arquivo de volume bruto. A PNG contém essa limitação nos metadados e no rodapé.
 
 A legenda consultada pelo runner informa `unit: null`; portanto, o produto não rotula os valores como m/s. Não confundir esta digitalização de pixels com os bins/gates originais ou com variáveis derivadas de um volume Doppler nativo.
 
