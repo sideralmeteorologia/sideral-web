@@ -22,6 +22,11 @@ def test_vertical_products():
     products = calculate_products(dbz, levels)
     assert products["CREF"][0][0, 0] == 40
     assert products["COMPOSTA"][0][0, 0] == 40
+    assert "MESH" in products and "POSH" in products
+    assert products["MESH"][1] == "mm"
+    assert products["POSH"][1] == "%"
+    assert products["MESH"][0][0, 0] >= 0
+    assert 0 <= products["POSH"][0][0, 0] <= 100
     np.testing.assert_array_equal(products["COMPOSTA"][0], products["CREF"][0])
     assert products["ET"][0][0, 0] == 5
     assert products["ET"][0][0, 1] == 5
@@ -40,3 +45,17 @@ def test_vil_does_not_bridge_missing_vertical_level():
     products = calculate_products(dbz, levels)
     assert products["VIL"][0][0, 0] > 0
     assert products["VIL"][0][0, 1] == NODATA
+
+
+def test_png_zero_values_are_transparent(tmp_path):
+    from PIL import Image
+    from process_cappi_products import render_png
+    grid = np.array([[0.0, 25.0], [NODATA, 40.0]], dtype=np.float32)
+    path = tmp_path / "zero-transparent.png"
+    render_png(grid, np.array([-23.0, -22.0]), np.array([-42.0, -41.0]),
+               "macae", "COMPOSTA", "202612071500", "dBZ", "DERIVED",
+               {"method": "test"}, path)
+    with Image.open(path) as image:
+        assert image.mode == "RGBA"
+        alpha = np.asarray(image.getchannel("A"))
+        assert np.any(alpha == 0)
