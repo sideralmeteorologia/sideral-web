@@ -1,6 +1,11 @@
-# Sideral Radar — piloto binário PPI-V (Pico do Couto)
+# Sideral Radar — piloto PPI-V Pico do Couto (PNG + BIN)
 
-O runner publica um arquivo binário `.bin`, não JSON, com uma grade compacta de velocidades radiais aproximadas extraídas da imagem PPI-V do CPTEC/INPE.
+O piloto baixa o frame PPI-V do CPTEC/INPE, digitaliza as cores da legenda para uma grade binária e publica dois produtos sincronizados:
+
+- `ppi_vr_<timestamp>.bin`: matriz int16 little-endian para leitura por código.
+- `ppi_vr_<timestamp>.png`: visualização cartográfica com fundo Esri World Imagery, limites administrativos OpenStreetMap quando disponíveis, marcador do radar, horário e barra de cores da legenda CPTEC.
+
+A PNG é uma prévia visual, não uma captura copiada do Previsão Masters. O estilo segue a referência enviada, mas não reproduz recursos proprietários nem adiciona estações que não tenham uma fonte identificada.
 
 ## Formato SIDERAL-RADAR-BIN v1
 
@@ -22,21 +27,31 @@ O arquivo contém um cabeçalho fixo de 64 bytes, seguido de uma matriz de valor
 | station | 16 bytes | PICO_DO_COUTO |
 | reserved | 4 bytes | reservado |
 
-Depois do cabeçalho há exatamente `width * height * 2` bytes. O valor -32768 representa pixel sem dado. O bin contém a grade em coordenadas de pixel; não contém latitude/longitude até a geometria oficial do frame ser calibrada.
+Depois do cabeçalho há exatamente `width * height * 2` bytes. O valor -32768 representa pixel sem dado. O BIN permanece em coordenadas de pixel e não contém latitude/longitude calibradas.
 
-## Limitações científicas
+## Como a PNG é montada
 
-A legenda CPTEC fornecida retorna `unit: null`, então não assumimos m/s. O produto é uma digitalização aproximada de PNG, e não os bins/gates Doppler originais do radar. Para dados nativos de gate é necessário obter o volume bruto do radar em formato disponibilizado pelo operador.
+- Fundo: Esri World Imagery, com crédito exibido na imagem.
+- Limites municipais/estaduais: relações administrativas do OpenStreetMap via Overpass, quando o serviço responde.
+- Radar: PNG PPI-V original do CPTEC/INPE, sobreposto com transparência.
+- Marcador: coordenada publicada do Pico do Couto.
+- Legenda: cores e valores da própria legenda CPTEC, sem alterar nem inventar unidade.
+
+**Atenção à georreferência:** o frame PNG do CPTEC usado neste piloto não fornece a transformação geográfica da grade. Para tornar a visualização cartográfica útil, o renderizador usa provisoriamente o centro publicado do radar (22,450° S; 43,297° W) e 250 km de alcance quantitativo publicado para o Pico do Couto. Esse alinhamento ainda não foi validado contra coordenadas de gates ou arquivo de volume bruto. A PNG contém essa limitação nos metadados e no rodapé.
+
+A legenda consultada pelo runner informa `unit: null`; portanto, o produto não rotula os valores como m/s. Não confundir esta digitalização de pixels com os bins/gates originais ou com variáveis derivadas de um volume Doppler nativo.
 
 ## Execução local
 
     python -m pip install -r radar-nowcasting/requirements.txt
-    python radar-nowcasting/ppi_vr.py --timestamp 202612071610 --frame-url "URL_DO_FRAME" --output output/ppi_vr_202612071610.bin
+    python radar-nowcasting/ppi_vr.py --timestamp 202612071710 --frame-url "URL_DO_FRAME" --output output/ppi_vr_202612071710.bin --png-output output/ppi_vr_202612071710.png
 
 Modo de teste com imagem e legenda locais:
 
-    python radar-nowcasting/ppi_vr.py --timestamp 202612071610 --image frame.png --legend-file radar-nowcasting/tests/fixtures/legend.json --output output/ppi_vr_202612071610.bin
+    python radar-nowcasting/ppi_vr.py --timestamp 202612071710 --image frame.png --legend-file radar-nowcasting/tests/fixtures/legend.json --output output/ppi_vr_202612071710.bin --png-output output/ppi_vr_202612071710.png
+
+Os testes da renderização usam mapa-base offline para não depender de chamadas externas.
 
 ## Publicação
 
-O workflow publica somente o ativo de dados `.bin` na GitHub Release `sideral-data-radar-ppi-vr-latest` e diretamente em `assets/` na branch raw de mesmo nome. O navegador lê o arquivo como `ArrayBuffer` e interpreta os 64 bytes de cabeçalho.
+A GitHub Release `sideral-data-radar-ppi-vr-latest` publica o par PNG + BIN mais recente. A branch raw com o mesmo nome contém os dois arquivos em `assets/`. Não é publicado JSON como produto.
