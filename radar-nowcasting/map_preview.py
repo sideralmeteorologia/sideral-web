@@ -280,7 +280,7 @@ def render_map_preview(
     overlay = source.resize(overlay_size, Image.Resampling.BILINEAR)
 
     radar_x = WIDTH * (0.5 - VIEW_CENTER_X_OFFSET_KM / VIEW_WIDTH_KM)
-    radar_y = MAP_HEIGHT * (0.5 - VIEW_CENTER_Y_OFFSET_KM / VIEW_HEIGHT_KM)
+    radar_y = MAP_HEIGHT * (0.5 + VIEW_CENTER_Y_OFFSET_KM / VIEW_HEIGHT_KM)
     left = int(round(radar_x - overlay.width / 2))
     top = int(round(radar_y - overlay.height / 2))
     base_rgba = base.convert("RGBA")
@@ -329,9 +329,9 @@ def render_map_preview(
 
     draw = ImageDraw.Draw(base_rgba, "RGBA")
     footer = (
-        "Imagem: Esri World Imagery  ·  Limites municipais: © OpenStreetMap contributors"
-        if tiles and boundaries else
-        "Mapa-base parcial/indisponível nesta execução · alinhamento cartográfico provisório"
+        f"Imagem: Esri World Imagery  ·  Limites administrativos OSM: {boundaries} relações"
+        if tiles else
+        "Mapa-base indisponível nesta execução · alinhamento cartográfico provisório"
     )
     draw.rounded_rectangle((12, HEIGHT - 25, WIDTH - 12, HEIGHT - 7), radius=5,
                            fill=(3, 9, 16, 178))
@@ -348,8 +348,8 @@ def render_map_preview(
     metadata.add_text("RadarLatitude", str(RADAR_LAT))
     metadata.add_text("RadarLongitude", str(RADAR_LON))
     metadata.add_text("LegendUnit", unit_note)
-    metadata.add_text("Basemap", "Esri World Imagery")
-    metadata.add_text("Boundaries", "OpenStreetMap contributors")
+    metadata.add_text("Basemap", "Esri World Imagery" if tiles else "offline fallback")
+    metadata.add_text("Boundaries", f"OpenStreetMap relations: {boundaries}")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     base_rgba.convert("RGB").save(output_path, format="PNG", optimize=True, pnginfo=metadata)
 
