@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "radar-nowcasting/ppi_vr.py"
+      - "radar-nowcasting/doppler_products.py"
       - "radar-nowcasting/map_preview.py"
       - "radar-nowcasting/tests/test_ppi_vr.py"
       - "radar-nowcasting/tests/test_map_preview.py"
@@ -91,6 +92,13 @@ jobs:
             --output "output/ppi_vr_${FRAME_TIMESTAMP}.bin" \
             --png-output "output/ppi_vr_${FRAME_TIMESTAMP}.png"
 
+      - name: Gerar diagnósticos Doppler experimentais
+        run: |
+          set -euo pipefail
+          python radar-nowcasting/doppler_products.py \
+            --input "output/ppi_vr_${{ steps.frame.outputs.timestamp }}.bin" \
+            --output-dir output
+
       - name: Validar BIN e PNG
         run: |
           set -euo pipefail
@@ -132,7 +140,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/radar-public/assets"
-          cp output/ppi_vr_*.bin output/ppi_vr_*.png "$RUNNER_TEMP/radar-public/assets/"
+          cp output/ppi_vr_*.bin output/ppi_vr_*.png output/doppler_*.bin output/doppler_*.png "$RUNNER_TEMP/radar-public/assets/"
 
       - name: Criar ou atualizar GitHub Release binária
         env:
@@ -159,7 +167,7 @@ jobs:
           fi
           while IFS= read -r old_asset; do
             case "$old_asset" in
-              ppi_vr_*.bin|ppi_vr_*.png|*.json)
+              ppi_vr_*.bin|ppi_vr_*.png|doppler_*.bin|doppler_*.png|*.json)
                 gh release delete-asset "$RELEASE_TAG" "$old_asset" --repo "$GITHUB_REPOSITORY" --yes
                 ;;
             esac
