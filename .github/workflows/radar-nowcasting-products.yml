@@ -90,7 +90,8 @@ jobs:
           SIDERAL RADAR — INPE CAPPI multinível | BIN + PNG.
 
           Inclui Z em cada altitude CAPPI disponível (2–16 km), COMPOSTA/CREF, ET, VIL parcial, VILD, RR estimada, MESH e POSH.
-          MESH e POSH são estimativas experimentais baseadas na integração vertical de refletividade e nível de congelamento assumido em 4 km; não são algoritmos operacionais calibrados nem substituem sondagem térmica.
+          MESH/POSH seguem SHI de Witt et al. (1998), com níveis térmicos assumidos em 4 km (0 °C) e 7 km (-20 °C), pois este CAPPI não fornece perfil térmico. POSH é arredondado a 10%.
+          POSH mantém a calibração original de referência e requer validação regional no Brasil; os níveis térmicos assumidos não equivalem a uma sondagem/modelo.
           PNG: valores zero e células sem dados são transparentes; BIN preserva os valores numéricos originais.
           Py-ART fornece a paleta NWSRef para refletividade; o NetCDF CAPPI já é uma grade cartesiana e é lido com xarray.
 
@@ -99,14 +100,13 @@ jobs:
           - VIL integra somente os níveis CAPPI disponíveis (normalmente 2–16 km), sem camada abaixo de 2 km.
           - VILD é VIL parcial dividido pelo echo top.
           - RR usa Marshall–Palmer no CAPPI mais próximo de 3 km; não representa chuva de superfície calibrada.
-          - MESH/POSH usam proxy experimental de refletividade vertical e nível 0 °C assumido em 4 km; não são produtos operacionais calibrados.
+          - MESH/POSH usam SHI de Witt et al. (1998), com H0=4 km e H-20=7 km assumidos. A ausência de perfil térmico e a calibração POSH de referência exigem validação regional antes de uso operacional.
           - W, ZDR, CC, KDP, PHIDP, HID, HHC e D0 não são inventados sem momentos/sinais apropriados.
           EOF
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "SIDERAL RADAR | Py-ART CAPPI | BIN + PNG" --notes-file "$notes" --prerelease
-          else
-            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "SIDERAL RADAR | Py-ART CAPPI | BIN + PNG" --notes-file "$notes" --prerelease --target main
+            gh release delete "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "SIDERAL RADAR | Py-ART CAPPI | BIN + PNG" --notes-file "$notes" --prerelease --target main
           mapfile -t assets < <(find "$RUNNER_TEMP/radar-products" -maxdepth 1 -type f \( -name '*.bin' -o -name '*.png' \) -print | sort)
           # Upload one file at a time with pacing and retry to avoid GitHub secondary limits.
           for asset in "${assets[@]}"; do
