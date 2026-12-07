@@ -31,8 +31,9 @@ Depois do cabeçalho há exatamente `width * height * 2` bytes. O valor -32768 r
 
 ## Como a PNG é montada
 
-- Fundo: Esri World Imagery, com crédito exibido na imagem.
-- Limites municipais/estaduais: relações administrativas do OpenStreetMap via Overpass, quando o serviço responde.
+- Fundo: Esri World Imagery.
+- Referência cartográfica: tiles transparentes Esri World Boundaries and Places (limites administrativos e nomes de lugares), sobre o satélite.
+- Limites administrativos adicionais: relações do OpenStreetMap via Overpass, quando o serviço responde.
 - Radar: PNG PPI-V original do CPTEC/INPE, sobreposto com transparência.
 - Marcador: coordenada publicada do Pico do Couto.
 - Legenda: cores e valores da própria legenda CPTEC, sem alterar nem inventar unidade.
