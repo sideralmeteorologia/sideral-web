@@ -110,8 +110,8 @@ jobs:
           if not valid.size:
               raise SystemExit("BIN não contém pixels classificados")
           if width != 360 or azimuths != 360 or gates != height:
-    raise SystemExit(f"Geometria polar inválida: width={width}, height={height}, azimutes={azimuths}, gates={gates}")
-print(f"BIN validado: {path} | {azimuths} azimutes x {gates} gates | alcance={range_km:.1f} km | passo={gate_spacing_km:.3f} km | {len(data)} bytes")
+              raise SystemExit(f"Geometria polar inválida: width={width}, height={height}, azimutes={azimuths}, gates={gates}")
+          print(f"BIN validado: {path} | {azimuths} azimutes x {gates} gates | alcance={range_km:.1f} km | passo={gate_spacing_km:.3f} km | {len(data)} bytes")
           print(f"Valores classificados: {valid.size}; mínimo={valid.min()/scale:.1f}; máximo={valid.max()/scale:.1f}")
           print("Unidade física: não informada pela legenda; não assumir m/s.")
           from PIL import Image
@@ -138,7 +138,7 @@ print(f"BIN validado: {path} | {azimuths} azimutes x {gates} gates | alcance={ra
           set -euo pipefail
           notes="$RUNNER_TEMP/radar-release-notes.md"
           cat > "$notes" <<'EOF'
-          SIDERAL RADAR — PPI-V Pico do Couto | PNG + SIDERAL-RADAR-BIN v1.
+          SIDERAL RADAR — PPI-V Pico do Couto | PNG + SIDERAL-RADAR-BIN v2.
 
           O BIN contém cabeçalho de 80 bytes e matriz polar com 360 azimutes e gates radiais derivados do PNG e matriz int16 little-endian, com escala x10. A PNG é uma prévia cartográfica com fundo Esri World Imagery e limites administrativos OpenStreetMap quando disponíveis.
 
