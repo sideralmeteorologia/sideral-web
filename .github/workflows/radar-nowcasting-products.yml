@@ -107,7 +107,7 @@ jobs:
             case "$old_asset" in *.bin|*.png) gh release delete-asset "$RELEASE_TAG" "$old_asset" --repo "$GITHUB_REPOSITORY" --yes ;; esac
           done < <(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           mapfile -t assets < <(find "$RUNNER_TEMP/radar-products" -maxdepth 1 -type f \( -name '*.bin' -o -name '*.png' \) -print | sort)
-          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber ${assets[@]}
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"
       - name: Publish raw BIN + PNG branch
         env:
           GH_TOKEN: ${{ github.token }}
