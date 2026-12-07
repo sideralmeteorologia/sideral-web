@@ -7,7 +7,6 @@ on:
       - "radar-nowcasting/process_cappi_products.py"
       - "radar-nowcasting/tests/test_cappi_products.py"
       - "radar-nowcasting/requirements-products.txt"
-      - "radar-nowcasting/requirements-products.txt"
       - ".github/workflows/radar-nowcasting-products.yml"
   workflow_dispatch:
     inputs:
