@@ -239,9 +239,16 @@ def render_map_preview(
     """Create a map-style PNG preview with a provisional radar overlay."""
     if len(timestamp) != 12 or not timestamp.isdigit():
         raise ValueError("timestamp deve estar no formato YYYYMMDDHHMM.")
-    entries = sorted(legend_payload.get("entries", []), key=lambda item: float(item["value"]))
-    if len(entries) < 2:
+    raw_entries = sorted(legend_payload.get("entries", []), key=lambda item: float(item["value"]))
+    if len(raw_entries) < 2:
         raise ValueError("Legenda insuficiente para renderizar o PNG.")
+    entries = []
+    for item in raw_entries:
+        color = str(item.get("color", ""))
+        if len(color) != 7 or not color.startswith("#"):
+            raise ValueError(f"Cor inválida na legenda: {color!r}")
+        rgb = tuple(int(color[index:index + 2], 16) for index in (1, 3, 5))
+        entries.append({"value": float(item["value"]), "rgb": rgb})
 
     source = Image.open(BytesIO(frame_bytes)).convert("RGBA")
     width, height = source.size
@@ -322,9 +329,9 @@ def render_map_preview(
 
     draw = ImageDraw.Draw(base_rgba, "RGBA")
     footer = (
-        "Imagem: Esri World Imagery  ·  Limites: © OpenStreetMap contributors"
-        if tiles else
-        "Mapa-base indisponível nesta execução · alinhamento cartográfico provisório"
+        "Imagem: Esri World Imagery  ·  Limites municipais: © OpenStreetMap contributors"
+        if tiles and boundaries else
+        "Mapa-base parcial/indisponível nesta execução · alinhamento cartográfico provisório"
     )
     draw.rounded_rectangle((12, HEIGHT - 25, WIDTH - 12, HEIGHT - 7), radius=5,
                            fill=(3, 9, 16, 178))
