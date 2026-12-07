@@ -33,13 +33,12 @@ DEFAULT_FRAME_BASE = (
 NODATA = -32768
 USER_AGENT = "SideralMeteorologia-RadarNowcasting/0.3 (PPI-V PNG and BIN pilot)"
 
-# 64-byte header:
-# magic[8], version[u16], header_bytes[u16], width[u32], height[u32],
-# nodata[i32], dtype_code[u8], scale[u8], unit_code[u8], flags[u8],
-# timestamp[16], station[16], reserved[4].
-HEADER = struct.Struct("<8sHHIIiBBBB16s16s4s")
-MAGIC = b"SRADVR01"
-VERSION = 1
+# SIDERAL-RADAR-BIN v2: polar matrix (360 azimuths x radial gates).
+HEADER = struct.Struct("<8sHHIIiBBBB16s16s4sHHff4s")
+MAGIC = b"SRADVR02"
+VERSION = 2
+AZIMUTH_COUNT = 360
+RANGE_MAX_KM = 250.0
 DTYPE_INT16_LE = 1
 UNIT_UNKNOWN = 0
 VALUE_SCALE = 10
@@ -80,6 +79,40 @@ def parse_legend(payload: dict[str, Any]) -> list[dict[str, Any]]:
         raise ValueError("A legenda contém valores duplicados.")
     return result
 
+
+
+def resample_ppi_to_polar(rgba: np.ndarray, azimuth_count: int = AZIMUTH_COUNT,
+                          range_max_km: float = RANGE_MAX_KM) -> tuple[np.ndarray, dict[str, Any]]:
+    """Sample rendered PPI into clockwise azimuth rays and radial gates.
+
+    Samples are derived from the PNG, not native radar gates.
+    """
+    if rgba.ndim != 3 or rgba.shape[2] != 4:
+        raise ValueError("A imagem precisa ser RGBA.")
+    height, width, _ = rgba.shape
+    cx, cy = (width - 1) / 2.0, (height - 1) / 2.0
+    radius = max(1.0, (min(width, height) - 1) / 2.0)
+    gates = int(np.floor(radius))
+    r = (np.arange(gates, dtype=np.float32) + 0.5) * (radius / gates)
+    az = np.deg2rad(np.arange(azimuth_count, dtype=np.float32) * (360.0 / azimuth_count))[:, None]
+    xs, ys = cx + np.sin(az) * r[None, :], cy - np.cos(az) * r[None, :]
+    x0, y0 = np.floor(xs).astype(np.int32), np.floor(ys).astype(np.int32)
+    x1, y1 = np.clip(x0 + 1, 0, width - 1), np.clip(y0 + 1, 0, height - 1)
+    x0, y0 = np.clip(x0, 0, width - 1), np.clip(y0, 0, height - 1)
+    dx, dy = (xs - x0)[..., None], (ys - y0)[..., None]
+    src = rgba.astype(np.float32)
+    top = src[y0, x0] * (1.0 - dx) + src[y0, x1] * dx
+    bottom = src[y1, x0] * (1.0 - dx) + src[y1, x1] * dx
+    polar = np.clip(top * (1.0 - dy) + bottom * dy, 0, 255).astype(np.uint8)
+    return polar, {
+        "azimuthCount": int(azimuth_count), "azimuthStartDeg": 0.0,
+        "azimuthStepDeg": 360.0 / azimuth_count,
+        "azimuthConvention": "0=north, clockwise",
+        "gateCount": gates, "rangeMaxKm": float(range_max_km),
+        "gateSpacingKm": float(range_max_km / gates),
+        "elevationSweep": 1, "elevationDegrees": None,
+        "sampling": "bilinear_from_rendered_ppi_png", "nativeGates": False,
+    }
 
 def classify_rgba(
     rgba: np.ndarray,
@@ -149,6 +182,7 @@ def encode_binary(grid: np.ndarray, timestamp: str) -> bytes:
         MAGIC, VERSION, HEADER.size, width, height, NODATA,
         DTYPE_INT16_LE, VALUE_SCALE, UNIT_UNKNOWN, 0,
         timestamp_bytes, station_bytes, b"\0" * 4,
+        width, height, RANGE_MAX_KM, RANGE_MAX_KM / height, b"\0" * 4,
     )
     payload = np.asarray(grid, dtype="<i2", order="C").tobytes(order="C")
     return header + payload
@@ -160,7 +194,8 @@ def decode_binary(data: bytes) -> tuple[dict[str, Any], np.ndarray]:
         raise ValueError("Arquivo BIN menor que o cabeçalho.")
     fields = HEADER.unpack(data[:HEADER.size])
     (magic, version, header_size, width, height, nodata,
-     dtype_code, scale, unit_code, flags, timestamp, station, _) = fields
+     dtype_code, scale, unit_code, flags, timestamp, station, _,
+     azimuth_count, gate_count, range_max_km, gate_spacing_km, _) = fields
     if magic != MAGIC or version != VERSION or header_size != HEADER.size:
         raise ValueError("Magic/version/cabeçalho BIN incompatível.")
     if dtype_code != DTYPE_INT16_LE or scale != VALUE_SCALE:
@@ -183,6 +218,17 @@ def decode_binary(data: bytes) -> tuple[dict[str, Any], np.ndarray]:
         "timestamp": timestamp.rstrip(b"\0").decode("ascii"),
         "station": station.rstrip(b"\0").decode("ascii"),
         "flags": flags,
+        "azimuthCount": azimuth_count,
+        "azimuthStartDeg": 0.0,
+        "azimuthStepDeg": 360.0 / azimuth_count,
+        "azimuthConvention": "0=north, clockwise",
+        "gateCount": gate_count,
+        "rangeMaxKm": range_max_km,
+        "gateSpacingKm": gate_spacing_km,
+        "elevationSweep": 1,
+        "elevationDegrees": None,
+        "sampling": "bilinear_from_rendered_ppi_png",
+        "nativeGates": False,
         "payloadBytes": width * height * 2,
     }
     return meta, grid
@@ -225,7 +271,9 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:
         raise ValueError(f"Imagem de radar inválida: {exc}") from exc
 
-    grid, qc = classify_rgba(np.asarray(image, dtype=np.uint8), legend, args.max_color_distance)
+    polar_rgba, polar_meta = resample_ppi_to_polar(np.asarray(image, dtype=np.uint8))
+    grid, qc = classify_rgba(polar_rgba, legend, args.max_color_distance)
+    qc["polarGeometry"] = polar_meta
     if qc["classifiedPixels"] == 0:
         raise ValueError("Nenhum pixel correspondeu à legenda Doppler.")
 
@@ -262,6 +310,7 @@ def main(argv: list[str] | None = None) -> int:
         "statistics": stats,
         "legendUnit": legend_payload.get("unit"),
         "georeferencing": "not_calibrated",
+        "polarGeometry": polar_meta,
         "imageSha256": hashlib.sha256(image_bytes).hexdigest(),
         "timestampUtc": frame_time.isoformat().replace("+00:00", "Z"),
     }, ensure_ascii=False, indent=2))
