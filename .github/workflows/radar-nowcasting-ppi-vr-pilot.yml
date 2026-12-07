@@ -96,11 +96,11 @@ jobs:
           import numpy as np
           path = next(Path("output").glob("ppi_vr_*.bin"))
           data = path.read_bytes()
-          header = struct.Struct("<8sHHIIiBBBB16s16s4s")
+          header = struct.Struct("<8sHHIIiBBBB16s16s4sHHff4s")
           if len(data) < header.size:
               raise SystemExit("BIN sem cabeçalho completo")
           magic, version, header_size, width, height, nodata, dtype, scale, unit, flags, ts, station, reserved = header.unpack(data[:header.size])
-          if (magic, version, header_size, dtype, scale) != (b"SRADVR01", 1, 64, 1, 10):
+          if (magic, version, header_size, dtype, scale) != (b"SRADVR02", 2, 80, 1, 10):
               raise SystemExit("Cabeçalho SIDERAL-RADAR-BIN inválido")
           expected = header.size + width * height * 2
           if len(data) != expected:
@@ -109,7 +109,7 @@ jobs:
           valid = values[values != nodata]
           if not valid.size:
               raise SystemExit("BIN não contém pixels classificados")
-          print(f"BIN validado: {path} | {width}x{height} | {len(data)} bytes")
+          print(f"BIN validado: {path} | {{width} azimutes x {height} gates | {len(data)} bytes")
           print(f"Valores classificados: {valid.size}; mínimo={valid.min()/scale:.1f}; máximo={valid.max()/scale:.1f}")
           print("Unidade física: não informada pela legenda; não assumir m/s.")
           from PIL import Image
@@ -140,7 +140,7 @@ jobs:
 
           O BIN contém cabeçalho de 64 bytes e matriz int16 little-endian, com escala x10. A PNG é uma prévia cartográfica com fundo Esri World Imagery e limites administrativos OpenStreetMap quando disponíveis.
 
-          Limites: a grade numérica é digitalizada da imagem PPI-V do CPTEC/INPE, não contém gates Doppler originais, não tem georreferência calibrada e a legenda consultada não informa unidade (unit null). O alinhamento visual usa provisoriamente a coordenada do radar e o alcance quantitativo publicado de 250 km; não é georreferenciamento validado.
+          Limites: a grade numérica é digitalizada da imagem PPI-V do CPTEC/INPE, amostragem polar de 360 azimutes derivada do PNG (não são gates Doppler nativos), não tem georreferência calibrada e a legenda consultada não informa unidade (unit null). O alinhamento visual usa provisoriamente a coordenada do radar e o alcance quantitativo publicado de 250 km; não é georreferenciamento validado.
           EOF
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
