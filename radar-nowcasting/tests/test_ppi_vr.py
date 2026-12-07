@@ -7,7 +7,7 @@ import numpy as np
 
 from ppi_vr import (
     HEADER, MAGIC, NODATA, VALUE_SCALE, classify_rgba,
-    decode_binary, encode_binary, parse_legend,
+    decode_binary, encode_binary, parse_legend, resample_ppi_to_polar,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -31,13 +31,15 @@ def test_binary_header_and_roundtrip():
     assert len(packed) == HEADER.size + grid.size * 2
     assert packed[:8] == MAGIC
     meta, restored = decode_binary(packed)
-    assert meta["version"] == 1
-    assert meta["headerBytes"] == 64
+    assert meta["version"] == 2
+    assert meta["headerBytes"] == 80
     assert meta["width"] == 3
     assert meta["height"] == 2
     assert meta["dtype"] == "int16-le"
     assert meta["valueScale"] == VALUE_SCALE
     assert meta["unitCode"] == 0
+    assert meta["azimuthCount"] == 3
+    assert meta["gateCount"] == 2
     assert meta["timestamp"] == "202612071610"
     assert np.array_equal(restored, grid)
 
@@ -83,3 +85,15 @@ def test_invalid_timestamp_is_rejected():
         assert "YYYYMMDDHHMM" in str(exc)
     else:
         raise AssertionError("timestamp inválido deveria falhar")
+
+
+def test_polar_resampling_has_360_azimuths_and_radial_gates():
+    image = np.zeros((101, 101, 4), dtype=np.uint8)
+    image[:, :, 3] = 255
+    polar, meta = resample_ppi_to_polar(image)
+    assert polar.shape == (360, 50, 4)
+    assert meta["azimuthCount"] == 360
+    assert meta["azimuthStepDeg"] == 1.0
+    assert meta["gateCount"] == 50
+    assert meta["elevationSweep"] == 1
+    assert meta["nativeGates"] is False
