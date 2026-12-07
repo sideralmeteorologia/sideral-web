@@ -109,7 +109,9 @@ jobs:
           valid = values[values != nodata]
           if not valid.size:
               raise SystemExit("BIN não contém pixels classificados")
-          print(f"BIN validado: {path} | {{width} azimutes x {height} gates | {len(data)} bytes")
+          if width != 360 or azimuths != 360 or gates != height:
+    raise SystemExit(f"Geometria polar inválida: width={width}, height={height}, azimutes={azimuths}, gates={gates}")
+print(f"BIN validado: {path} | {azimuths} azimutes x {gates} gates | alcance={range_km:.1f} km | passo={gate_spacing_km:.3f} km | {len(data)} bytes")
           print(f"Valores classificados: {valid.size}; mínimo={valid.min()/scale:.1f}; máximo={valid.max()/scale:.1f}")
           print("Unidade física: não informada pela legenda; não assumir m/s.")
           from PIL import Image
