@@ -179,12 +179,54 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray):
     rr = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
     rr[rr_ok] = np.power(z3[rr_ok] / MP_A, 1.0 / MP_B).astype(np.float32)
 
+    # Experimental hail diagnostics from the vertical reflectivity profile.
+    # CAPPI files do not provide an environmental temperature profile, so the 0 C
+    # level is an explicit assumption (default 4 km), not an observed sounding.
+    freezing_level_km = 4.0
+    z_km = levels_m.astype(float) / 1000.0
+    above_freezing = z_km[:, None, None] >= freezing_level_km
+    hail_valid = valid & above_freezing
+    dz_km = np.diff(z_km)
+    shi_proxy = np.zeros(dbz.shape[1:], dtype=np.float64)
+    hail_depth = np.zeros(dbz.shape[1:], dtype=np.float64)
+    hail_core = np.zeros(dbz.shape[1:], dtype=np.float64)
+    for i, dz in enumerate(dz_km):
+        pair = hail_valid[i] & hail_valid[i + 1]
+        # Weight stronger echoes above the assumed freezing level; integrate
+        # vertically instead of using a single-level reflectivity threshold.
+        z0 = np.maximum(dbz[i].astype(float) - 40.0, 0.0)
+        z1 = np.maximum(dbz[i + 1].astype(float) - 40.0, 0.0)
+        weight0 = np.clip((z_km[i] - freezing_level_km + 1.0) / 4.0, 0.0, 1.0)
+        weight1 = np.clip((z_km[i + 1] - freezing_level_km + 1.0) / 4.0, 0.0, 1.0)
+        shi_proxy[pair] += 0.5 * (z0[pair] * weight0 + z1[pair] * weight1) * dz
+        hail_depth[pair] += dz
+        hail_core[pair] = np.maximum(hail_core[pair], np.maximum(z0[pair], z1[pair]))
+    hail_ok = (hail_depth > 0) & has_echo
+    # Scaled, explicitly experimental MESH-like diameter proxy (mm); this is
+    # not the canonical SHI/MESH algorithm because no temperature sounding or
+    # dual-polarization hail observations are available in this CAPPI feed.
+    mesh = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
+    mesh[hail_ok] = (2.54 * np.sqrt(np.maximum(shi_proxy[hail_ok], 0.0)) * 0.35).astype(np.float32)
+    # POSH-like hail-potential index (0–100), based on integrated strong-echo
+    # depth and maximum above-freezing reflectivity; not a calibrated probability.
+    posh = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
+    posh[hail_ok] = np.clip(
+        100.0 * (1.0 - np.exp(-shi_proxy[hail_ok] / 80.0))
+        * np.clip(hail_depth[hail_ok] / 4.0, 0.0, 1.0), 0.0, 100.0
+    ).astype(np.float32)
+
     composite = np.where(any_data, cref, NODATA).astype(np.float32)
     products.update({
         "COMPOSTA": (composite, "dBZ", "DERIVED", -1.0,
                      {"method": "maximum reflectivity across available CAPPI levels"}),
         "CREF": (composite, "dBZ", "DERIVED", -1.0,
                  {"method": "maximum across available CAPPI levels; same grid as COMPOSTA"}),
+        "MESH": (mesh, "mm", "ESTIMATED", -1.0,
+                 {"method": "experimental vertically integrated strong-echo hail-size proxy; not canonical MESH",
+                  "freezingLevelAssumedKm": freezing_level_km, "notOperationalHailSize": True}),
+        "POSH": (posh, "%", "ESTIMATED", -1.0,
+                 {"method": "experimental integrated above-freezing hail-potential index; not calibrated probability",
+                  "freezingLevelAssumedKm": freezing_level_km, "notCalibratedProbability": True}),
         "ET": (et, "km", "ESTIMATED", -1.0,
                {"method": "highest CAPPI level >= threshold", "thresholdDbz": ET_THRESHOLD_DBZ,
                 "verticalResolutionKm": 1.0}),
@@ -232,7 +274,7 @@ def decode_bin(payload):
 
 
 def _cmap(product):
-    if product.startswith("Z_") or product == "CREF":
+    if product.startswith("Z_") or product in ("CREF", "COMPOSTA"):
         try:
             return pyart.graph.cm.NWSRef
         except Exception:
@@ -241,7 +283,10 @@ def _cmap(product):
 
 
 def render_png(grid, lat, lon, radar, product, timestamp, unit, status, method, path):
-    masked = np.ma.masked_where((grid == NODATA) | ~np.isfinite(grid), grid)
+    # Zero is intentionally transparent in the PNG (BIN remains unchanged).
+    masked = np.ma.masked_where((grid == NODATA) | (grid == 0) | ~np.isfinite(grid), grid)
+    cmap = plt.get_cmap(_cmap(product)).copy()
+    cmap.set_bad((0.0, 0.0, 0.0, 0.0))
     if product.startswith("Z_") or product == "CREF":
         vmin, vmax = -10, 70
     elif product == "ET":
@@ -253,7 +298,9 @@ def render_png(grid, lat, lon, radar, product, timestamp, unit, status, method, 
     else:
         vmin, vmax = 0, 100
     fig, ax = plt.subplots(figsize=(12, 8), constrained_layout=True)
-    mesh = ax.pcolormesh(lon, lat, masked, shading="auto", cmap=_cmap(product),
+    fig.patch.set_alpha(0.0)
+    ax.patch.set_alpha(0.0)
+    mesh = ax.pcolormesh(lon, lat, masked, shading="auto", cmap=cmap,
                          norm=Normalize(vmin=vmin, vmax=vmax))
     cb = fig.colorbar(mesh, ax=ax, shrink=0.86, pad=0.02)
     cb.set_label(unit)
@@ -268,9 +315,15 @@ def render_png(grid, lat, lon, radar, product, timestamp, unit, status, method, 
         note += f" | threshold {method['thresholdDbz']} dBZ"
     if method.get("notSurfaceGaugeCalibrated"):
         note += " | estimativa, não chuva de superfície calibrada"
+    if method.get("freezingLevelAssumedKm") is not None:
+        note += f" | nível 0 °C assumido: {method['freezingLevelAssumedKm']:.1f} km"
+    if method.get("notOperationalHailSize"):
+        note += " | proxy experimental, não MESH operacional"
+    if method.get("notCalibratedProbability"):
+        note += " | índice experimental, não probabilidade calibrada"
     fig.text(0.5, 0.01, note, ha="center", fontsize=8)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=130, metadata={
+    fig.savefig(path, dpi=130, transparent=True, metadata={
         "Title": f"Sideral Radar {radar} {product}",
         "Description": f"{status}; {unit}; {note}",
         "Software": f"Py-ART {getattr(pyart, '__version__', 'unknown')} + Sideral",
