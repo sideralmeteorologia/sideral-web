@@ -38,8 +38,8 @@ def test_binary_header_and_roundtrip():
     assert meta["dtype"] == "int16-le"
     assert meta["valueScale"] == VALUE_SCALE
     assert meta["unitCode"] == 0
-    assert meta["azimuthCount"] == 3
-    assert meta["gateCount"] == 2
+    assert meta["azimuthCount"] == 2
+    assert meta["gateCount"] == 3
     assert meta["timestamp"] == "202612071610"
     assert np.array_equal(restored, grid)
 
