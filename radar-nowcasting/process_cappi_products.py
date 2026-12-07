@@ -49,6 +49,9 @@ def latest_multilevel_item(client: Client, radar: str):
     except Exception:
         items = [i for i in client.search(collections=[COLLECTION], max_items=1000).items()
                  if str(i.properties.get("radar", "")).lower() == radar.lower()]
+    if not items:
+        items = [i for i in client.search(collections=[COLLECTION], max_items=1000).items()
+                 if str(i.properties.get("radar", "")).lower() == radar.lower()]
     items = [i for i in items if "cappi15l" in i.assets]
     if not items:
         raise RuntimeError(f"Não há asset cappi15l disponível para {radar}.")
