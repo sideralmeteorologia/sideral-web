@@ -1,4 +1,4 @@
-name: SIDERAL RADAR | PPI-V Pico do Couto (BIN piloto)
+name: SIDERAL RADAR | PPI-V Pico do Couto (PNG + BIN piloto)
 
 on:
   push:
@@ -12,12 +12,12 @@ on:
         description: "Horário UTC do frame (YYYYMMDDHHMM)"
         required: true
         type: string
-        default: "202612071610"
+        default: "202612071710"
       frame_url:
         description: "URL completa do frame PNG PPI-V"
         required: true
         type: string
-        default: "https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071610/full?v=3840203563&r=6b16ddcc"
+        default: "https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071710/full?v=3840203563&r=6b16ddcc"
 
 permissions:
   contents: write
@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   extract-and-publish:
-    name: Extrair PPI-V e publicar BIN de teste
+    name: Extrair PPI-V e publicar PNG + BIN
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -62,11 +62,11 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            timestamp="${INPUT_TIMESTAMP:-202612071610}"
-            frame_url="${INPUT_FRAME_URL:-https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071610/full?v=3840203563&r=6b16ddcc}"
+            timestamp="${INPUT_TIMESTAMP:-202612071710}"
+            frame_url="${INPUT_FRAME_URL:-https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071710/full?v=3840203563&r=6b16ddcc}"
           else
-            timestamp="202612071610"
-            frame_url="https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071610/full?v=3840203563&r=6b16ddcc"
+            timestamp="202612071710"
+            frame_url="https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071710/full?v=3840203563&r=6b16ddcc"
           fi
           [[ "$timestamp" =~ ^[0-9]{12}$ ]] || { echo "timestamp inválido: $timestamp" >&2; exit 2; }
           {
@@ -74,7 +74,7 @@ jobs:
             echo "frame_url=$frame_url"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Baixar frame e legenda e gerar grade BIN
+      - name: Baixar frame e gerar visualização PNG + grade BIN
         env:
           FRAME_TIMESTAMP: ${{ steps.frame.outputs.timestamp }}
           FRAME_URL: ${{ steps.frame.outputs.frame_url }}
@@ -84,9 +84,10 @@ jobs:
           python radar-nowcasting/ppi_vr.py \
             --timestamp "$FRAME_TIMESTAMP" \
             --frame-url "$FRAME_URL" \
-            --output "output/ppi_vr_${FRAME_TIMESTAMP}.bin"
+            --output "output/ppi_vr_${FRAME_TIMESTAMP}.bin" \
+            --png-output "output/ppi_vr_${FRAME_TIMESTAMP}.png"
 
-      - name: Validar cabeçalho e payload binário
+      - name: Validar BIN e PNG
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -111,13 +112,21 @@ jobs:
           print(f"BIN validado: {path} | {width}x{height} | {len(data)} bytes")
           print(f"Valores classificados: {valid.size}; mínimo={valid.min()/scale:.1f}; máximo={valid.max()/scale:.1f}")
           print("Unidade física: não informada pela legenda; não assumir m/s.")
+          from PIL import Image
+          png_path = next(Path("output").glob("ppi_vr_*.png"))
+          with Image.open(png_path) as preview:
+              if preview.format != "PNG" or preview.size != (1400, 815):
+                  raise SystemExit(f"PNG inválida: {preview.format} {preview.size}")
+              if not preview.info.get("Georeferencing", "").startswith("PROVISIONAL"):
+                  raise SystemExit("PNG sem metadado de georreferência provisória")
+          print(f"PNG validada: {png_path} | 1400x815")
           PY
 
       - name: Preparar diretório raw
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/radar-public/assets"
-          cp output/ppi_vr_*.bin "$RUNNER_TEMP/radar-public/assets/"
+          cp output/ppi_vr_*.bin output/ppi_vr_*.png "$RUNNER_TEMP/radar-public/assets/"
 
       - name: Criar ou atualizar GitHub Release binária
         env:
@@ -127,27 +136,32 @@ jobs:
           set -euo pipefail
           notes="$RUNNER_TEMP/radar-release-notes.md"
           cat > "$notes" <<'EOF'
-          SIDERAL RADAR — PPI-V Pico do Couto em formato binário SIDERAL-RADAR-BIN v1.
+          SIDERAL RADAR — PPI-V Pico do Couto | PNG + SIDERAL-RADAR-BIN v1.
 
-          O ativo .bin contém cabeçalho de 64 bytes e uma matriz int16 little-endian, com escala x10. Os valores foram digitalizados da paleta do PNG PPI-V do CPTEC/INPE; não são gates Doppler originais. A legenda não informa unidade (unit null), e a georreferência ainda não foi calibrada.
+          O BIN contém cabeçalho de 64 bytes e matriz int16 little-endian, com escala x10. A PNG é uma prévia cartográfica com fundo Esri World Imagery e limites administrativos OpenStreetMap quando disponíveis.
+
+          Limites: a grade numérica é digitalizada da imagem PPI-V do CPTEC/INPE, não contém gates Doppler originais, não tem georreferência calibrada e a legenda consultada não informa unidade (unit null). O alinhamento visual usa provisoriamente a coordenada do radar e o alcance quantitativo publicado de 250 km; não é georreferenciamento validado.
           EOF
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --title "SIDERAL RADAR | PPI-V Pico do Couto | BIN latest" \
+              --title "SIDERAL RADAR | PPI-V Pico do Couto | PNG + BIN latest" \
               --notes-file "$notes" --prerelease
           else
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --title "SIDERAL RADAR | PPI-V Pico do Couto | BIN latest" \
+              --title "SIDERAL RADAR | PPI-V Pico do Couto | PNG + BIN latest" \
               --notes-file "$notes" --prerelease --target main
           fi
           while IFS= read -r old_asset; do
-            [[ "$old_asset" == *.json ]] || continue
-            gh release delete-asset "$RELEASE_TAG" "$old_asset" --repo "$GITHUB_REPOSITORY" --yes
+            case "$old_asset" in
+              ppi_vr_*.bin|ppi_vr_*.png|*.json)
+                gh release delete-asset "$RELEASE_TAG" "$old_asset" --repo "$GITHUB_REPOSITORY" --yes
+                ;;
+            esac
           done < <(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
-          mapfile -t assets < <(find "$RUNNER_TEMP/radar-public/assets" -maxdepth 1 -type f -name '*.bin' -print | sort)
+          mapfile -t assets < <(find "$RUNNER_TEMP/radar-public/assets" -maxdepth 1 -type f \( -name '*.bin' -o -name '*.png' \) -print | sort)
           gh release upload "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
 
-      - name: Publicar somente BIN na branch raw
+      - name: Publicar PNG + BIN na branch raw
         env:
           GH_TOKEN: ${{ github.token }}
           DATA_BRANCH: sideral-data-radar-ppi-vr-latest
@@ -159,6 +173,6 @@ jobs:
           git -C "$RUNNER_TEMP/radar-public" config user.name "github-actions[bot]"
           git -C "$RUNNER_TEMP/radar-public" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$RUNNER_TEMP/radar-public" add -A
-          git -C "$RUNNER_TEMP/radar-public" commit -m "Publish latest PPI-V binary grid"
+          git -C "$RUNNER_TEMP/radar-public" commit -m "Publish latest PPI-V PNG and binary grid"
           git -C "$RUNNER_TEMP/radar-public" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git -C "$RUNNER_TEMP/radar-public" push --force origin "HEAD:refs/heads/${DATA_BRANCH}"
