@@ -11,10 +11,10 @@ on:
   workflow_dispatch:
     inputs:
       radars:
-        description: "Radar(s) separados por vírgula; padrão macae"
+        description: "Radar(s) separados por vírgula; padrão: todos os nove radares INPE"
         required: true
         type: string
-        default: "macae"
+        default: "chapeco,macae,santatereza,saofrancisco,maceio,natal,petrolina,salvador,cangucu"
 
 permissions:
   contents: write
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   process-and-publish:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,12 +45,12 @@ jobs:
           python -m pytest -q tests/test_cappi_products.py
       - name: Download latest INPE CAPPI and generate BIN + PNG
         env:
-          RADARS_INPUT: ${{ inputs.radars || 'macae' }}
+          RADARS_INPUT: ${{ inputs.radars || 'chapeco,macae,santatereza,saofrancisco,maceio,natal,petrolina,salvador,cangucu' }}
         run: |
           set -euo pipefail
           python radar-nowcasting/process_cappi_products.py --radars "$RADARS_INPUT" --output-dir "$RUNNER_TEMP/radar-products"
           count="$(find "$RUNNER_TEMP/radar-products" -maxdepth 1 -type f \( -name '*.bin' -o -name '*.png' \) | wc -l)"
-          [[ "$count" -ge 40 ]] || { echo "Quantidade inesperada de arquivos: $count" >&2; exit 1; }
+          [[ "$count" -ge 40 ]] || { echo "Quantidade insuficiente de arquivos: $count" >&2; exit 1; }
           echo "RADAR_OUTPUT_COUNT=$count" >> "$GITHUB_ENV"
       - name: Validate all binary grids and images
         run: |
@@ -128,4 +128,5 @@ jobs:
       - name: Summary
         run: |
           echo "BIN + PNG gerados: $RADAR_OUTPUT_COUNT"
+          echo "Solicitados: chapeco, macae, santatereza, saofrancisco, maceio, natal, petrolina, salvador, cangucu"
           echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/sideral-data-radar-products-latest" >> "$GITHUB_STEP_SUMMARY"

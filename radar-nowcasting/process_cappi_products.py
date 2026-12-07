@@ -302,15 +302,27 @@ def process_one(radar, output):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--radars", default="macae", help="Nomes separados por vírgula.")
+    parser.add_argument("--radars", default="chapeco,macae,santatereza,saofrancisco,maceio,natal,petrolina,salvador,cangucu", help="Nomes separados por vírgula.")
     parser.add_argument("--output-dir", type=Path, default=Path("output"))
     args = parser.parse_args()
     radars = [x.strip().lower() for x in args.radars.split(",") if x.strip()]
     if not radars:
         raise SystemExit("Nenhum radar informado.")
-    results = [process_one(radar, args.output_dir) for radar in radars]
-    print(json.dumps({"collection": COLLECTION, "results": results,
-                      "files": sum(len(x["files"]) for x in results)}, indent=2))
+    results, errors = [], []
+    for radar in radars:
+        try:
+            print(f"\n=== PROCESSANDO RADAR {radar.upper()} ===", flush=True)
+            results.append(process_one(radar, args.output_dir))
+        except Exception as exc:
+            errors.append({"radar": radar, "error": f"{type(exc).__name__}: {exc}"})
+            print(f"RADAR_FAILED {radar} {type(exc).__name__}: {exc}", flush=True)
+    total_files = sum(len(x["files"]) for x in results)
+    summary = {"collection": COLLECTION, "requestedRadars": radars,
+               "successfulRadars": [x["radar"] for x in results],
+               "failedRadars": errors, "results": results, "files": total_files}
+    print("RADAR_BATCH_SUMMARY=" + json.dumps(summary, ensure_ascii=False), flush=True)
+    if not results:
+        raise SystemExit("Nenhum radar foi processado; nada será publicado.")
     return 0
 
 
