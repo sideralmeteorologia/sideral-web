@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert CPTEC PPI-V PNG colors into a compact Sideral binary grid.
+"""Convert CPTEC PPI-V PNG colors into a 360-ray polar Sideral binary grid.
 
 This is an image-derived velocity estimate, not the radar's native Doppler gate
 format. The binary file has a 64-byte little-endian header followed by a
@@ -166,7 +166,7 @@ def classify_rgba(
 
 
 def encode_binary(grid: np.ndarray, timestamp: str) -> bytes:
-    """Encode a PPI-V grid in Sideral Radar Binary v1."""
+    """Encode a PPI-V grid in Sideral Radar Binary v2."""
     if not re.fullmatch(r"\d{12}", timestamp):
         raise ValueError("timestamp deve estar no formato YYYYMMDDHHMM.")
     if grid.ndim != 2 or grid.dtype.kind not in {"i", "u"}:
@@ -189,7 +189,7 @@ def encode_binary(grid: np.ndarray, timestamp: str) -> bytes:
 
 
 def decode_binary(data: bytes) -> tuple[dict[str, Any], np.ndarray]:
-    """Read and validate a Sideral Radar Binary v1 file."""
+    """Read and validate a Sideral Radar Binary v2 file."""
     if len(data) < HEADER.size:
         raise ValueError("Arquivo BIN menor que o cabeçalho.")
     fields = HEADER.unpack(data[:HEADER.size])
