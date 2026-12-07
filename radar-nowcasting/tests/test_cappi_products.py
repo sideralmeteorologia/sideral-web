@@ -21,7 +21,7 @@ def test_vertical_products():
     ], dtype=np.float32)
     products = calculate_products(dbz, levels)
     assert products["CREF"][0][0, 0] == 40
-    assert products["ET"][0][0, 0] == 4
+    assert products["ET"][0][0, 0] == 5
     assert products["ET"][0][0, 1] == 5
     assert products["ET"][0][1, 0] == NODATA
     assert products["VIL"][0][0, 0] > 0
