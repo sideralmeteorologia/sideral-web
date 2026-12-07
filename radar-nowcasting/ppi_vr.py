@@ -31,7 +31,7 @@ DEFAULT_FRAME_BASE = (
     f"{DEFAULT_LAYER}"
 )
 NODATA = -32768
-USER_AGENT = "SideralMeteorologia-RadarNowcasting/0.2 (binary PPI-V pilot)"
+USER_AGENT = "SideralMeteorologia-RadarNowcasting/0.3 (PPI-V PNG and BIN pilot)"
 
 # 64-byte header:
 # magic[8], version[u16], header_bytes[u16], width[u32], height[u32],
@@ -196,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--legend-url", default=DEFAULT_LEGEND_URL)
     parser.add_argument("--legend-file", type=Path, help="JSON local da legenda")
     parser.add_argument("--output", type=Path, required=True, help="Arquivo binário .bin")
+    parser.add_argument("--png-output", type=Path, help="PNG de visualização cartográfica")
     parser.add_argument("--max-color-distance", type=float, default=42.0)
     args = parser.parse_args(argv)
 
@@ -203,6 +204,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("Informe exatamente um entre --image e --frame-url.")
     if args.output.suffix.lower() != ".bin":
         parser.error("--output precisa terminar em .bin.")
+    if args.png_output and args.png_output.suffix.lower() != ".png":
+        parser.error("--png-output precisa terminar em .png.")
     frame_time = datetime.strptime(args.timestamp, "%Y%m%d%H%M").replace(tzinfo=timezone.utc)
 
     if args.legend_file:
@@ -233,6 +236,12 @@ def main(argv: list[str] | None = None) -> int:
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(binary)
+    png_preview = None
+    if args.png_output:
+        from map_preview import render_map_preview
+        png_preview = render_map_preview(
+            image_bytes, legend_payload, args.timestamp, args.png_output
+        )
     valid = grid[grid != NODATA].astype(np.float64) / VALUE_SCALE
     stats = {
         "count": int(valid.size),
@@ -245,6 +254,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     print(json.dumps({
         "output": str(args.output),
+        "pngPreview": png_preview,
         "format": "SIDERAL-RADAR-BIN-v1",
         "sizeBytes": len(binary),
         "header": meta,
