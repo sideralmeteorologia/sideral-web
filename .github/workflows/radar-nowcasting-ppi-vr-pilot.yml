@@ -57,13 +57,13 @@ jobs:
         id: frame
         shell: bash
         env:
-          INPUT_TIMESTAMP: \${{ inputs.timestamp }}
-          INPUT_FRAME_URL: \${{ inputs.frame_url }}
+          INPUT_TIMESTAMP: ${{ inputs.timestamp }}
+          INPUT_FRAME_URL: ${{ inputs.frame_url }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            timestamp="\${INPUT_TIMESTAMP:-202612071610}"
-            frame_url="\${INPUT_FRAME_URL:-https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071610/full?v=3840203563&r=6b16ddcc}"
+            timestamp="${INPUT_TIMESTAMP:-202612071610}"
+            frame_url="${INPUT_FRAME_URL:-https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071610/full?v=3840203563&r=6b16ddcc}"
           else
             timestamp="202612071610"
             frame_url="https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071610/full?v=3840203563&r=6b16ddcc"
@@ -76,15 +76,15 @@ jobs:
 
       - name: Baixar frame e legenda e gerar grade BIN
         env:
-          FRAME_TIMESTAMP: \${{ steps.frame.outputs.timestamp }}
-          FRAME_URL: \${{ steps.frame.outputs.frame_url }}
+          FRAME_TIMESTAMP: ${{ steps.frame.outputs.timestamp }}
+          FRAME_URL: ${{ steps.frame.outputs.frame_url }}
         run: |
           set -euo pipefail
           mkdir -p output
           python radar-nowcasting/ppi_vr.py \
             --timestamp "$FRAME_TIMESTAMP" \
             --frame-url "$FRAME_URL" \
-            --output "output/ppi_vr_\${FRAME_TIMESTAMP}.bin"
+            --output "output/ppi_vr_${FRAME_TIMESTAMP}.bin"
 
       - name: Validar cabeçalho e payload binário
         run: |
@@ -121,7 +121,7 @@ jobs:
 
       - name: Criar ou atualizar GitHub Release binária
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: sideral-data-radar-ppi-vr-latest
         run: |
           set -euo pipefail
@@ -145,11 +145,11 @@ jobs:
             gh release delete-asset "$RELEASE_TAG" "$old_asset" --repo "$GITHUB_REPOSITORY" --yes
           done < <(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           mapfile -t assets < <(find "$RUNNER_TEMP/radar-public/assets" -maxdepth 1 -type f -name '*.bin' -print | sort)
-          gh release upload "$RELEASE_TAG" "\${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Publicar somente BIN na branch raw
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
           DATA_BRANCH: sideral-data-radar-ppi-vr-latest
         run: |
           set -euo pipefail
@@ -160,5 +160,5 @@ jobs:
           git -C "$RUNNER_TEMP/radar-public" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$RUNNER_TEMP/radar-public" add -A
           git -C "$RUNNER_TEMP/radar-public" commit -m "Publish latest PPI-V binary grid"
-          git -C "$RUNNER_TEMP/radar-public" remote add origin "https://github.com/\${GITHUB_REPOSITORY}.git"
-          git -C "$RUNNER_TEMP/radar-public" push --force origin "HEAD:refs/heads/\${DATA_BRANCH}"
+          git -C "$RUNNER_TEMP/radar-public" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$RUNNER_TEMP/radar-public" push --force origin "HEAD:refs/heads/${DATA_BRANCH}"
