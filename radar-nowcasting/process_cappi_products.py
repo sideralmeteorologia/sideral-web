@@ -13,7 +13,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import Normalize
 import pyart
-from pystac_client import Client
 
 STAC_URL = "https://data.inpe.br/bdc/stac/v1/"
 COLLECTION = "br-weather-radar-cappi-1"
@@ -32,31 +31,54 @@ def get_bytes(url: str) -> bytes:
         return response.read()
 
 
-def item_time(item: Any) -> datetime:
-    value = item.properties.get("datetime") or item.properties.get("start_datetime")
+def item_time(item: dict[str, Any]) -> datetime:
+    props = item.get("properties", {})
+    value = props.get("datetime") or props.get("start_datetime")
     if not value:
-        raise ValueError(f"Item {item.id} sem horário.")
+        raise ValueError(f"Item {item.get('id')} sem horário.")
     if isinstance(value, str):
         value = datetime.fromisoformat(value.replace("Z", "+00:00"))
     return value.replace(tzinfo=value.tzinfo or timezone.utc).astimezone(timezone.utc)
 
 
-def latest_multilevel_item(client: Client, radar: str):
+def latest_multilevel_item(radar: str) -> dict[str, Any]:
+    body = json.dumps({
+        "collections": [COLLECTION],
+        "query": {"radar": {"eq": radar}},
+        "limit": 1000,
+        "sortby": [{"field": "properties.datetime", "direction": "desc"}],
+    }).encode("utf-8")
+    request = Request(
+        STAC_URL + "search", data=body,
+        headers={"User-Agent": "SideralMeteorologia-RadarProducts/1.0",
+                 "Content-Type": "application/json", "Accept": "application/geo+json"},
+        method="POST",
+    )
     try:
-        items = list(client.search(
-            collections=[COLLECTION], query={"radar": {"eq": radar}}, max_items=300
-        ).items())
-    except Exception:
-        items = [i for i in client.search(collections=[COLLECTION], max_items=1000).items()
-                 if str(i.properties.get("radar", "")).lower() == radar.lower()]
-    if not items:
-        items = [i for i in client.search(collections=[COLLECTION], max_items=1000).items()
-                 if str(i.properties.get("radar", "")).lower() == radar.lower()]
-    items = [i for i in items if "cappi15l" in i.assets]
-    if not items:
-        raise RuntimeError(f"Não há asset cappi15l disponível para {radar}.")
-    return max(items, key=item_time)
-
+        with urlopen(request, timeout=45) as response:
+            features = json.loads(response.read().decode("utf-8")).get("features", [])
+    except Exception as search_error:
+        fallback_url = f"{STAC_URL}collections/{COLLECTION}/items?limit=1000"
+        try:
+            with urlopen(Request(fallback_url, headers={"User-Agent": "SideralMeteorologia-RadarProducts/1.0"}),
+                         timeout=45) as response:
+                features = json.loads(response.read().decode("utf-8")).get("features", [])
+        except Exception as fallback_error:
+            raise RuntimeError(
+                f"STAC INPE indisponível; busca={search_error}; fallback={fallback_error}"
+            ) from fallback_error
+        features = [
+            item for item in features
+            if str(item.get("properties", {}).get("radar", "")).lower() == radar.lower()
+        ]
+    features = [
+        item for item in features
+        if str(item.get("properties", {}).get("radar", "")).lower() == radar.lower()
+        and "cappi15l" in item.get("assets", {})
+    ]
+    if not features:
+        raise RuntimeError(f"Nenhum item com cappi15l encontrado para radar={radar}.")
+    return max(features, key=item_time)
 
 def _coord(ds, names):
     for name in names:
@@ -244,11 +266,11 @@ def render_png(grid, lat, lon, radar, product, timestamp, unit, status, method, 
     plt.close(fig)
 
 
-def process_one(client, radar, output):
-    item = latest_multilevel_item(client, radar)
+def process_one(radar, output):
+    item = latest_multilevel_item(radar)
     timestamp = item_time(item).strftime("%Y%m%d%H%M")
-    asset = item.assets["cappi15l"]
-    dbz, levels, lat, lon, source = load_cappi15l(get_bytes(asset.href))
+    asset = item["assets"]["cappi15l"]
+    dbz, levels, lat, lon, source = load_cappi15l(get_bytes(asset["href"]))
     products = calculate_products(dbz, levels)
     output.mkdir(parents=True, exist_ok=True)
     files = []
@@ -264,8 +286,8 @@ def process_one(client, radar, output):
         print(f"PRODUCT {radar} {product} {status} unit={unit} n={valid.size} "
               f"min={valid.min() if valid.size else 'NA'} max={valid.max() if valid.size else 'NA'}")
         files += [str(bin_path), str(png_path)]
-    return {"radar": radar, "item": item.id, "timestampUtc": timestamp,
-            "source": source, "levelsM": levels.tolist(), "products": list(products),
+    return {"radar": radar, "item": item.get("id"), "timestampUtc": timestamp,
+            "sourceAsset": asset["href"], "source": source, "levelsM": levels.tolist(), "products": list(products),
             "files": files, "pyartVersion": getattr(pyart, "__version__", "unknown")}
 
 
@@ -277,8 +299,7 @@ def main():
     radars = [x.strip().lower() for x in args.radars.split(",") if x.strip()]
     if not radars:
         raise SystemExit("Nenhum radar informado.")
-    client = Client.open(STAC_URL)
-    results = [process_one(client, radar, args.output_dir) for radar in radars]
+    results = [process_one(radar, args.output_dir) for radar in radars]
     print(json.dumps({"collection": COLLECTION, "results": results,
                       "files": sum(len(x["files"]) for x in results)}, indent=2))
     return 0
