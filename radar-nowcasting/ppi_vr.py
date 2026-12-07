@@ -182,7 +182,7 @@ def encode_binary(grid: np.ndarray, timestamp: str) -> bytes:
         MAGIC, VERSION, HEADER.size, width, height, NODATA,
         DTYPE_INT16_LE, VALUE_SCALE, UNIT_UNKNOWN, 0,
         timestamp_bytes, station_bytes, b"\0" * 4,
-        width, height, RANGE_MAX_KM, RANGE_MAX_KM / height, b"\0" * 4,
+        height, width, RANGE_MAX_KM, RANGE_MAX_KM / width, b"\0" * 4,
     )
     payload = np.asarray(grid, dtype="<i2", order="C").tobytes(order="C")
     return header + payload
@@ -303,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps({
         "output": str(args.output),
         "pngPreview": png_preview,
-        "format": "SIDERAL-RADAR-BIN-v1",
+        "format": "SIDERAL-RADAR-BIN-v2",
         "sizeBytes": len(binary),
         "header": meta,
         "qualityControl": qc,
