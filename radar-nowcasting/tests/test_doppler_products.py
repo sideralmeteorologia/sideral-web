@@ -31,3 +31,27 @@ def test_product_binary_has_valid_header_and_payload(tmp_path):
     assert fields[3:5] == (2, 2)
     restored = np.frombuffer(raw, dtype="<f4", offset=OUT_HEADER.size).reshape(2, 2)
     assert restored[0, 1] == NODATA
+
+
+def _meta(gates):
+    return {"rangeMaxKm": 250.0, "gateSpacingKm": 250.0 / gates,
+            "timestamp": "202612071500", "station": "PICO_DO_COUTO"}
+
+
+def test_vrot_is_half_the_couplet_difference():
+    gates = 50
+    vr = np.zeros((360, gates), dtype=np.float32)
+    vr[89, :] = -20.0
+    vr[91, :] = 20.0
+    vrot = derive(vr, _meta(gates))["VROT"][0]
+    assert np.allclose(vrot[90], 20.0)  # (20 - (-20)) / 2, não ~573
+
+
+def test_divergence_ignores_echo_edges():
+    gates = 50
+    vr = np.full((360, gates), np.nan, dtype=np.float32)
+    vr[:, 10:30] = 5.0
+    div = derive(vr, _meta(gates))["DIVERGENCIA"][0]
+    assert np.all(np.isnan(div[:, 10])) and np.all(np.isnan(div[:, 29]))
+    r = (np.arange(gates) + 0.5) * 5.0
+    assert np.allclose(div[0, 15], 5.0 / r[15])  # campo uniforme: só o termo Vr/r
