@@ -59,23 +59,28 @@ def derive(vr: np.ndarray, meta: dict):
     shear = (az_next - az_prev) / (2 * dtheta * r[None, :])
     shear[~az_valid] = np.nan
     # Radial divergence proxy: dVr/dr + Vr/r. This is not full 2-D divergence.
-    radial = np.gradient(filled, dr, axis=1)
+    # Central difference only where both radial neighbours have data; otherwise
+    # the zero fill of missing gates creates false divergence at echo edges.
+    radial = np.full_like(filled, np.nan)
+    radial[:, 1:-1] = (filled[:, 2:] - filled[:, :-2]) / (2 * dr)
+    div_valid = np.zeros_like(valid)
+    div_valid[:, 1:-1] = valid[:, 1:-1] & valid[:, 2:] & valid[:, :-2]
     divergence = radial + filled / r[None, :]
-    div_valid = valid.copy()
-    div_valid[:, 0] = False
-    div_valid[:, -1] = False
     divergence[~div_valid] = np.nan
-    # Rotation proxy from azimuthal shear and local radius.
-    vrot = 0.5 * shear * r[None, :]
+    # Rotational velocity: half the velocity difference across the azimuthal
+    # neighbours, Vrot = (V(az+1) - V(az-1)) / 2. Previously 0.5 * shear * r,
+    # which is dV/dtheta per radian and overstated Vrot by ~28.6x at 1 deg.
+    vrot = 0.5 * (az_next - az_prev)
+    vrot[~az_valid] = np.nan
     # NROT: dimensionless normalized absolute azimuthal shear (0..1).
     finite = np.abs(shear[np.isfinite(shear)])
     scale = float(np.percentile(finite, 99)) if finite.size else 0.0
     nrot = np.clip(np.abs(shear) / scale, 0, 1) if scale > 0 else np.full_like(shear, np.nan)
     return {
-        "NROT": (nrot, "1", "normalized absolute azimuthal shear"),
+        "NROT": (nrot, "1", "abs azimuthal shear / scene p99; scan-relative, not WSR-88D NROT"),
         "SHEAR": (shear, "legend-unit/km", "azimuthal derivative of image-derived radial-velocity values"),
         "DIVERGENCIA": (divergence, "legend-unit/km", "radial divergence proxy dVr/dr + Vr/r; not full 2-D divergence"),
-        "VROT": (vrot, "legend-unit", "rotation proxy 0.5 * azimuthal shear * range"),
+        "VROT": (vrot, "legend-unit", "half velocity difference across azimuthal neighbours; no dealiasing"),
     }
 
 
@@ -101,7 +106,7 @@ def render(path: Path, grid: np.ndarray, product: str, unit: str, meta: dict):
     mesh = ax.pcolormesh(theta, r, masked.T, shading="auto", cmap="turbo")
     ax.set_theta_zero_location("N")
     ax.set_theta_direction(-1)
-    ax.set_title(f"SIDERAL | {meta['station']} | {product}\\n{meta['timestamp']} UTC | ESTIMATIVA DE IMAGEM")
+    ax.set_title(f"SIDERAL | {meta['station']} | {product}\n{meta['timestamp']} UTC | ESTIMATIVA DE IMAGEM")
     fig.colorbar(mesh, ax=ax, pad=.1, label=unit)
     fig.text(.5, .015, "PPI-V digitalizado; unidade da legenda não informada; não são gates nativos",
              ha="center", fontsize=8)

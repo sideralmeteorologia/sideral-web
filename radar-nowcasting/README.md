@@ -9,13 +9,13 @@ A PNG é uma prévia visual, não uma captura copiada do Previsão Masters. O es
 
 ## Formato SIDERAL-RADAR-BIN v2
 
-O arquivo contém um cabeçalho fixo de 80 bytes, seguido de uma matriz de valores inteiros de 16 bits em little-endian, organizada por linhas (row-major).
+O arquivo contém um cabeçalho fixo de 80 bytes (`<8sHHIIiBBBB16s16s4sHHff4s`), seguido de uma matriz de valores inteiros de 16 bits em little-endian, organizada por linhas (row-major): linha = azimute, coluna = gate.
 
 | Campo | Tipo | Descrição |
 |---|---|---|
 | magic | 8 bytes | `SRADVR02` |
-| version | uint16 | versão 1 |
-| headerBytes | uint16 | 64 |
+| version | uint16 | 2 |
+| headerBytes | uint16 | 80 |
 | width | uint32 | colunas |
 | height | uint32 | linhas |
 | nodata | int32 | -32768 |
@@ -26,6 +26,11 @@ O arquivo contém um cabeçalho fixo de 80 bytes, seguido de uma matriz de valor
 | timestamp | 16 bytes | YYYYMMDDHHMM em UTC |
 | station | 16 bytes | PICO_DO_COUTO |
 | reserved | 4 bytes | reservado |
+| azimuths | uint16 | 360 |
+| gates | uint16 | número de gates (= width) |
+| rangeMaxKm | float32 | 250 (provisório) |
+| gateSpacingKm | float32 | rangeMaxKm / gates |
+| reserved2 | 4 bytes | reservado |
 
 Depois do cabeçalho há exatamente `360 * gates * 2` bytes. O valor -32768 representa pixel sem dado. O BIN permanece em coordenadas de pixel e não contém latitude/longitude calibradas.
 
@@ -64,12 +69,25 @@ O workflow `.github/workflows/radar-nowcasting-products.yml` consulta a coleçã
 
 Produtos gerados:
 - `Z_02KM` até o último nível disponível: refletividade observada em cada altitude CAPPI.
-- `CREF`: máximo da refletividade entre os níveis disponíveis.
-- `ET`: echo top estimado com limiar de 18 dBZ e resolução vertical de 1 km.
-- `VIL`: VIL parcial, integrado apenas entre as altitudes CAPPI fornecidas (normalmente 2–16 km).
-- `VILD`: VIL parcial dividido pela altura do echo top.
-- `RR`: estimativa Marshall–Palmer calculada com o CAPPI mais próximo de 3 km; não representa precipitação de superfície calibrada.
+- `COMPOSTA` e `CREF`: máximo da refletividade entre os níveis disponíveis (mesma grade, dois nomes por compatibilidade).
+- `ET`: topo de eco de 18 dBZ. Pega o nível mais alto com eco e interpola linearmente até o limiar quando o nível de cima tem dado; sem dado acima, fica no nível (limite inferior).
+- `VIL`: VIL parcial (Greene & Clark 1972), integrado apenas entre as altitudes CAPPI fornecidas (normalmente 2–16 km), com Z limitado a 56 dBZ para não inflar em granizo.
+- `VILD`: VIL parcial dividido pela altura do echo top (kg/m² ÷ km = g/m³).
+- `RR`: Z-R no nível CAPPI mais baixo com dado em cada pixel, Z limitado a 53 dBZ e taxa 0 abaixo de 10 dBZ. Marshall–Palmer (Z=200R^1,6) em geral; Rosenfeld tropical (Z=250R^1,2) em Natal, Maceió e Salvador. Não representa precipitação de superfície calibrada.
+- `MESH` e `POSH`: Witt et al. (1998). As isotermas de 0 °C e −20 °C vêm de `--isotherms` / variável `RADAR_ISOTHERMS` (ex.: `natal=4.8:8.3,cangucu=3.6:6.6`); sem valor, usam 4 e 7 km e o produto fica marcado como "isotermas assumidas". A mesma tempestade varia ~40 pontos de POSH entre 3 e 4,8 km de 0 °C, então o valor por radar importa.
+
+Mapas (`*_mapa.png`, `radar_map.py`): 1400×815, fundo escuro, municípios (IBGE), estados, países e províncias vizinhas (Natural Earth), radares vizinhos na mesma vista, escala horizontal no topo e horário em BRT e UTC. São gerados para COMPOSTA, Z_02KM, Z_03KM, VIL, ET, MESH, POSH e RR. A paleta é própria da Sideral. Os limites ficam em `data/boundaries.npz`, gerado por `scripts/build_radar_boundaries.py`; nada é baixado na hora de renderizar. Os PNG sem `_mapa` continuam transparentes, para sobreposição no site.
+
+O workflow roda a cada 30 minutos (`13,43 * * * *`), publica só se pelo menos 5 radares (configurável) forem processados e sobe os arquivos novos antes de apagar os antigos.
 
 O INPE já entrega CAPPI como grade cartesiana, portanto o NetCDF é lido com xarray. Py-ART fornece a paleta NWS de refletividade nas imagens e é a base para futura ingestão de volumes polares nativos. Os produtos não são apresentados como momentos polarimétricos. W, ZDR, CC, KDP, PHIDP, HID, HHC e D0 permanecem pendentes até existirem os dados instrumentais correspondentes.
 
-O BIN usa o formato `SRGRID01`, cabeçalho fixo de 136 bytes e matriz float32 little-endian, com timestamp UTC, radar, produto, unidade, estado OBSERVED/DERIVED/ESTIMATED e limites geográficos. Cada PNG identifica produto, radar, horário, unidade e metodologia.
+O BIN usa o formato `SRGRID01`, cabeçalho fixo de 136 bytes e matriz float32 little-endian, com timestamp UTC, radar, produto, unidade, estado e limites geográficos. O campo de estado tem 8 bytes: os valores gravados são `OBSERVED`, `DERIVED` e `ESTIMATE` (de "ESTIMATED"). Os limites lat/lon são os centros das células das bordas, não as bordas. A linha 0 corresponde ao primeiro valor de latitude do NetCDF; o resumo do lote informa `latAscending`. Cada PNG identifica produto, radar, horário, unidade e metodologia.
+
+## Diagnósticos Doppler experimentais (`doppler_products.py`)
+
+Derivados da PPI-V digitalizada, sem dealiasing; não usar operacionalmente.
+- `VROT`: metade da diferença de velocidade entre os azimutes vizinhos, (V(az+1) − V(az−1))/2.
+- `SHEAR`: derivada azimutal da velocidade por km.
+- `DIVERGENCIA`: dVr/dr + Vr/r, calculada só onde os dois gates vizinhos têm dado.
+- `NROT`: |shear| dividido pelo percentil 99 da própria varredura; é relativo à cena e não é o NROT do WSR-88D.

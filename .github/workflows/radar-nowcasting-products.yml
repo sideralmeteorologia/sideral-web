@@ -1,10 +1,15 @@
 name: SIDERAL RADAR | Py-ART CAPPI products (BIN + PNG)
 
 on:
+  schedule:
+    # A cada 30 min. Minutos fora de :00/:30 porque o GitHub atrasa os horários cheios.
+    - cron: "13,43 * * * *"
   push:
     branches: [main]
     paths:
       - "radar-nowcasting/process_cappi_products.py"
+      - "radar-nowcasting/radar_map.py"
+      - "radar-nowcasting/data/boundaries.npz"
       - "radar-nowcasting/tests/test_cappi_products.py"
       - "radar-nowcasting/requirements-products.txt"
       - ".github/workflows/radar-nowcasting-products.yml"
@@ -15,17 +20,29 @@ on:
         required: true
         type: string
         default: "chapeco,macae,santatereza,saofrancisco,maceio,natal,petrolina,salvador,cangucu"
+      min_radars:
+        description: "Mínimo de radares processados para publicar"
+        required: false
+        type: string
+        default: "5"
 
 permissions:
   contents: write
 concurrency:
   group: sideral-radar-cappi-products
-  cancel-in-progress: true
+  # Não cancelar: interromper no meio da publicação deixa a release pela metade.
+  cancel-in-progress: false
+
+env:
+  RADARS_DEFAULT: "chapeco,macae,santatereza,saofrancisco,maceio,natal,petrolina,salvador,cangucu"
+  # Isotermas 0 °C / -20 °C (km) por radar para MESH/POSH. Vazio = 4/7 km assumidos
+  # e marcados como tal. Ex.: "natal=4.8:8.3,cangucu=3.6:6.6" (variável do repositório).
+  RADAR_ISOTHERMS: ${{ vars.RADAR_ISOTHERMS }}
 
 jobs:
   process-and-publish:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,15 +60,37 @@ jobs:
         run: |
           python -m compileall -q .
           python -m pytest -q tests/test_cappi_products.py
-      - name: Download latest INPE CAPPI and generate BIN + PNG
+      - name: Download latest INPE CAPPI and generate BIN + PNG + mapas
         env:
-          RADARS_INPUT: ${{ inputs.radars || 'chapeco,macae,santatereza,saofrancisco,maceio,natal,petrolina,salvador,cangucu' }}
+          RADARS_INPUT: ${{ inputs.radars || env.RADARS_DEFAULT }}
+          MIN_RADARS: ${{ inputs.min_radars || '5' }}
         run: |
           set -euo pipefail
-          python radar-nowcasting/process_cappi_products.py --radars "$RADARS_INPUT" --output-dir "$RUNNER_TEMP/radar-products"
-          count="$(find "$RUNNER_TEMP/radar-products" -maxdepth 1 -type f \( -name '*.bin' -o -name '*.png' \) | wc -l)"
-          [[ "$count" -ge 40 ]] || { echo "Quantidade insuficiente de arquivos: $count" >&2; exit 1; }
-          echo "RADAR_OUTPUT_COUNT=$count" >> "$GITHUB_ENV"
+          out="$RUNNER_TEMP/radar-products"
+          python radar-nowcasting/process_cappi_products.py --radars "$RADARS_INPUT" \
+            --output-dir "$out" --summary-json "$RUNNER_TEMP/radar-summary.json"
+          python - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          summary = json.loads(Path(os.environ["RUNNER_TEMP"], "radar-summary.json").read_text())
+          ok, failed = summary["successfulRadars"], summary["failedRadars"]
+          minimum = int(os.environ["MIN_RADARS"])
+          lines = [f"### Radares: {len(ok)} de {len(summary['requestedRadars'])} processados", ""]
+          for r in summary["results"]:
+              iso = "assumidas" if r["isothermsAssumed"] else "informadas"
+              lines.append(f"- {r['radar']}: {r['timestampUtc']} UTC, {len(r['products'])} produtos, "
+                           f"isotermas {r['isothermsKm']} km ({iso}), níveis assumidos: {r['source'].get('levelsAssumed')}")
+          for e in failed:
+              lines.append(f"- **FALHOU {e['radar']}**: {e['error']}")
+          Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a").write("\n".join(lines) + "\n")
+          missing = [f for r in summary["results"] for f in r["files"] if not Path(f).is_file()]
+          missing += [f for f in summary.get("mapFiles", []) if not Path(f).is_file()]
+          if missing:
+              sys.exit(f"Arquivos anunciados e não gerados: {missing[:5]}")
+          if len(ok) < minimum:
+              sys.exit(f"Só {len(ok)} radares processados (mínimo {minimum}); nada será publicado.")
+          print("\n".join(lines))
+          PY
       - name: Validate all binary grids and images
         run: |
           set -euo pipefail
@@ -61,8 +100,10 @@ jobs:
           import struct
           root = Path("${{ runner.temp }}/radar-products")
           header = struct.Struct("<8sHHIIff16s16s16s8s8sfdddd8s")
-          bins, pngs = sorted(root.glob("*.bin")), sorted(root.glob("*.png"))
-          if len(bins) < 20 or len(pngs) != len(bins):
+          bins = sorted(root.glob("*.bin"))
+          maps = sorted(root.glob("*_mapa.png"))
+          pngs = sorted(p for p in root.glob("*.png") if not p.name.endswith("_mapa.png"))
+          if not bins or len(pngs) != len(bins):
               raise SystemExit(f"Contagem inconsistente: BIN={len(bins)} PNG={len(pngs)}")
           for path in bins:
               data = path.read_bytes()
@@ -76,7 +117,11 @@ jobs:
           for path in pngs:
               with Image.open(path) as image:
                   image.verify()
-          print(f"Validados {len(bins)} BIN e {len(pngs)} PNG.")
+          for path in maps:
+              with Image.open(path) as image:
+                  if image.size != (1400, 815):
+                      raise SystemExit(f"Mapa com tamanho inválido: {path} {image.size}")
+          print(f"Validados {len(bins)} BIN, {len(pngs)} PNG e {len(maps)} mapas.")
           PY
       - name: Publish GitHub Release
         env:
@@ -86,28 +131,26 @@ jobs:
           set -euo pipefail
           notes="$RUNNER_TEMP/notes.md"
           cat > "$notes" <<'EOF'
-          SIDERAL RADAR — INPE CAPPI multinível | BIN + PNG.
+          SIDERAL RADAR — INPE CAPPI multinível | BIN + PNG + mapas.
 
           Inclui Z em cada altitude CAPPI disponível (2–16 km), COMPOSTA/CREF, ET, VIL parcial, VILD, RR estimada, MESH e POSH.
-          MESH/POSH seguem SHI de Witt et al. (1998), com níveis térmicos assumidos em 4 km (0 °C) e 7 km (-20 °C), pois este CAPPI não fornece perfil térmico. POSH é arredondado a 10%.
-          POSH mantém a calibração original de referência e requer validação regional no Brasil; os níveis térmicos assumidos não equivalem a uma sondagem/modelo.
-          PNG: valores zero e células sem dados são transparentes; BIN preserva os valores numéricos originais.
-          Py-ART fornece a paleta NWSRef para refletividade; o NetCDF CAPPI já é uma grade cartesiana e é lido com xarray.
+          `*_mapa.png`: imagem cartográfica 1400x815 (fundo escuro, municípios IBGE, estados, países, radares vizinhos, escala no topo).
+          Os demais PNG continuam transparentes para sobreposição; BIN preserva os valores numéricos.
 
           Limitações:
-          - ET usa limiar 18 dBZ e resolução vertical de 1 km.
-          - VIL integra somente os níveis CAPPI disponíveis (normalmente 2–16 km), sem camada abaixo de 2 km.
-          - VILD é VIL parcial dividido pelo echo top.
-          - RR usa Marshall–Palmer no CAPPI mais próximo de 3 km; não representa chuva de superfície calibrada.
-          - MESH/POSH usam SHI de Witt et al. (1998), com H0=4 km e H-20=7 km assumidos. A ausência de perfil térmico e a calibração POSH de referência exigem validação regional antes de uso operacional.
+          - ET: limiar 18 dBZ, interpolado entre níveis de 1 km; sem dado acima do topo, fica no nível (limite inferior).
+          - VIL: integra só os níveis CAPPI (normalmente 2–16 km), com Z limitado a 56 dBZ. VILD = VIL parcial / ET.
+          - RR: Z-R no nível CAPPI mais baixo com dado em cada pixel, Z limitado a 53 dBZ; Marshall–Palmer, e Rosenfeld tropical em Natal, Maceió e Salvador. Não é chuva de superfície calibrada.
+          - MESH/POSH: Witt et al. (1998). Sem isotermas informadas por radar, 0 °C = 4 km e -20 °C = 7 km são assumidos. POSH requer calibração regional.
           - W, ZDR, CC, KDP, PHIDP, HID, HHC e D0 não são inventados sem momentos/sinais apropriados.
           EOF
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release delete "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "SIDERAL RADAR | Py-ART CAPPI | BIN + PNG" --notes-file "$notes" --prerelease
+          else
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "SIDERAL RADAR | Py-ART CAPPI | BIN + PNG" --notes-file "$notes" --prerelease --target main
           fi
-          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "SIDERAL RADAR | Py-ART CAPPI | BIN + PNG" --notes-file "$notes" --prerelease --target main
           mapfile -t assets < <(find "$RUNNER_TEMP/radar-products" -maxdepth 1 -type f \( -name '*.bin' -o -name '*.png' \) -print | sort)
-          # Upload one file at a time with pacing and retry to avoid GitHub secondary limits.
+          # Sobe os novos antes de apagar os antigos: a release nunca fica vazia.
           for asset in "${assets[@]}"; do
             uploaded=false
             for attempt in 1 2 3 4 5; do
@@ -122,6 +165,12 @@ jobs:
             [[ "$uploaded" == true ]] || { echo "Falha definitiva no upload: $asset" >&2; exit 1; }
             sleep 1
           done
+          declare -A current=()
+          for asset in "${assets[@]}"; do current["$(basename "$asset")"]=1; done
+          while IFS= read -r old; do
+            [[ -n "${current[$old]:-}" ]] && continue
+            gh release delete-asset "$RELEASE_TAG" "$old" --repo "$GITHUB_REPOSITORY" --yes || true
+          done < <(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
       - name: Publish raw BIN + PNG branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -134,13 +183,11 @@ jobs:
           cp "$RUNNER_TEMP/radar-products/"*.png "$RUNNER_TEMP/radar-products-public/assets/"
           git -C "$RUNNER_TEMP/radar-products-public" init
           git -C "$RUNNER_TEMP/radar-products-public" config user.name "github-actions[bot]"
-          git -C "$RUNNER_TEMP/radar-products-public" config user.email "41898282+users.noreply.github.com"
+          git -C "$RUNNER_TEMP/radar-products-public" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$RUNNER_TEMP/radar-products-public" add -A
           git -C "$RUNNER_TEMP/radar-products-public" commit -m "Publish Sideral radar CAPPI products"
           git -C "$RUNNER_TEMP/radar-products-public" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git -C "$RUNNER_TEMP/radar-products-public" push --force origin "HEAD:refs/heads/$DATA_BRANCH"
       - name: Summary
         run: |
-          echo "BIN + PNG gerados: $RADAR_OUTPUT_COUNT"
-          echo "Solicitados: chapeco, macae, santatereza, saofrancisco, maceio, natal, petrolina, salvador, cangucu"
           echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/sideral-data-radar-products-latest" >> "$GITHUB_STEP_SUMMARY"

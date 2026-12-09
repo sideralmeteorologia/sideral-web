@@ -21,6 +21,18 @@ MAGIC = b"SRGRID01"
 HEADER = struct.Struct("<8sHHIIff16s16s16s8s8sfdddd8s")  # 136 bytes
 ET_THRESHOLD_DBZ = 18.0
 MP_A, MP_B = 200.0, 1.6
+# Z-R por regime: Marshall-Palmer (estratiforme/continental) e Rosenfeld et al.
+# (1993) para chuva tropical quente-marítima no litoral do Nordeste.
+ZR_BY_RADAR = {"natal": (250.0, 1.2), "maceio": (250.0, 1.2), "salvador": (250.0, 1.2)}
+RR_MIN_DBZ = 10.0   # abaixo disso a taxa é registrada como 0
+RR_MAX_DBZ = 53.0   # teto de granizo do PPS/NEXRAD (Fulton et al. 1998)
+VIL_MAX_DBZ = 56.0  # teto de granizo do VIL (Greene & Clark 1972; NEXRAD)
+# Isotermas de 0 °C e -20 °C (km) usadas no MESH/POSH quando não há valor do
+# modelo para o radar. Podem ser sobrescritas com --isotherms ou RADAR_ISOTHERMS.
+DEFAULT_ISOTHERMS_KM = (4.0, 7.0)
+DBZ_PRODUCTS = ("CREF", "COMPOSTA")
+# Produtos que também ganham o PNG cartográfico (<radar>_<produto>_<ts>_mapa.png).
+MAP_PRODUCTS = ("COMPOSTA", "Z_02KM", "Z_03KM", "VIL", "ET", "MESH", "POSH", "RR")
 
 
 def get_bytes(url: str) -> bytes:
@@ -116,9 +128,18 @@ def load_cappi15l(payload: bytes):
             lat, lon = _coord(ds, ("lat", "latitude")), _coord(ds, ("lon", "longitude"))
             levels = _coord(ds, ("sfc", "altitude", "height"))
             units = str(ds["sfc"].attrs.get("units", "")).lower()
-            if levels.size != data.shape[0]:
+            levels_assumed = False
+            if levels.size != data.shape[0] or (
+                not units and np.allclose(levels, np.arange(levels.size))
+            ):
+                # Coordenada ausente ou só um índice 0..n-1: o cappi15l do INPE
+                # documenta níveis de 2 a 16 km a cada 1 km. Sem isso, um índice
+                # seria lido como km e todos os níveis cairiam 2 km.
+                print(f"AVISO: coordenada sfc sem altitude ({levels.tolist()} units={units!r}); "
+                      "assumindo 2 km + 1 km por nível.", flush=True)
                 levels = np.arange(2000, 2000 + 1000 * data.shape[0], 1000, dtype=float)
-            if "km" in units or (np.nanmax(levels) <= 100 and np.nanmin(levels) >= 0):
+                levels_assumed = True
+            elif "km" in units or (np.nanmax(levels) <= 100 and np.nanmin(levels) >= 0):
                 levels = levels * 1000
             if np.nanmax(levels) < 1000:
                 raise ValueError(f"Unidade de altitude não reconhecida: {levels}")
@@ -127,13 +148,16 @@ def load_cappi15l(payload: bytes):
             if data.shape != (len(levels), len(lat), len(lon)):
                 raise ValueError(f"Dimensões incompatíveis: dbz={data.shape}, lat={lat.shape}, lon={lon.shape}")
             source = {"variable": "dbz", "units": ds["dbz"].attrs.get("units", "dBZ"),
-                      "fillValuesSanitized": True, "dimensions": list(ds["dbz"].dims)}
+                      "fillValuesSanitized": True, "dimensions": list(ds["dbz"].dims),
+                      "levelUnits": units, "levelsAssumed": levels_assumed,
+                      "latAscending": bool(lat[-1] > lat[0])}
     if len(levels) < 2:
         raise ValueError("CAPPI multinível precisa de pelo menos dois níveis.")
     return data, levels, lat, lon, source
 
 
-def calculate_products(dbz: np.ndarray, levels_m: np.ndarray):
+def calculate_products(dbz: np.ndarray, levels_m: np.ndarray, radar: str = "",
+                       isotherms_km: tuple[float, float] | None = None):
     valid = np.isfinite(dbz) & (dbz != NODATA) & (dbz > -90) & (dbz <= 100)
     products = {}
     for i, altitude in enumerate(levels_m):
@@ -153,11 +177,24 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray):
     has_echo = np.any(echo, axis=0)
     et = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
     if np.any(has_echo):
-        heights = np.broadcast_to(levels_m[:, None, None] / 1000, dbz.shape)
-        et[has_echo] = np.max(np.where(echo, heights, -np.inf), axis=0)[has_echo]
+        # Nível mais alto com eco >= limiar e, quando o nível de cima tem dado
+        # abaixo do limiar, interpolação linear em dBZ até o limiar
+        # (Lakshmanan et al. 2013). Sem dado acima, fica no nível (limite inferior).
+        n = len(levels_m)
+        top = np.where(echo, np.arange(n)[:, None, None], -1).max(axis=0)
+        rows, cols = np.nonzero(has_echo)
+        k = top[rows, cols]
+        k1 = np.minimum(k + 1, n - 1)
+        h_k = levels_m[k] / 1000.0
+        z_k = dbz[k, rows, cols].astype(float)
+        z_1 = dbz[k1, rows, cols].astype(float)
+        interp = (k + 1 < n) & valid[k1, rows, cols] & (z_1 < ET_THRESHOLD_DBZ)
+        frac = np.zeros_like(h_k)
+        frac[interp] = (z_k[interp] - ET_THRESHOLD_DBZ) / (z_k[interp] - z_1[interp])
+        et[rows, cols] = (h_k + frac * (levels_m[k1] - levels_m[k]) / 1000.0).astype(np.float32)
 
     # Partial VIL over the available 2–16 km CAPPI levels only.
-    zlin = np.power(10.0, np.clip(dbz.astype(float), -20, 80) / 10.0)
+    zlin = np.power(10.0, np.clip(dbz.astype(float), -20, VIL_MAX_DBZ) / 10.0)
     lwc = 3.44e-6 * np.power(zlin, 4.0 / 7.0)  # kg m-3
     lwc[~valid] = np.nan
     vil = np.zeros(dbz.shape[1:], dtype=float)
@@ -172,19 +209,25 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray):
     vild_ok = covered & has_echo & (et > 0)
     vild[vild_ok] = vil[vild_ok] / et[vild_ok]
 
-    # Marshall–Palmer Z-R estimate from the CAPPI level closest to 3 km.
-    rr_i = int(np.argmin(np.abs(levels_m - 3000)))
-    rr_ok = valid[rr_i]
-    z3 = np.power(10.0, np.clip(dbz[rr_i].astype(float), -20, 80) / 10.0)
+    # Z-R no nível CAPPI mais baixo com dado em cada pixel (abaixo da banda
+    # brilhante na maior parte do ano), com teto de granizo em 53 dBZ.
+    zr_a, zr_b = ZR_BY_RADAR.get(radar.lower(), (MP_A, MP_B))
+    lowest = np.argmax(valid, axis=0)
+    z_low = np.take_along_axis(dbz.astype(float), lowest[None], axis=0)[0]
     rr = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
-    rr[rr_ok] = np.power(z3[rr_ok] / MP_A, 1.0 / MP_B).astype(np.float32)
+    rr[any_data] = 0.0
+    rain = any_data & (z_low >= RR_MIN_DBZ)
+    z_lin = np.power(10.0, np.minimum(z_low[rain], RR_MAX_DBZ) / 10.0)
+    rr[rain] = np.power(z_lin / zr_a, 1.0 / zr_b).astype(np.float32)
 
     # Witt et al. (1998) hail algorithm: vertical hail kinetic-energy flux,
     # temperature weighting, SHI, MESH and POSH. CAPPI has no temperature
     # profile, so the 0 C and -20 C heights are explicit environmental
     # assumptions, not observed/model-derived isotherms.
-    freezing_level_km = 4.0
-    minus20_level_km = 7.0
+    freezing_level_km, minus20_level_km = isotherms_km or DEFAULT_ISOTHERMS_KM
+    if not minus20_level_km > freezing_level_km > 0:
+        raise ValueError(f"Isotermas inválidas: 0 °C={freezing_level_km} km, -20 °C={minus20_level_km} km")
+    isotherms_assumed = isotherms_km is None
     z_km = levels_m.astype(float) / 1000.0
     temp_weight = np.clip(
         (z_km - freezing_level_km) / (minus20_level_km - freezing_level_km),
@@ -232,22 +275,22 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray):
         "MESH": (mesh, "mm", "ESTIMATED", -1.0,
                  {"method": "Witt et al. (1998): MESH=2.54*sqrt(SHI), SHI from vertically integrated hail kinetic-energy flux",
                   "freezingLevelAssumedKm": freezing_level_km, "minus20LevelAssumedKm": minus20_level_km,
-                  "environmentalIsothermsAssumed": True}),
+                  "environmentalIsothermsAssumed": isotherms_assumed}),
         "POSH": (posh, "%", "ESTIMATED", -1.0,
                  {"method": "Witt et al. (1998): POSH=29*ln(SHI/WT)+50, WT=max(57.5*H0-121,20)",
                   "freezingLevelAssumedKm": freezing_level_km, "minus20LevelAssumedKm": minus20_level_km,
-                  "environmentalIsothermsAssumed": True, "regionalCalibrationRequired": True}),
+                  "environmentalIsothermsAssumed": isotherms_assumed, "regionalCalibrationRequired": True}),
         "ET": (et, "km", "ESTIMATED", -1.0,
-               {"method": "highest CAPPI level >= threshold", "thresholdDbz": ET_THRESHOLD_DBZ,
-                "verticalResolutionKm": 1.0}),
+               {"method": "highest CAPPI level >= threshold, linearly interpolated to the threshold",
+                "thresholdDbz": ET_THRESHOLD_DBZ, "verticalResolutionKm": 1.0}),
         "VIL": (vil, "kg/m2", "ESTIMATED", -1.0,
-                {"method": "partial trapezoidal integration 3.44e-6 * Z^(4/7)",
+                {"method": f"partial trapezoidal integration 3.44e-6 * Z^(4/7), Z capped at {VIL_MAX_DBZ:.0f} dBZ",
                  "coverage": f"{levels_m[0]/1000:.1f}-{levels_m[-1]/1000:.1f} km"}),
         "VILD": (vild, "g/m3", "ESTIMATED", -1.0,
                  {"method": "partial VIL divided by echo-top height"}),
-        "RR": (rr, "mm/h", "ESTIMATED", float(levels_m[rr_i]),
-               {"method": "Marshall-Palmer Z-R", "A": MP_A, "B": MP_B,
-                "inputAltitudeKm": round(float(levels_m[rr_i])/1000, 2),
+        "RR": (rr, "mm/h", "ESTIMATED", -1.0,
+               {"method": f"Z-R Z={zr_a:g}R^{zr_b:g} on lowest available CAPPI level, Z capped at {RR_MAX_DBZ:.0f} dBZ",
+                "A": zr_a, "B": zr_b, "minDbz": RR_MIN_DBZ, "maxDbz": RR_MAX_DBZ,
                 "notSurfaceGaugeCalibrated": True}),
     })
     return products
@@ -264,6 +307,7 @@ def encode_bin(grid, timestamp, radar, product, unit, status, altitude_m, lat, l
         timestamp.encode().ljust(16, b"\0"),
         radar.upper().encode()[:16].ljust(16, b"\0"),
         product.upper().encode()[:16].ljust(16, b"\0"),
+        # Campo de 8 bytes: "ESTIMATED" é gravado como "ESTIMATE" (documentado no README).
         unit.encode()[:8].ljust(8, b"\0"), status.encode()[:8].ljust(8, b"\0"),
         float(altitude_m), float(np.min(lat)), float(np.max(lat)),
         float(np.min(lon)), float(np.max(lon)), b"\0" * 8,
@@ -294,10 +338,13 @@ def _cmap(product):
 
 def render_png(grid, lat, lon, radar, product, timestamp, unit, status, method, path):
     # Zero is intentionally transparent in the PNG (BIN remains unchanged).
-    masked = np.ma.masked_where((grid == NODATA) | (grid == 0) | ~np.isfinite(grid), grid)
+    is_dbz = product.startswith("Z_") or product in DBZ_PRODUCTS
+    # Zero é transparente nos produtos derivados; em dBZ, 0 é um valor válido.
+    hide_zero = (grid == 0) & (not is_dbz)
+    masked = np.ma.masked_where((grid == NODATA) | hide_zero | ~np.isfinite(grid), grid)
     cmap = plt.get_cmap(_cmap(product)).copy()
     cmap.set_bad((0.0, 0.0, 0.0, 0.0))
-    if product.startswith("Z_") or product == "CREF":
+    if is_dbz:
         vmin, vmax = -10, 70
     elif product == "ET":
         vmin, vmax = 0, 16
@@ -305,6 +352,8 @@ def render_png(grid, lat, lon, radar, product, timestamp, unit, status, method, 
         vmin, vmax = 0, 60
     elif product == "VILD":
         vmin, vmax = 0, 10
+    elif product == "MESH":
+        vmin, vmax = 0, 75
     else:
         vmin, vmax = 0, 100
     fig, ax = plt.subplots(figsize=(12, 8), constrained_layout=True)
@@ -341,12 +390,34 @@ def render_png(grid, lat, lon, radar, product, timestamp, unit, status, method, 
     plt.close(fig)
 
 
-def process_one(radar, output):
+def _site_from_item(item, lat, lon):
+    """Coordenada do radar: propriedades do item STAC; senão, o centro da grade."""
+    props = item.get("properties", {})
+    for la, lo in (("radar:latitude", "radar:longitude"), ("latitude", "longitude"),
+                   ("lat", "lon"), ("site_lat", "site_lon")):
+        try:
+            return float(props[la]), float(props[lo]), "stac"
+        except (KeyError, TypeError, ValueError):
+            continue
+    return float((np.min(lat) + np.max(lat)) / 2), float((np.min(lon) + np.max(lon)) / 2), "grid_center"
+
+
+def parse_isotherms(text: str) -> dict[str, tuple[float, float]]:
+    """'chapeco=4.2:7.3,natal=4.8:8.3' -> {'chapeco': (4.2, 7.3), ...}."""
+    out = {}
+    for part in filter(None, (x.strip() for x in (text or "").split(","))):
+        name, _, values = part.partition("=")
+        h0, _, h20 = values.partition(":")
+        out[name.strip().lower()] = (float(h0), float(h20))
+    return out
+
+
+def process_one(radar, output, isotherms_km=None):
     item = latest_multilevel_item(radar)
     timestamp = item_time(item).strftime("%Y%m%d%H%M")
     asset = item["assets"]["cappi15l"]
     dbz, levels, lat, lon, source = load_cappi15l(get_bytes(asset["href"]))
-    products = calculate_products(dbz, levels)
+    products = calculate_products(dbz, levels, radar=radar, isotherms_km=isotherms_km)
     output.mkdir(parents=True, exist_ok=True)
     files = []
     for product, (grid, unit, status, altitude, method) in products.items():
@@ -361,32 +432,77 @@ def process_one(radar, output):
         print(f"PRODUCT {radar} {product} {status} unit={unit} n={valid.size} "
               f"min={valid.min() if valid.size else 'NA'} max={valid.max() if valid.size else 'NA'}")
         files += [str(bin_path), str(png_path)]
-    return {"radar": radar, "item": item.get("id"), "timestampUtc": timestamp,
-            "sourceAsset": asset["href"], "source": source, "levelsM": levels.tolist(), "products": list(products),
-            "files": files, "pyartVersion": getattr(pyart, "__version__", "unknown")}
+    site_lat, site_lon, site_source = _site_from_item(item, lat, lon)
+    layers = {name: products[name] for name in MAP_PRODUCTS if name in products}
+    summary = {"radar": radar, "item": item.get("id"), "timestampUtc": timestamp,
+               "sourceAsset": asset["href"], "source": source, "levelsM": levels.tolist(),
+               "products": list(products), "files": files,
+               "site": {"lat": site_lat, "lon": site_lon, "source": site_source},
+               "isothermsKm": list(isotherms_km or DEFAULT_ISOTHERMS_KM),
+               "isothermsAssumed": isotherms_km is None,
+               "pyartVersion": getattr(pyart, "__version__", "unknown")}
+    return summary, {"radar": radar, "timestamp": timestamp, "lat": lat, "lon": lon,
+                     "site": (site_lat, site_lon), "layers": layers}
+
+
+def render_maps(radar_data, output):
+    """PNG cartográfico por radar e produto, com os radares vizinhos na mesma vista."""
+    from radar_map import render_radar_map
+    files = []
+    sites = [{"name": d["radar"], "lat": d["site"][0], "lon": d["site"][1]} for d in radar_data]
+    for main in radar_data:
+        for product, (grid, unit, status, _alt, method) in main["layers"].items():
+            neighbours = [
+                {"grid": other["layers"][product][0], "lat": other["lat"], "lon": other["lon"]}
+                for other in radar_data
+                if other is not main and product in other["layers"]
+            ]
+            path = output / f"{main['radar']}_{product.lower()}_{main['timestamp']}_mapa.png"
+            render_radar_map(path, grid, main["lat"], main["lon"], product=product, unit=unit,
+                             radar=main["radar"], timestamp=main["timestamp"], site=main["site"],
+                             status=status, method=method, neighbours=neighbours, sites=sites)
+            files.append(str(path))
+    return files
 
 
 def main():
+    import os
     parser = argparse.ArgumentParser()
     parser.add_argument("--radars", default="chapeco,macae,santatereza,saofrancisco,maceio,natal,petrolina,salvador,cangucu", help="Nomes separados por vírgula.")
     parser.add_argument("--output-dir", type=Path, default=Path("output"))
+    parser.add_argument("--isotherms", default=os.environ.get("RADAR_ISOTHERMS", ""),
+                        help="Isotermas por radar para MESH/POSH: 'chapeco=4.2:7.3,natal=4.8:8.3' (km).")
+    parser.add_argument("--summary-json", type=Path, help="Grava o resumo do lote neste arquivo.")
+    parser.add_argument("--no-maps", action="store_true", help="Não gera os PNG cartográficos.")
     args = parser.parse_args()
     radars = [x.strip().lower() for x in args.radars.split(",") if x.strip()]
     if not radars:
         raise SystemExit("Nenhum radar informado.")
-    results, errors = [], []
+    isotherms = parse_isotherms(args.isotherms)
+    results, errors, radar_data = [], [], []
     for radar in radars:
         try:
             print(f"\n=== PROCESSANDO RADAR {radar.upper()} ===", flush=True)
-            results.append(process_one(radar, args.output_dir))
+            summary, data = process_one(radar, args.output_dir, isotherms.get(radar))
+            results.append(summary)
+            radar_data.append(data)
         except Exception as exc:
             errors.append({"radar": radar, "error": f"{type(exc).__name__}: {exc}"})
             print(f"RADAR_FAILED {radar} {type(exc).__name__}: {exc}", flush=True)
-    total_files = sum(len(x["files"]) for x in results)
+    map_files = []
+    if radar_data and not args.no_maps:
+        try:
+            map_files = render_maps(radar_data, args.output_dir)
+        except Exception as exc:  # o mapa não pode derrubar os produtos numéricos
+            errors.append({"radar": "*", "error": f"mapas: {type(exc).__name__}: {exc}"})
+            print(f"MAPS_FAILED {type(exc).__name__}: {exc}", flush=True)
+    total_files = sum(len(x["files"]) for x in results) + len(map_files)
     summary = {"collection": COLLECTION, "requestedRadars": radars,
                "successfulRadars": [x["radar"] for x in results],
-               "failedRadars": errors, "results": results, "files": total_files}
+               "failedRadars": errors, "results": results, "mapFiles": map_files, "files": total_files}
     print("RADAR_BATCH_SUMMARY=" + json.dumps(summary, ensure_ascii=False), flush=True)
+    if args.summary_json:
+        args.summary_json.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     if not results:
         raise SystemExit("Nenhum radar foi processado; nada será publicado.")
     return 0
