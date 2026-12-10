@@ -2,7 +2,7 @@
 """Derive experimental Doppler diagnostics from the Sideral PPI-V image grid.
 
 IMPORTANT: input values are digitized from a rendered CPTEC PNG. The source
-legend has no physical unit and the samples are not native radar gates.
+legend is in m/s (CPTEC PPI-V, first elevation); the samples are not native radar gates.
 Outputs are therefore image-derived experimental diagnostics, never m/s.
 """
 from __future__ import annotations
@@ -79,9 +79,9 @@ def derive(vr: np.ndarray, meta: dict):
     nrot = np.clip(np.abs(shear) / scale, 0, 1) if scale > 0 else np.full_like(shear, np.nan)
     return {
         "NROT": (nrot, "1", "abs azimuthal shear / scene p99; scan-relative, not WSR-88D NROT"),
-        "SHEAR": (shear, "legend-unit/km", "azimuthal derivative of image-derived radial-velocity values"),
-        "DIVERGENCIA": (divergence, "legend-unit/km", "radial divergence proxy dVr/dr + Vr/r; not full 2-D divergence"),
-        "VROT": (vrot, "legend-unit", "half velocity difference across azimuthal neighbours; no dealiasing"),
+        "SHEAR": (shear, "m/s/km", "azimuthal derivative of image-derived radial-velocity values"),
+        "DIVERGENCIA": (divergence, "m/s/km", "radial divergence proxy dVr/dr + Vr/r; not full 2-D divergence"),
+        "VROT": (vrot, "m/s", "half velocity difference across azimuthal neighbours; no dealiasing"),
     }
 
 
@@ -126,7 +126,7 @@ def render(path: Path, grid: np.ndarray, product: str, unit: str, meta: dict):
     ax.set_theta_direction(-1)
     ax.set_title(f"SIDERAL | {meta['station']} | {product}\n{meta['timestamp']} UTC | ESTIMATIVA DE IMAGEM")
     fig.colorbar(mesh, ax=ax, pad=.1, label=unit)
-    fig.text(.5, .015, "PPI-V digitalizado; unidade da legenda não informada; não são gates nativos",
+    fig.text(.5, .015, "PPI-V da 1ª elevação digitalizado (m/s); amostras da imagem, não gates nativos; sem dealiasing",
              ha="center", fontsize=8)
     fig.savefig(path, dpi=130, bbox_inches="tight")
     plt.close(fig)

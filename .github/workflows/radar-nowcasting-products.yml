@@ -9,6 +9,8 @@ on:
     paths:
       - "radar-nowcasting/process_cappi_products.py"
       - "radar-nowcasting/radar_map.py"
+      - "radar-nowcasting/isotherms.py"
+      - "radar-nowcasting/gauges.py"
       - "radar-nowcasting/data/boundaries.npz"
       - "radar-nowcasting/tests/test_cappi_products.py"
       - "radar-nowcasting/requirements-products.txt"
@@ -84,9 +86,15 @@ jobs:
           minimum = int(os.environ["MIN_RADARS"])
           lines = [f"### Radares: {len(ok)} de {len(summary['requestedRadars'])} processados", ""]
           for r in summary["results"]:
-              iso = "assumidas" if r["isothermsAssumed"] else "informadas"
+              src = r.get("isothermsSource") or {}
+              iso = "assumidas" if r["isothermsAssumed"] else f"{src.get('source', 'informadas')} {src.get('validTime', '')}".strip()
               acc = r.get("accumulation", {})
-              cov = ", ".join(f"{k} {v['timeCoverage']:.0%}" for k, v in acc.items()) or "sem acumulado"
+              cov = ", ".join(
+                  f"{k} {v['timeCoverage']:.0%}"
+                  + (f" (pluviômetros: viés {v['gaugeAdjustment']['bias']}, {v['gaugeAdjustment']['pairs']} pares)"
+                     if v.get("gaugeAdjustment", {}).get("applied")
+                     else f" (sem ajuste: {v.get('gaugeAdjustment', {}).get('reason', 'pluviômetros indisponíveis')})")
+                  for k, v in acc.items()) or "sem acumulado"
               lines.append(f"- {r['radar']}: {r['timestampUtc']} UTC, {len(r['products'])} produtos, "
                            f"isotermas {r['isothermsKm']} km ({iso}), níveis assumidos: {r['source'].get('levelsAssumed')}, "
                            f"cobertura {cov}")
@@ -152,14 +160,20 @@ jobs:
           - ET: limiar 18 dBZ, interpolado entre níveis de 1 km; sem dado acima do topo, fica no nível (limite inferior).
           - VIL: integra só os níveis CAPPI (normalmente 2–16 km), com Z limitado a 56 dBZ. VILD = VIL parcial / ET.
           - RR: Z-R no nível CAPPI mais baixo com dado em cada pixel, Z limitado a 53 dBZ; Marshall–Palmer, e Rosenfeld tropical em Natal, Maceió e Salvador. Não é chuva de superfície calibrada.
-          - MESH/POSH: Witt et al. (1998). Sem isotermas informadas por radar, 0 °C = 4 km e -20 °C = 7 km são assumidos. POSH requer calibração regional.
+          - MESH/POSH/POH: Witt et al. (1998). Isotermas de 0 °C e -20 °C da sondagem ECMWF IFS 0,25° da Sideral no ponto e horário do radar; sem sondagem, 4/7 km assumidos e marcados.
+          - Acumulados: ajustados pelo viés médio dos pluviômetros CEMADEN/ANA/INMET quando há >= 5 pares e a validação cruzada mostra ganho.
           - W, ZDR, CC, KDP, PHIDP, HID, HHC e D0 não são inventados sem momentos/sinais apropriados.
           EOF
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "SIDERAL RADAR | Py-ART CAPPI | BIN + PNG" --notes-file "$notes" --prerelease
-          else
-            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "SIDERAL RADAR | Py-ART CAPPI | BIN + PNG" --notes-file "$notes" --prerelease --target main
-          fi
+          # A API do GitHub às vezes responde 502/503 por alguns minutos: tentar de novo.
+          retry() { local i; for i in 1 2 3 4 5; do "$@" && return 0; echo "Falhou (tentativa $i): $*" >&2; sleep $((i * 20)); done; return 1; }
+          publish_release() {
+            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "SIDERAL RADAR | Py-ART CAPPI | BIN + PNG" --notes-file "$notes" --prerelease
+            else
+              gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "SIDERAL RADAR | Py-ART CAPPI | BIN + PNG" --notes-file "$notes" --prerelease --target main
+            fi
+          }
+          retry publish_release
           # Release: só o conjunto de produtos anterior (limite de uploads do GitHub).
           # Os produtos novos (ET30/ET50/H45/POH/LCR/CHUVA) vão completos para a branch raw.
           mapfile -t assets < <(python -c "import json,sys; print('\n'.join(json.load(open(sys.argv[1]))['releaseFiles']))" "$RUNNER_TEMP/radar-summary.json" | sort)
@@ -183,7 +197,7 @@ jobs:
           while IFS= read -r old; do
             [[ -n "${current[$old]:-}" ]] && continue
             gh release delete-asset "$RELEASE_TAG" "$old" --repo "$GITHUB_REPOSITORY" --yes || true
-          done < <(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          done < <(retry gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
       - name: Publish raw BIN + PNG branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -200,7 +214,11 @@ jobs:
           git -C "$RUNNER_TEMP/radar-products-public" add -A
           git -C "$RUNNER_TEMP/radar-products-public" commit -m "Publish Sideral radar CAPPI products"
           git -C "$RUNNER_TEMP/radar-products-public" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          git -C "$RUNNER_TEMP/radar-products-public" push --force origin "HEAD:refs/heads/$DATA_BRANCH"
+          for i in 1 2 3 4 5; do
+            git -C "$RUNNER_TEMP/radar-products-public" push --force origin "HEAD:refs/heads/$DATA_BRANCH" && break
+            [[ $i == 5 ]] && exit 1
+            sleep $((i * 20))
+          done
       - name: Summary
         run: |
           echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/sideral-data-radar-products-latest" >> "$GITHUB_STEP_SUMMARY"
