@@ -84,7 +84,18 @@ Produtos gerados:
 
 Esses nove produtos vão para a branch raw `sideral-data-radar-products-latest`. A release continua com o conjunto anterior para não ultrapassar o limite de uploads do GitHub.
 
+Controle de qualidade (`quality_control`), aplicado a cada scan antes de qualquer produto, inclusive nos scans do acumulado. O `cappi15l` do INPE chega sem filtro de ruído:
+- Interferência: azimutes de 1° em que o eco cobre ≥15% do raio e pelo menos 12 pontos percentuais (e 3×) acima dos azimutes vizinhos são removidos em todos os níveis, junto com o azimute de cada lado. São os traços retos que saem do radar (Salvador, Maceió, Macaé).
+- Speckle: em cada nível, pixel com dado e menos de 8 vizinhos com dado na janela 5×5 é removido.
+- Granizo: `H45` e `ET50` exigem eco ≥ 30 dBZ abaixo de 7,3 km na mesma coluna; núcleo forte só em altura é tratado como ruído. `POH` herda essa regra.
+- Chuva: taxa 0 abaixo de 15 dBZ, para ar claro e eco fraco não virarem chuva acumulada.
+- Idade: scan com mais de 90 min (`RADAR_MAX_AGE_MIN`) não é publicado como atual; o radar aparece como falha no resumo.
+
+As estatísticas do filtro saem no resumo do lote (`source.qualityControl`).
+
 Limite da fonte: o INPE publica só CAPPI (`cappi15l`, 15 níveis, e `cappi3km`), na mesma grade cartesiana de 500×500 pontos a 1 km. Não há varreduras PPI, ângulos de elevação nem momentos Doppler/dual-pol. Por isso não existe super-resolução, velocidade, largura espectral, ZDR, CC, KDP ou classificação de hidrometeoros a partir dessa fonte.
+
+Modo polar dos mapas (padrão; `polar=False` desliga): mesma ideia do shader `RADAR_VALUE_FS` do site. Cada pixel recebe, por amostragem NEAREST, o valor da grade no centro da sua célula polar de 0,5° × 1 km em volta do radar, com o visual "blocado" de setores radiais do NEXRAD. É só desenho: a fonte continua sendo o CAPPI cartesiano de 1 km, e o rodapé diz "Polar 0,5° · reamostrado do CAPPI 1 km". Não é rotulado como Super-Resolution, que no NEXRAD é um dado medido a 0,5° × 250 m. O gate fica em 1 km (o espaçamento da fonte); `POLAR_GATE_KM` muda isso.
 
 Nos mapas, produto derivado com dado e valor 0 (sem chuva, granizo ou eco) aparece em cinza, mostrando a cobertura do radar; valores acima de 0 usam a escala de cores. Nos diagnósticos Doppler, o 0 é cinza e as cores crescem com o módulo.
 
