@@ -55,6 +55,12 @@ jobs:
           set -euo pipefail
           python -m pip install --upgrade pip
           python -m pip install -r radar-nowcasting/requirements-products.txt
+      - name: Restore CAPPI history cache (acumulados 1 h / 24 h)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/sideral-cappi
+          key: sideral-cappi-${{ github.run_id }}
+          restore-keys: sideral-cappi-
       - name: Syntax and scientific tests
         working-directory: radar-nowcasting
         run: |
@@ -68,7 +74,8 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/radar-products"
           python radar-nowcasting/process_cappi_products.py --radars "$RADARS_INPUT" \
-            --output-dir "$out" --summary-json "$RUNNER_TEMP/radar-summary.json"
+            --output-dir "$out" --summary-json "$RUNNER_TEMP/radar-summary.json" \
+            --cache-dir "$HOME/.cache/sideral-cappi"
           python - <<'PY'
           import json, os, sys
           from pathlib import Path
@@ -78,8 +85,11 @@ jobs:
           lines = [f"### Radares: {len(ok)} de {len(summary['requestedRadars'])} processados", ""]
           for r in summary["results"]:
               iso = "assumidas" if r["isothermsAssumed"] else "informadas"
+              acc = r.get("accumulation", {})
+              cov = ", ".join(f"{k} {v['timeCoverage']:.0%}" for k, v in acc.items()) or "sem acumulado"
               lines.append(f"- {r['radar']}: {r['timestampUtc']} UTC, {len(r['products'])} produtos, "
-                           f"isotermas {r['isothermsKm']} km ({iso}), níveis assumidos: {r['source'].get('levelsAssumed')}")
+                           f"isotermas {r['isothermsKm']} km ({iso}), níveis assumidos: {r['source'].get('levelsAssumed')}, "
+                           f"cobertura {cov}")
           for e in failed:
               lines.append(f"- **FALHOU {e['radar']}**: {e['error']}")
           Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a").write("\n".join(lines) + "\n")
@@ -134,6 +144,7 @@ jobs:
           SIDERAL RADAR — INPE CAPPI multinível | BIN + PNG + mapas.
 
           Inclui Z em cada altitude CAPPI disponível (2–16 km), COMPOSTA/CREF, ET, VIL parcial, VILD, RR estimada, MESH e POSH.
+          ET30, ET50, H45, POH, LCR_BAIXA/MEDIA/ALTA, CHUVA_1H e CHUVA_24H estão na branch raw `sideral-data-radar-products-latest`.
           `*_mapa.png`: imagem cartográfica 1400x815 (fundo escuro, municípios IBGE, estados, países, radares vizinhos, escala no topo).
           Os demais PNG continuam transparentes para sobreposição; BIN preserva os valores numéricos.
 
@@ -149,7 +160,9 @@ jobs:
           else
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "SIDERAL RADAR | Py-ART CAPPI | BIN + PNG" --notes-file "$notes" --prerelease --target main
           fi
-          mapfile -t assets < <(find "$RUNNER_TEMP/radar-products" -maxdepth 1 -type f \( -name '*.bin' -o -name '*.png' \) -print | sort)
+          # Release: só o conjunto de produtos anterior (limite de uploads do GitHub).
+          # Os produtos novos (ET30/ET50/H45/POH/LCR/CHUVA) vão completos para a branch raw.
+          mapfile -t assets < <(python -c "import json,sys; print('\n'.join(json.load(open(sys.argv[1]))['releaseFiles']))" "$RUNNER_TEMP/radar-summary.json" | sort)
           # Sobe os novos antes de apagar os antigos: a release nunca fica vazia.
           for asset in "${assets[@]}"; do
             uploaded=false

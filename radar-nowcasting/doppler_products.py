@@ -14,6 +14,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
 
 PPI_HEADER = struct.Struct("<8sHHIIiBBBB16s16s4sHHff4s")
 OUT_HEADER = struct.Struct("<8sHHIIff16s16s16s8s8s16s")
@@ -98,12 +99,29 @@ def write_product(path: Path, grid: np.ndarray, meta: dict, product: str, unit: 
     path.write_bytes(header + values.tobytes())
 
 
+# Zero (sem sinal) em cinza e contraste crescente com o módulo, como nos
+# visualizadores operacionais: azul/ciano negativo, laranja/vermelho positivo.
+DIVERGING = LinearSegmentedColormap.from_list("sideral_div", [
+    (0.0, "#1b3cff"), (0.25, "#2fb7ff"), (0.45, "#a8b4c0"), (0.5, "#6e6e74"),
+    (0.55, "#c0b0a8"), (0.75, "#ff9a1f"), (1.0, "#e0141b")], N=512)
+SEQUENTIAL = LinearSegmentedColormap.from_list("sideral_seq", [
+    (0.0, "#6e6e74"), (0.3, "#f2e51b"), (0.6, "#ff6a00"), (1.0, "#d8141b")], N=512)
+
+
 def render(path: Path, grid: np.ndarray, product: str, unit: str, meta: dict):
     fig, ax = plt.subplots(figsize=(9, 8), subplot_kw={"projection": "polar"})
     theta = np.linspace(0, 2*np.pi, grid.shape[0], endpoint=False)
     r = (np.arange(grid.shape[1]) + .5) * meta["gateSpacingKm"]
     masked = np.ma.masked_invalid(grid)
-    mesh = ax.pcolormesh(theta, r, masked.T, shading="auto", cmap="turbo")
+    finite = np.abs(grid[np.isfinite(grid)])
+    span = float(np.percentile(finite, 99)) if finite.size else 1.0
+    span = span if span > 0 else 1.0
+    if product == "NROT":
+        kwargs = {"cmap": SEQUENTIAL, "vmin": 0.0, "vmax": max(span, 1.0)}
+    else:
+        kwargs = {"cmap": DIVERGING, "vmin": -span, "vmax": span}
+    ax.set_facecolor("#111114")
+    mesh = ax.pcolormesh(theta, r, masked.T, shading="auto", **kwargs)
     ax.set_theta_zero_location("N")
     ax.set_theta_direction(-1)
     ax.set_title(f"SIDERAL | {meta['station']} | {product}\n{meta['timestamp']} UTC | ESTIMATIVA DE IMAGEM")

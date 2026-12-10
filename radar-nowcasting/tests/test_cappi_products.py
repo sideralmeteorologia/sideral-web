@@ -172,3 +172,92 @@ def test_map_png_is_opaque_and_full_size(tmp_path):
         rgba = np.asarray(image.convert("RGBA"))
     assert rgba[..., 3].min() == 255
     assert rgba[300:500, 500:900, :3].max() > 200   # eco desenhado
+
+
+# --- variáveis novas -------------------------------------------------------
+
+def test_higher_thresholds_echo_tops_and_h45():
+    dbz, levels = _column([55, 50, 40, 20], [2, 3, 4, 5])
+    p = calculate_products(dbz, levels)
+    assert abs(p["ET30"][0][0, 0] - 4.5) < 1e-5          # 40 em 4 km, 20 em 5 km -> 30 em 4,5
+    assert abs(p["H45"][0][0, 0] - 3.5) < 1e-5           # 50 em 3 km, 40 em 4 km -> 45 em 3,5
+    assert p["ET50"][0][0, 0] == 3                        # 50 exato em 3 km, nível de cima 40
+    weak = calculate_products(*_column([30, 20, 10, 5], [2, 3, 4, 5]))
+    assert weak["H45"][0][0, 0] == 0 and weak["ET50"][0][0, 0] == 0
+
+
+def test_poh_follows_wsr88d_table():
+    from process_cappi_products import poh_from_delta_h
+    assert list(poh_from_delta_h(np.array([1.0, 1.625, 2.925, 5.5, 8.0]))) == [0, 0, 50, 100, 100]
+    levels_km = list(range(2, 17))
+    values = [55.0 if h <= 7 else 30.0 for h in levels_km]   # H45 ~7,5 km
+    dbz, levels = _column(values, levels_km)
+    p = calculate_products(dbz, levels)                       # H0 = 4 km -> dH ~3,5 km
+    assert p["POH"][0][0, 0] == 60
+    assert p["POH"][4]["environmentalIsothermsAssumed"] is True
+
+
+def test_layer_composite_reflectivity():
+    levels_km = list(range(2, 17))
+    values = [10.0] * 15
+    values[levels_km.index(5)] = 42.0
+    values[levels_km.index(9)] = 33.0
+    values[levels_km.index(12)] = 25.0
+    p = calculate_products(*_column(values, levels_km))
+    assert p["LCR_BAIXA"][0][0, 0] == 42 and p["LCR_MEDIA"][0][0, 0] == 33 and p["LCR_ALTA"][0][0, 0] == 25
+
+
+def test_accumulation_intervals_cap_gaps():
+    from datetime import datetime, timedelta, timezone
+    from process_cappi_products import accumulation_intervals
+    end = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+    times = [end - timedelta(minutes=m) for m in (70, 60, 50, 40, 10, 0)]
+    w = accumulation_intervals(times, end, 60, max_gap_min=15)
+    # 70: fora; 60: só a borda; 50, 40: 10 min; 10: lacuna de 30 -> 15; 0: 10 min
+    assert w == [0.0, 0.0, 10.0, 10.0, 15.0, 10.0]
+
+
+def test_rain_accumulation_integrates_rate_over_time(tmp_path, monkeypatch):
+    import xarray as xr
+    from datetime import datetime, timedelta, timezone
+    import process_cappi_products as P
+    lat, lon = np.array([-27.0, -26.99]), np.array([-52.6, -52.59])
+    end = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+    items = []
+    for m in range(0, 70, 10):
+        t = end - timedelta(minutes=m)
+        items.append({"id": f"scan{m}", "properties": {"datetime": t.isoformat()},
+                      "assets": {"cappi15l": {"href": f"https://x/{m}.nc"}}})
+    items.sort(key=P.item_time)
+    data = np.full((1, 15, 2, 2), 35.0, dtype=np.float32)
+    data[:, :, 1, 1] = np.nan
+    ds = xr.Dataset({"dbz": (("time", "sfc", "lat", "lon"), data)},
+                    coords={"sfc": ("sfc", np.arange(2, 17, dtype=float), {"units": "km"}), "lat": lat, "lon": lon})
+    path = tmp_path / "x.nc"
+    ds.to_netcdf(path)
+    payload = path.read_bytes()
+    monkeypatch.setattr(P, "get_bytes", lambda url: payload)
+    acc = P.rain_accumulations("chapeco", items, lat, lon, cache_dir=tmp_path / "cache")
+    rate = (10 ** 3.5 / 200.0) ** (1 / 1.6)
+    one_h = acc["CHUVA_1H"]
+    assert abs(one_h[0][0, 0] - rate) < 1e-3                 # 6 intervalos de 10 min = 1 h
+    assert one_h[0][1, 1] == NODATA
+    assert one_h[4]["timeCoverage"] == 1.0
+    assert acc["CHUVA_24H"][4]["timeCoverage"] < 0.1
+    assert len(list((tmp_path / "cache").iterdir())) == 7     # cache reaproveitável
+
+
+def test_map_draws_zero_in_gray(tmp_path):
+    from PIL import Image
+    from radar_map import render_radar_map
+    lat = np.linspace(-29.3, -24.8, 60)
+    lon = np.linspace(-55.1, -50.1, 60)
+    grid = np.full((60, 60), NODATA, dtype=np.float32)
+    grid[10:50, 10:50] = 0.0
+    grid[25:35, 25:35] = 40.0
+    path = render_radar_map(tmp_path / "chapeco_mesh_mapa.png", grid, lat, lon,
+                            product="MESH", unit="mm", radar="chapeco",
+                            timestamp="202612092312", site=(-27.04, -52.60), status="ESTIMATED")
+    rgb = np.asarray(Image.open(path).convert("RGB")).astype(int)
+    patch = rgb[520:600, 600:800]  # dentro da área zero, longe do núcleo
+    assert 40 < patch.mean() < 160 and np.ptp(patch.mean(axis=(0, 1))) < 40  # cinza, não preto
