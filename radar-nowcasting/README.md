@@ -95,6 +95,8 @@ As estatísticas do filtro saem no resumo do lote (`source.qualityControl`).
 
 Limite da fonte: o INPE publica só CAPPI (`cappi15l`, 15 níveis, e `cappi3km`), na mesma grade cartesiana de 500×500 pontos a 1 km. Não há varreduras PPI, ângulos de elevação nem momentos Doppler/dual-pol. Por isso não existe super-resolução, velocidade, largura espectral, ZDR, CC, KDP ou classificação de hidrometeoros a partir dessa fonte.
 
+Modo polar dos mapas (padrão; `polar=False` desliga): mesma ideia do shader `RADAR_VALUE_FS` do site. Cada pixel recebe, por amostragem NEAREST, o valor da grade no centro da sua célula polar de 0,5° × 1 km em volta do radar, com o visual "blocado" de setores radiais do NEXRAD. É só desenho: a fonte continua sendo o CAPPI cartesiano de 1 km, e o rodapé diz "Polar 0,5° · reamostrado do CAPPI 1 km". Não é rotulado como Super-Resolution, que no NEXRAD é um dado medido a 0,5° × 250 m. O gate fica em 1 km (o espaçamento da fonte); `POLAR_GATE_KM` muda isso.
+
 Nos mapas, produto derivado com dado e valor 0 (sem chuva, granizo ou eco) aparece em cinza, mostrando a cobertura do radar; valores acima de 0 usam a escala de cores. Nos diagnósticos Doppler, o 0 é cinza e as cores crescem com o módulo.
 
 Mapas (`*_mapa.png`, `radar_map.py`): 1400×815, fundo escuro, municípios (IBGE), estados, países e províncias vizinhas (Natural Earth), radares vizinhos na mesma vista, escala horizontal no topo e horário em BRT e UTC. São gerados para COMPOSTA, Z_02KM, Z_03KM, VIL, ET, MESH, POSH e RR. A paleta é própria da Sideral. Os limites ficam em `data/boundaries.npz`, gerado por `scripts/build_radar_boundaries.py`; nada é baixado na hora de renderizar. Os PNG sem `_mapa` continuam transparentes, para sobreposição no site.

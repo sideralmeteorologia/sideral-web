@@ -715,7 +715,8 @@ def render_maps(radar_data, output):
     for main in radar_data:
         for product, (grid, unit, status, _alt, method) in main["layers"].items():
             neighbours = [
-                {"grid": other["layers"][product][0], "lat": other["lat"], "lon": other["lon"]}
+                {"grid": other["layers"][product][0], "lat": other["lat"], "lon": other["lon"],
+                 "site": other["site"]}
                 for other in radar_data
                 if other is not main and product in other["layers"]
             ]

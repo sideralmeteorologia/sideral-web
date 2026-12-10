@@ -130,13 +130,59 @@ def _zero_layer(grid, product):
     return np.ma.masked_where(~zero, np.ones_like(grid)) if zero.any() else None
 
 
-def _draw_grid(ax, lon, lat, grid, product, cmap, norm, z):
-    zero = _zero_layer(grid, product)
+# Modo polar (mesma ideia do shader RADAR_VALUE_FS do site): cada pixel da imagem
+# recebe o valor da grade no centro da sua célula polar de POLAR_AZ_DEG x POLAR_GATE_KM
+# em volta do radar, com amostragem NEAREST, dando o visual "blocado" do NEXRAD.
+# É só desenho: a fonte continua sendo o CAPPI cartesiano de 1 km.
+POLAR_AZ_DEG = 0.5
+POLAR_GATE_KM = 1.0
+POLAR_LABEL = "Polar 0,5° · reamostrado do CAPPI 1 km"
+
+
+def sample_raster(grid, lat, lon, site, extent, shape, polar=True,
+                  az_deg=POLAR_AZ_DEG, gate_km=POLAR_GATE_KM):
+    """Amostra a grade (NEAREST) nos pixels de uma imagem norte-para-cima.
+
+    extent = (oeste, leste, sul, norte); shape = (linhas, colunas).
+    Fora da grade: NaN. Com polar=True, cada pixel usa o centro da célula polar.
+    """
+    grid = np.asarray(grid, dtype=np.float32)
+    lat = np.asarray(lat, dtype=float)
+    lon = np.asarray(lon, dtype=float)
+    west, east, south, north = extent
+    rows, cols = shape
+    py = north - (np.arange(rows) + 0.5) * (north - south) / rows
+    px = west + (np.arange(cols) + 0.5) * (east - west) / cols
+    plon, plat = np.meshgrid(px, py)
+    if polar:
+        lat0, lon0 = site
+        kx = 111.32 * math.cos(math.radians(lat0))
+        dx = (plon - lon0) * kx
+        dy = (plat - lat0) * 111.32
+        r = np.hypot(dx, dy)
+        az = np.degrees(np.arctan2(dx, dy)) % 360.0
+        azq = np.radians((np.floor(az / az_deg) + 0.5) * az_deg)
+        rq = (np.floor(r / gate_km) + 0.5) * gate_km
+        plon = lon0 + np.sin(azq) * rq / kx
+        plat = lat0 + np.cos(azq) * rq / 111.32
+    dlat = (lat[-1] - lat[0]) / (len(lat) - 1)
+    dlon = (lon[-1] - lon[0]) / (len(lon) - 1)
+    i = np.rint((plat - lat[0]) / dlat).astype(np.int64)
+    j = np.rint((plon - lon[0]) / dlon).astype(np.int64)
+    inside = (i >= 0) & (i < len(lat)) & (j >= 0) & (j < len(lon))
+    out = np.full(shape, np.nan, dtype=np.float32)
+    out[inside] = grid[i[inside], j[inside]]
+    return out
+
+
+def _draw_raster(ax, raster, extent, product, cmap, norm, z):
+    raster = np.where(np.isnan(raster), NODATA, raster).astype(np.float32)
+    zero = _zero_layer(raster, product)
     if zero is not None:
-        ax.pcolormesh(np.asarray(lon), np.asarray(lat), zero, cmap=ListedColormap([ZERO_GRAY]),
-                      vmin=0, vmax=1, shading="auto", rasterized=True, zorder=z)
-    ax.pcolormesh(np.asarray(lon), np.asarray(lat), _masked(grid, product), cmap=cmap, norm=norm,
-                  shading="auto", rasterized=True, zorder=z + 0.5)
+        ax.imshow(zero, extent=extent, origin="upper", cmap=ListedColormap([ZERO_GRAY]),
+                  vmin=0, vmax=1, interpolation="nearest", aspect="auto", zorder=z)
+    ax.imshow(_masked(raster, product), extent=extent, origin="upper", cmap=cmap, norm=norm,
+              interpolation="nearest", aspect="auto", zorder=z + 0.5)
 
 
 def _time_label(timestamp: str) -> str:
@@ -147,7 +193,8 @@ def _time_label(timestamp: str) -> str:
 def render_radar_map(path: Path, grid, lat, lon, *, product: str, unit: str, radar: str,
                      timestamp: str, site: tuple[float, float], status: str = "",
                      method: dict | None = None, neighbours: list[dict] | None = None,
-                     sites: list[dict] | None = None, view_radius_km: float | None = None) -> Path:
+                     sites: list[dict] | None = None, view_radius_km: float | None = None,
+                     polar: bool = True) -> Path:
     lat = np.asarray(lat, dtype=float)
     lon = np.asarray(lon, dtype=float)
     site_lat, site_lon = site
@@ -176,9 +223,15 @@ def render_radar_map(path: Path, grid, lat, lon, *, product: str, unit: str, rad
     ax.set_aspect("auto")
     ax.axis("off")
 
+    map_extent = (west, east, south, north)
+    shape = (map_h_px, WIDTH_PX)
     for other in neighbours or []:
-        _draw_grid(ax, other["lon"], other["lat"], other["grid"], product, cmap, norm, 1)
-    _draw_grid(ax, lon, lat, grid, product, cmap, norm, 2)
+        o_lat, o_lon = np.asarray(other["lat"], dtype=float), np.asarray(other["lon"], dtype=float)
+        o_site = other.get("site") or ((o_lat.min() + o_lat.max()) / 2, (o_lon.min() + o_lon.max()) / 2)
+        _draw_raster(ax, sample_raster(other["grid"], o_lat, o_lon, o_site, map_extent, shape, polar),
+                     map_extent, product, cmap, norm, 1)
+    _draw_raster(ax, sample_raster(grid, lat, lon, site, map_extent, shape, polar),
+                 map_extent, product, cmap, norm, 2)
 
     layers = load_boundaries()
     for layer, color, width, z in (("municipios", MUNICIPAL, 0.35, 3), ("provincias", PROVINCE, 0.6, 3),
@@ -228,6 +281,8 @@ def render_radar_map(path: Path, grid, lat, lon, *, product: str, unit: str, rad
             f"{radar.replace('_', ' ').upper()}  ·  {title}  ·  {status}",
             color="white", fontsize=10, ha="left", va="bottom", zorder=10, path_effects=stroke)
     note = (method or {}).get("method", "")
+    if polar:
+        note = f"{POLAR_LABEL}  ·  {note}" if note else POLAR_LABEL
     if note:
         ax.text(west + (east - west) * 0.008, south + (north - south) * 0.040, note,
                 color=(1, 1, 1, 0.7), fontsize=7.5, ha="left", va="bottom", zorder=10, path_effects=stroke)
