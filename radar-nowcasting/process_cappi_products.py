@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Sideral CAPPI processor: observed Z levels and estimated/derived products."""
 from __future__ import annotations
-import argparse, json, struct, tempfile, warnings
-from datetime import datetime, timezone
+import argparse, json, os, struct, tempfile, warnings
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
 from typing import Any
@@ -30,9 +31,23 @@ VIL_MAX_DBZ = 56.0  # teto de granizo do VIL (Greene & Clark 1972; NEXRAD)
 # Isotermas de 0 °C e -20 °C (km) usadas no MESH/POSH quando não há valor do
 # modelo para o radar. Podem ser sobrescritas com --isotherms ou RADAR_ISOTHERMS.
 DEFAULT_ISOTHERMS_KM = (4.0, 7.0)
-DBZ_PRODUCTS = ("CREF", "COMPOSTA")
+DBZ_PRODUCTS = ("CREF", "COMPOSTA", "LCR_BAIXA", "LCR_MEDIA", "LCR_ALTA")
+# Tabela de POH do WSR-88D (Witt et al. 1998): delta H (km) -> probabilidade (%).
+POH_DELTA_H_KM = [1.625, 1.875, 2.125, 2.375, 2.625, 2.925, 3.3, 3.75, 4.225, 4.75, 5.5]
+POH_PERCENT = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+# Camadas da refletividade por camada (NEXRAD LRM): 0-24 kft, 24-33 kft, 33-60 kft.
+LCR_LAYERS_M = {"LCR_BAIXA": (0, 7300), "LCR_MEDIA": (7300, 10100), "LCR_ALTA": (10100, 18300)}
+# Acumulados: janela (min) e maior intervalo que um scan pode representar (min).
+ACCUM_WINDOWS_MIN = {"CHUVA_1H": 60, "CHUVA_24H": 1440}
+ACCUM_MAX_GAP_MIN = 15.0
 # Produtos que também ganham o PNG cartográfico (<radar>_<produto>_<ts>_mapa.png).
-MAP_PRODUCTS = ("COMPOSTA", "Z_02KM", "Z_03KM", "VIL", "ET", "MESH", "POSH", "RR")
+MAP_PRODUCTS = ("COMPOSTA", "Z_02KM", "Z_03KM", "VIL", "ET", "MESH", "POSH", "RR",
+                "ET30", "ET50", "H45", "POH", "LCR_BAIXA", "LCR_MEDIA", "LCR_ALTA",
+                "CHUVA_1H", "CHUVA_24H")
+# Produtos desta versão: vão para a branch raw; a release continua com o conjunto
+# anterior para não aumentar o número de uploads (limite de criação do GitHub).
+RAW_ONLY_PRODUCTS = ("ET30", "ET50", "H45", "POH", "LCR_BAIXA", "LCR_MEDIA", "LCR_ALTA",
+                     "CHUVA_1H", "CHUVA_24H")
 
 
 def get_bytes(url: str) -> bytes:
@@ -54,6 +69,11 @@ def item_time(item: dict[str, Any]) -> datetime:
 
 
 def latest_multilevel_item(radar: str) -> dict[str, Any]:
+    return multilevel_items(radar)[-1]
+
+
+def multilevel_items(radar: str) -> list[dict[str, Any]]:
+    """Itens com cappi15l do radar, do mais antigo ao mais recente (até 1000)."""
     body = json.dumps({
         "collections": [COLLECTION],
         "query": {"radar": {"eq": radar}},
@@ -99,7 +119,8 @@ def latest_multilevel_item(radar: str) -> dict[str, Any]:
     ]
     if not features:
         raise RuntimeError(f"Nenhum item com cappi15l encontrado para radar={radar}.")
-    return max(features, key=item_time)
+    unique = {item.get("id"): item for item in features}
+    return sorted(unique.values(), key=item_time)
 
 def _coord(ds, names):
     for name in names:
@@ -156,6 +177,61 @@ def load_cappi15l(payload: bytes):
     return data, levels, lat, lon, source
 
 
+def valid_mask(dbz: np.ndarray) -> np.ndarray:
+    return np.isfinite(dbz) & (dbz != NODATA) & (dbz > -90) & (dbz <= 100)
+
+
+def echo_top(dbz: np.ndarray, valid: np.ndarray, levels_m: np.ndarray, threshold: float) -> np.ndarray:
+    """Altura (km) do nível mais alto com Z >= limiar, interpolada até o limiar.
+
+    Quando o nível de cima tem dado abaixo do limiar, interpola linearmente em dBZ
+    (Lakshmanan et al. 2013). Sem dado acima, fica no nível (limite inferior).
+    Pixel com dado e sem eco no limiar: 0. Sem dado em nenhum nível: NODATA.
+    """
+    echo = valid & (dbz >= threshold)
+    has_echo = np.any(echo, axis=0)
+    out = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
+    out[np.any(valid, axis=0) & ~has_echo] = 0.0 if threshold > ET_THRESHOLD_DBZ else NODATA
+    if not np.any(has_echo):
+        return out
+    n = len(levels_m)
+    top = np.where(echo, np.arange(n)[:, None, None], -1).max(axis=0)
+    rows, cols = np.nonzero(has_echo)
+    k = top[rows, cols]
+    k1 = np.minimum(k + 1, n - 1)
+    h_k = levels_m[k] / 1000.0
+    z_k = dbz[k, rows, cols].astype(float)
+    z_1 = dbz[k1, rows, cols].astype(float)
+    interp = (k + 1 < n) & valid[k1, rows, cols] & (z_1 < threshold)
+    frac = np.zeros_like(h_k)
+    frac[interp] = (z_k[interp] - threshold) / (z_k[interp] - z_1[interp])
+    out[rows, cols] = (h_k + frac * (levels_m[k1] - levels_m[k]) / 1000.0).astype(np.float32)
+    return out
+
+
+def rain_rate(dbz: np.ndarray, levels_m: np.ndarray, radar: str = ""):
+    """Z-R no nível CAPPI mais baixo com dado em cada pixel, teto de 53 dBZ."""
+    valid = valid_mask(dbz)
+    any_data = np.any(valid, axis=0)
+    zr_a, zr_b = ZR_BY_RADAR.get(radar.lower(), (MP_A, MP_B))
+    lowest = np.argmax(valid, axis=0)
+    z_low = np.take_along_axis(dbz.astype(float), lowest[None], axis=0)[0]
+    rr = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
+    rr[any_data] = 0.0
+    rain = any_data & (z_low >= RR_MIN_DBZ)
+    z_lin = np.power(10.0, np.minimum(z_low[rain], RR_MAX_DBZ) / 10.0)
+    rr[rain] = np.power(z_lin / zr_a, 1.0 / zr_b).astype(np.float32)
+    return rr, zr_a, zr_b
+
+
+def poh_from_delta_h(delta_h_km: np.ndarray) -> np.ndarray:
+    """POH (%) pela tabela do WSR-88D HDA (Witt et al. 1998, de Waldvogel et al. 1979).
+
+    delta_h = altura do eco de 45 dBZ menos a altura da isoterma de 0 °C (km).
+    """
+    return np.round(np.interp(delta_h_km, POH_DELTA_H_KM, POH_PERCENT) / 10.0) * 10.0
+
+
 def calculate_products(dbz: np.ndarray, levels_m: np.ndarray, radar: str = "",
                        isotherms_km: tuple[float, float] | None = None):
     valid = np.isfinite(dbz) & (dbz != NODATA) & (dbz > -90) & (dbz <= 100)
@@ -175,23 +251,7 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray, radar: str = "",
 
     echo = valid & (dbz >= ET_THRESHOLD_DBZ)
     has_echo = np.any(echo, axis=0)
-    et = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
-    if np.any(has_echo):
-        # Nível mais alto com eco >= limiar e, quando o nível de cima tem dado
-        # abaixo do limiar, interpolação linear em dBZ até o limiar
-        # (Lakshmanan et al. 2013). Sem dado acima, fica no nível (limite inferior).
-        n = len(levels_m)
-        top = np.where(echo, np.arange(n)[:, None, None], -1).max(axis=0)
-        rows, cols = np.nonzero(has_echo)
-        k = top[rows, cols]
-        k1 = np.minimum(k + 1, n - 1)
-        h_k = levels_m[k] / 1000.0
-        z_k = dbz[k, rows, cols].astype(float)
-        z_1 = dbz[k1, rows, cols].astype(float)
-        interp = (k + 1 < n) & valid[k1, rows, cols] & (z_1 < ET_THRESHOLD_DBZ)
-        frac = np.zeros_like(h_k)
-        frac[interp] = (z_k[interp] - ET_THRESHOLD_DBZ) / (z_k[interp] - z_1[interp])
-        et[rows, cols] = (h_k + frac * (levels_m[k1] - levels_m[k]) / 1000.0).astype(np.float32)
+    et = echo_top(dbz, valid, levels_m, ET_THRESHOLD_DBZ)
 
     # Partial VIL over the available 2–16 km CAPPI levels only.
     zlin = np.power(10.0, np.clip(dbz.astype(float), -20, VIL_MAX_DBZ) / 10.0)
@@ -211,14 +271,7 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray, radar: str = "",
 
     # Z-R no nível CAPPI mais baixo com dado em cada pixel (abaixo da banda
     # brilhante na maior parte do ano), com teto de granizo em 53 dBZ.
-    zr_a, zr_b = ZR_BY_RADAR.get(radar.lower(), (MP_A, MP_B))
-    lowest = np.argmax(valid, axis=0)
-    z_low = np.take_along_axis(dbz.astype(float), lowest[None], axis=0)[0]
-    rr = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
-    rr[any_data] = 0.0
-    rain = any_data & (z_low >= RR_MIN_DBZ)
-    z_lin = np.power(10.0, np.minimum(z_low[rain], RR_MAX_DBZ) / 10.0)
-    rr[rain] = np.power(z_lin / zr_a, 1.0 / zr_b).astype(np.float32)
+    rr, zr_a, zr_b = rain_rate(dbz, levels_m, radar)
 
     # Witt et al. (1998) hail algorithm: vertical hail kinetic-energy flux,
     # temperature weighting, SHI, MESH and POSH. CAPPI has no temperature
@@ -293,6 +346,34 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray, radar: str = "",
                 "A": zr_a, "B": zr_b, "minDbz": RR_MIN_DBZ, "maxDbz": RR_MAX_DBZ,
                 "notSurfaceGaugeCalibrated": True}),
     })
+
+    # Topos com outros limiares e altura do eco de 45 dBZ (H45).
+    for name, thr in (("ET30", 30.0), ("ET50", 50.0), ("H45", 45.0)):
+        products[name] = (echo_top(dbz, valid, levels_m, thr), "km", "ESTIMATED", -1.0,
+                          {"method": f"highest CAPPI level >= {thr:g} dBZ, interpolated to the threshold; 0 = no echo >= threshold",
+                           "thresholdDbz": thr, "verticalResolutionKm": 1.0})
+    h45 = products["H45"][0]
+    poh = np.full(h45.shape, NODATA, dtype=np.float32)
+    poh[any_data] = 0.0
+    has45 = h45 > 0
+    poh[has45] = poh_from_delta_h(h45[has45] - freezing_level_km).astype(np.float32)
+    products["POH"] = (poh, "%", "ESTIMATED", -1.0,
+                       {"method": "WSR-88D HDA POH table from H45 - H0 (Witt et al. 1998; Waldvogel et al. 1979)",
+                        "freezingLevelKm": freezing_level_km,
+                        "environmentalIsothermsAssumed": isotherms_assumed})
+
+    # Refletividade máxima por camada (NEXRAD LRM).
+    for name, (bottom, top) in LCR_LAYERS_M.items():
+        sel = (levels_m > bottom) & (levels_m <= top)
+        layer = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
+        if np.any(sel):
+            sub_valid = valid[sel]
+            sub = np.where(sub_valid, dbz[sel], -np.inf)
+            ok = np.any(sub_valid, axis=0)
+            layer[ok] = np.max(sub, axis=0)[ok]
+        products[name] = (layer, "dBZ", "DERIVED", -1.0,
+                          {"method": f"max reflectivity between {bottom/1000:.1f} and {top/1000:.1f} km",
+                           "levelsKm": [round(float(h) / 1000, 2) for h in levels_m[sel]]})
     return products
 
 
@@ -390,6 +471,100 @@ def render_png(grid, lat, lon, radar, product, timestamp, unit, status, method, 
     plt.close(fig)
 
 
+def _cached_cappi(item: dict[str, Any], cache_dir: Path | None) -> bytes:
+    href = item["assets"]["cappi15l"]["href"]
+    if cache_dir is None:
+        return get_bytes(href)
+    path = cache_dir / Path(href.split("?")[0]).name
+    if path.is_file() and path.stat().st_size > 0:
+        return path.read_bytes()
+    payload = get_bytes(href)
+    tmp = path.with_suffix(path.suffix + ".part")
+    tmp.write_bytes(payload)
+    tmp.replace(path)
+    return payload
+
+
+def accumulation_intervals(times: list[datetime], end: datetime, window_min: float,
+                           max_gap_min: float = ACCUM_MAX_GAP_MIN) -> list[float]:
+    """Minutos que cada scan representa dentro da janela (end - window, end].
+
+    Cada scan vale pelo intervalo desde o scan anterior, limitado a max_gap_min;
+    lacunas maiores ficam sem cobertura em vez de serem preenchidas.
+    """
+    start = end - timedelta(minutes=window_min)
+    out = []
+    for i, t in enumerate(times):
+        prev = times[i - 1] if i else t - timedelta(minutes=max_gap_min)
+        lo = max(prev, t - timedelta(minutes=max_gap_min), start)
+        hi = min(t, end)
+        out.append(max((hi - lo).total_seconds() / 60.0, 0.0))
+    return out
+
+
+def rain_accumulations(radar: str, items: list[dict[str, Any]], lat, lon,
+                       cache_dir: Path | None = None, workers: int = 8):
+    """CHUVA_1H e CHUVA_24H (mm) somando a taxa Z-R de cada scan pelo tempo que ele representa."""
+    end = item_time(items[-1])
+    longest = max(ACCUM_WINDOWS_MIN.values())
+    oldest = end - timedelta(minutes=longest + ACCUM_MAX_GAP_MIN)
+    chosen = [it for it in items if oldest <= item_time(it) <= end]
+    if cache_dir is not None:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        keep = {Path(it["assets"]["cappi15l"]["href"].split("?")[0]).name for it in chosen}
+        for old in cache_dir.iterdir():
+            if old.name not in keep:
+                old.unlink(missing_ok=True)
+    payloads: dict[str, bytes] = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(_cached_cappi, it, cache_dir): it.get("id") for it in chosen}
+        for future in as_completed(futures):
+            try:
+                payloads[futures[future]] = future.result()
+            except Exception as exc:
+                print(f"AVISO: scan {futures[future]} indisponível para acumulado: {exc}", flush=True)
+    scans = [it for it in chosen if it.get("id") in payloads]
+    times = [item_time(it) for it in scans]
+    shape = (len(lat), len(lon))
+    sums = {name: np.zeros(shape, dtype=np.float64) for name in ACCUM_WINDOWS_MIN}
+    seen = {name: np.zeros(shape, dtype=bool) for name in ACCUM_WINDOWS_MIN}
+    covered = {name: 0.0 for name in ACCUM_WINDOWS_MIN}
+    weights = {name: accumulation_intervals(times, end, w) for name, w in ACCUM_WINDOWS_MIN.items()}
+    used, skipped = 0, 0
+    for i, it in enumerate(scans):
+        if not any(weights[name][i] > 0 for name in ACCUM_WINDOWS_MIN):
+            continue
+        try:
+            dbz_i, levels_i, lat_i, lon_i, _ = load_cappi15l(payloads.pop(it["id"]))
+            if dbz_i.shape[1:] != shape or not (np.allclose(lat_i, lat) and np.allclose(lon_i, lon)):
+                raise ValueError("grade diferente")
+        except Exception as exc:
+            skipped += 1
+            print(f"AVISO: scan {it.get('id')} descartado no acumulado: {exc}", flush=True)
+            continue
+        rr_i = rain_rate(dbz_i, levels_i, radar)[0]
+        ok = rr_i != NODATA
+        used += 1
+        for name in ACCUM_WINDOWS_MIN:
+            dt = weights[name][i]
+            if dt <= 0:
+                continue
+            sums[name][ok] += rr_i[ok] * dt / 60.0
+            seen[name] |= ok
+            covered[name] += dt
+    out = {}
+    for name, window in ACCUM_WINDOWS_MIN.items():
+        grid = np.where(seen[name], sums[name], NODATA).astype(np.float32)
+        coverage = round(min(covered[name] / window, 1.0), 3)
+        out[name] = (grid, "mm", "ESTIMATED", -1.0, {
+            "method": f"sum of lowest-level Z-R rate x scan interval over {window // 60} h; "
+                      f"radar coverage {coverage:.0%}",
+            "windowMinutes": window, "timeCoverage": coverage,
+            "maxGapMinutes": ACCUM_MAX_GAP_MIN, "scansUsed": used, "scansSkipped": skipped,
+            "notSurfaceGaugeCalibrated": True})
+    return out
+
+
 def _site_from_item(item, lat, lon):
     """Coordenada do radar: propriedades do item STAC; senão, o centro da grade."""
     props = item.get("properties", {})
@@ -412,14 +587,23 @@ def parse_isotherms(text: str) -> dict[str, tuple[float, float]]:
     return out
 
 
-def process_one(radar, output, isotherms_km=None):
-    item = latest_multilevel_item(radar)
+def process_one(radar, output, isotherms_km=None, accumulate=True, cache_dir=None):
+    items = multilevel_items(radar)
+    item = items[-1]
     timestamp = item_time(item).strftime("%Y%m%d%H%M")
     asset = item["assets"]["cappi15l"]
-    dbz, levels, lat, lon, source = load_cappi15l(get_bytes(asset["href"]))
+    radar_cache = (cache_dir / radar) if cache_dir else None
+    if radar_cache:
+        radar_cache.mkdir(parents=True, exist_ok=True)
+    dbz, levels, lat, lon, source = load_cappi15l(_cached_cappi(item, radar_cache))
     products = calculate_products(dbz, levels, radar=radar, isotherms_km=isotherms_km)
+    if accumulate:
+        try:
+            products.update(rain_accumulations(radar, items, lat, lon, radar_cache))
+        except Exception as exc:  # acumulado não pode derrubar os produtos do scan
+            print(f"AVISO: acumulado de {radar} falhou: {type(exc).__name__}: {exc}", flush=True)
     output.mkdir(parents=True, exist_ok=True)
-    files = []
+    files, release_files = [], []
     for product, (grid, unit, status, altitude, method) in products.items():
         stem = f"{radar}_{product.lower()}_{timestamp}"
         bin_path, png_path = output / f"{stem}.bin", output / f"{stem}.png"
@@ -432,11 +616,14 @@ def process_one(radar, output, isotherms_km=None):
         print(f"PRODUCT {radar} {product} {status} unit={unit} n={valid.size} "
               f"min={valid.min() if valid.size else 'NA'} max={valid.max() if valid.size else 'NA'}")
         files += [str(bin_path), str(png_path)]
+        if product not in RAW_ONLY_PRODUCTS:
+            release_files += [str(bin_path), str(png_path)]
     site_lat, site_lon, site_source = _site_from_item(item, lat, lon)
     layers = {name: products[name] for name in MAP_PRODUCTS if name in products}
     summary = {"radar": radar, "item": item.get("id"), "timestampUtc": timestamp,
                "sourceAsset": asset["href"], "source": source, "levelsM": levels.tolist(),
-               "products": list(products), "files": files,
+               "products": list(products), "files": files, "releaseFiles": release_files,
+               "accumulation": {k: products[k][4] for k in ACCUM_WINDOWS_MIN if k in products},
                "site": {"lat": site_lat, "lon": site_lon, "source": site_source},
                "isothermsKm": list(isotherms_km or DEFAULT_ISOTHERMS_KM),
                "isothermsAssumed": isotherms_km is None,
@@ -466,7 +653,6 @@ def render_maps(radar_data, output):
 
 
 def main():
-    import os
     parser = argparse.ArgumentParser()
     parser.add_argument("--radars", default="chapeco,macae,santatereza,saofrancisco,maceio,natal,petrolina,salvador,cangucu", help="Nomes separados por vírgula.")
     parser.add_argument("--output-dir", type=Path, default=Path("output"))
@@ -474,6 +660,10 @@ def main():
                         help="Isotermas por radar para MESH/POSH: 'chapeco=4.2:7.3,natal=4.8:8.3' (km).")
     parser.add_argument("--summary-json", type=Path, help="Grava o resumo do lote neste arquivo.")
     parser.add_argument("--no-maps", action="store_true", help="Não gera os PNG cartográficos.")
+    parser.add_argument("--no-accum", action="store_true", help="Não calcula CHUVA_1H/CHUVA_24H.")
+    parser.add_argument("--cache-dir", type=Path,
+                        default=Path(os.environ.get("RADAR_CACHE_DIR", Path.home() / ".cache" / "sideral-cappi")),
+                        help="Cache dos cappi15l baixados (reaproveitado entre execuções).")
     args = parser.parse_args()
     radars = [x.strip().lower() for x in args.radars.split(",") if x.strip()]
     if not radars:
@@ -483,7 +673,8 @@ def main():
     for radar in radars:
         try:
             print(f"\n=== PROCESSANDO RADAR {radar.upper()} ===", flush=True)
-            summary, data = process_one(radar, args.output_dir, isotherms.get(radar))
+            summary, data = process_one(radar, args.output_dir, isotherms.get(radar),
+                                        accumulate=not args.no_accum, cache_dir=args.cache_dir)
             results.append(summary)
             radar_data.append(data)
         except Exception as exc:
@@ -497,7 +688,10 @@ def main():
             errors.append({"radar": "*", "error": f"mapas: {type(exc).__name__}: {exc}"})
             print(f"MAPS_FAILED {type(exc).__name__}: {exc}", flush=True)
     total_files = sum(len(x["files"]) for x in results) + len(map_files)
+    raw_only_maps = tuple(f"_{p.lower()}_" for p in RAW_ONLY_PRODUCTS)
+    release_maps = [f for f in map_files if not any(tag in Path(f).name for tag in raw_only_maps)]
     summary = {"collection": COLLECTION, "requestedRadars": radars,
+               "releaseFiles": [f for x in results for f in x["releaseFiles"]] + release_maps,
                "successfulRadars": [x["radar"] for x in results],
                "failedRadars": errors, "results": results, "mapFiles": map_files, "files": total_files}
     print("RADAR_BATCH_SUMMARY=" + json.dumps(summary, ensure_ascii=False), flush=True)

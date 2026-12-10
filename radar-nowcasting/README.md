@@ -76,6 +76,18 @@ Produtos gerados:
 - `RR`: Z-R no nível CAPPI mais baixo com dado em cada pixel, Z limitado a 53 dBZ e taxa 0 abaixo de 10 dBZ. Marshall–Palmer (Z=200R^1,6) em geral; Rosenfeld tropical (Z=250R^1,2) em Natal, Maceió e Salvador. Não representa precipitação de superfície calibrada.
 - `MESH` e `POSH`: Witt et al. (1998). As isotermas de 0 °C e −20 °C vêm de `--isotherms` / variável `RADAR_ISOTHERMS` (ex.: `natal=4.8:8.3,cangucu=3.6:6.6`); sem valor, usam 4 e 7 km e o produto fica marcado como "isotermas assumidas". A mesma tempestade varia ~40 pontos de POSH entre 3 e 4,8 km de 0 °C, então o valor por radar importa.
 
+- `ET30`, `ET50`: topo de eco com limiares de 30 e 50 dBZ (mesma interpolação do ET). 0 = sem eco nesse limiar.
+- `H45`: altura do eco de 45 dBZ (km), indicador de granizo.
+- `POH`: probabilidade de granizo (%), tabela do WSR-88D (Witt et al. 1998, de Waldvogel et al. 1979) com ΔH = H45 − altura da isoterma de 0 °C. Usa as mesmas isotermas do MESH/POSH e herda a mesma ressalva quando elas são assumidas.
+- `LCR_BAIXA`, `LCR_MEDIA`, `LCR_ALTA`: refletividade máxima nas camadas do NEXRAD (até 7,3 km; 7,3–10,1 km; acima de 10,1 km), usando os níveis CAPPI de 1 km.
+- `CHUVA_1H`, `CHUVA_24H` (mm): soma da taxa Z-R de cada scan pelo tempo que ele representa (intervalo até o scan anterior, no máximo 15 min). Lacunas maiores ficam sem cobertura, não são preenchidas; a fração coberta da janela sai em `timeCoverage` e no título do mapa quando é menor que 90%. Os `cappi15l` ficam em cache entre execuções (`actions/cache`), então só os scans novos são baixados. Não é chuva de pluviômetro.
+
+Esses nove produtos vão para a branch raw `sideral-data-radar-products-latest`. A release continua com o conjunto anterior para não ultrapassar o limite de uploads do GitHub.
+
+Limite da fonte: o INPE publica só CAPPI (`cappi15l`, 15 níveis, e `cappi3km`), na mesma grade cartesiana de 500×500 pontos a 1 km. Não há varreduras PPI, ângulos de elevação nem momentos Doppler/dual-pol. Por isso não existe super-resolução, velocidade, largura espectral, ZDR, CC, KDP ou classificação de hidrometeoros a partir dessa fonte.
+
+Nos mapas, produto derivado com dado e valor 0 (sem chuva, granizo ou eco) aparece em cinza, mostrando a cobertura do radar; valores acima de 0 usam a escala de cores. Nos diagnósticos Doppler, o 0 é cinza e as cores crescem com o módulo.
+
 Mapas (`*_mapa.png`, `radar_map.py`): 1400×815, fundo escuro, municípios (IBGE), estados, países e províncias vizinhas (Natural Earth), radares vizinhos na mesma vista, escala horizontal no topo e horário em BRT e UTC. São gerados para COMPOSTA, Z_02KM, Z_03KM, VIL, ET, MESH, POSH e RR. A paleta é própria da Sideral. Os limites ficam em `data/boundaries.npz`, gerado por `scripts/build_radar_boundaries.py`; nada é baixado na hora de renderizar. Os PNG sem `_mapa` continuam transparentes, para sobreposição no site.
 
 O workflow roda a cada 30 minutos (`13,43 * * * *`), publica só se pelo menos 5 radares (configurável) forem processados e sobe os arquivos novos antes de apagar os antigos.

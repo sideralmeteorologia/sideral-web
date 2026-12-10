@@ -17,7 +17,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
-from matplotlib.colors import LinearSegmentedColormap, Normalize
+from matplotlib.colors import LinearSegmentedColormap, ListedColormap, Normalize
 import matplotlib.patheffects as pe
 
 NODATA = -9999.0
@@ -49,29 +49,45 @@ DBZ_STOPS = [
     (45, "#ff6a00"), (50, "#d8141b"), (55, "#8f0012"), (60, "#ff5ad6"),
     (65, "#c425e3"), (70, "#7417c7"), (75, "#f4f4f4"), (80, "#71eef7"), (90, "#123d44"),
 ]
+# Produtos derivados: a escala começa numa cor clara e contrastante; o zero (dado
+# presente, sem sinal) é desenhado à parte em cinza, como cobertura do radar.
 STOPS = {
     "dBZ": DBZ_STOPS,
-    "VIL": [(0, "#0d2a4a"), (5, "#2f7fd1"), (15, "#18b548"), (25, "#f2e51b"),
-            (35, "#ff6a00"), (45, "#d8141b"), (55, "#ff5ad6"), (70, "#f4f4f4")],
-    "ET": [(0, "#1a2a3a"), (3, "#3f86d6"), (6, "#18b548"), (9, "#f2e51b"),
+    "VIL": [(0, "#8cc8ff"), (5, "#2f7fd1"), (10, "#18b548"), (20, "#f2e51b"),
+            (30, "#ff6a00"), (45, "#d8141b"), (60, "#ff5ad6"), (70, "#f4f4f4")],
+    "ET": [(0, "#8cc8ff"), (3, "#3f86d6"), (6, "#18b548"), (9, "#f2e51b"),
            (12, "#ff6a00"), (14, "#d8141b"), (16, "#ff5ad6"), (18, "#f4f4f4")],
-    "MESH": [(0, "#1a3a2a"), (10, "#18b548"), (20, "#f2e51b"), (30, "#ff6a00"),
+    "MESH": [(0, "#9af5a5"), (10, "#18b548"), (20, "#f2e51b"), (30, "#ff6a00"),
              (45, "#d8141b"), (60, "#ff5ad6"), (75, "#f4f4f4")],
-    "POSH": [(0, "#1a3a2a"), (20, "#18b548"), (40, "#f2e51b"), (60, "#ff6a00"),
+    "POSH": [(0, "#9af5a5"), (20, "#18b548"), (40, "#f2e51b"), (60, "#ff6a00"),
              (80, "#d8141b"), (100, "#ff5ad6")],
-    "RR": [(0, "#0d2a4a"), (1, "#3f86d6"), (5, "#18b548"), (10, "#f2e51b"),
+    "RR": [(0, "#9fd0ff"), (1, "#3f86d6"), (5, "#18b548"), (10, "#f2e51b"),
            (25, "#ff6a00"), (50, "#d8141b"), (75, "#ff5ad6"), (100, "#f4f4f4")],
+    "CHUVA": [(0, "#9fd0ff"), (5, "#3f86d6"), (10, "#18b548"), (25, "#f2e51b"),
+              (50, "#ff6a00"), (75, "#d8141b"), (100, "#ff5ad6"), (150, "#9b30ff"), (200, "#f4f4f4")],
 }
+PALETTE_KEY = {"ET30": "ET", "ET50": "ET", "H45": "ET", "POH": "POSH",
+               "CHUVA_1H": "CHUVA", "CHUVA_24H": "CHUVA"}
+ZERO_GRAY = (0.42, 0.42, 0.46, 0.55)
 TITLES = {
     "COMPOSTA": "Refletividade composta (máx. CAPPI)", "CREF": "Refletividade composta (máx. CAPPI)",
     "VIL": "VIL parcial", "ET": "Topo de eco 18 dBZ", "MESH": "Granizo: tamanho máx. estimado (MESH)",
     "POSH": "Granizo severo: probabilidade (POSH)", "RR": "Taxa de chuva estimada",
+    "ET30": "Topo de eco 30 dBZ", "ET50": "Topo de eco 50 dBZ", "H45": "Altura do eco de 45 dBZ (H45)",
+    "POH": "Probabilidade de granizo (POH)", "LCR_BAIXA": "Refletividade camada baixa (até 7,3 km)",
+    "LCR_MEDIA": "Refletividade camada média (7,3–10,1 km)", "LCR_ALTA": "Refletividade camada alta (acima de 10,1 km)",
+    "CHUVA_1H": "Chuva acumulada em 1 h (estimada)", "CHUVA_24H": "Chuva acumulada em 24 h (estimada)",
 }
-TICK_STEP = {"dBZ": 10, "VIL": 10, "ET": 2, "MESH": 10, "POSH": 20, "RR": 10}
+TICK_STEP = {"dBZ": 10, "VIL": 10, "ET": 2, "MESH": 10, "POSH": 20, "RR": 10, "CHUVA": 25}
+DBZ_NAMES = ("COMPOSTA", "CREF", "LCR_BAIXA", "LCR_MEDIA", "LCR_ALTA")
+
+
+def is_dbz(product: str) -> bool:
+    return product.startswith("Z_") or product in DBZ_NAMES
 
 
 def palette_for(product: str):
-    key = "dBZ" if product.startswith("Z_") or product in ("COMPOSTA", "CREF") else product
+    key = "dBZ" if is_dbz(product) else PALETTE_KEY.get(product, product)
     if key not in STOPS:
         key = "dBZ"
     cmap, lo, hi = _palette(STOPS[key])
@@ -100,9 +116,27 @@ def _clip_lines(lines, west, south, east, north):
 def _masked(grid, product):
     grid = np.asarray(grid, dtype=np.float32)
     bad = (grid == NODATA) | ~np.isfinite(grid)
-    if not (product.startswith("Z_") or product in ("COMPOSTA", "CREF")):
-        bad |= grid <= 0  # zero = sem chuva/granizo/eco: transparente
+    if not is_dbz(product):
+        bad |= grid <= 0  # zero vai para a camada cinza
     return np.ma.masked_where(bad, grid)
+
+
+def _zero_layer(grid, product):
+    """Pixels com dado e valor 0 (sem chuva/granizo/eco) em produtos derivados."""
+    grid = np.asarray(grid, dtype=np.float32)
+    if is_dbz(product):
+        return None
+    zero = np.isfinite(grid) & (grid != NODATA) & (grid <= 0)
+    return np.ma.masked_where(~zero, np.ones_like(grid)) if zero.any() else None
+
+
+def _draw_grid(ax, lon, lat, grid, product, cmap, norm, z):
+    zero = _zero_layer(grid, product)
+    if zero is not None:
+        ax.pcolormesh(np.asarray(lon), np.asarray(lat), zero, cmap=ListedColormap([ZERO_GRAY]),
+                      vmin=0, vmax=1, shading="auto", rasterized=True, zorder=z)
+    ax.pcolormesh(np.asarray(lon), np.asarray(lat), _masked(grid, product), cmap=cmap, norm=norm,
+                  shading="auto", rasterized=True, zorder=z + 0.5)
 
 
 def _time_label(timestamp: str) -> str:
@@ -143,10 +177,8 @@ def render_radar_map(path: Path, grid, lat, lon, *, product: str, unit: str, rad
     ax.axis("off")
 
     for other in neighbours or []:
-        ax.pcolormesh(np.asarray(other["lon"]), np.asarray(other["lat"]), _masked(other["grid"], product),
-                      cmap=cmap, norm=norm, shading="auto", rasterized=True, zorder=1)
-    ax.pcolormesh(lon, lat, _masked(grid, product), cmap=cmap, norm=norm,
-                  shading="auto", rasterized=True, zorder=2)
+        _draw_grid(ax, other["lon"], other["lat"], other["grid"], product, cmap, norm, 1)
+    _draw_grid(ax, lon, lat, grid, product, cmap, norm, 2)
 
     layers = load_boundaries()
     for layer, color, width, z in (("municipios", MUNICIPAL, 0.35, 3), ("provincias", PROVINCE, 0.6, 3),
@@ -190,6 +222,8 @@ def render_radar_map(path: Path, grid, lat, lon, *, product: str, unit: str, rad
             bbox=dict(boxstyle="round,pad=0.35", fc=(0.08, 0.08, 0.1, 0.92), ec=(1, 1, 1, 0.25)))
 
     title = TITLES.get(product) or (f"Refletividade CAPPI {int(product[2:4])} km" if product.startswith("Z_") else product)
+    if (method or {}).get("timeCoverage") is not None and method["timeCoverage"] < 0.9:
+        title += f" — cobertura {method['timeCoverage']:.0%} da janela"
     ax.text(west + (east - west) * 0.008, south + (north - south) * 0.012,
             f"{radar.replace('_', ' ').upper()}  ·  {title}  ·  {status}",
             color="white", fontsize=10, ha="left", va="bottom", zorder=10, path_effects=stroke)
