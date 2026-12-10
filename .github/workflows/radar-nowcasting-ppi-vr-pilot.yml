@@ -14,15 +14,15 @@ on:
   workflow_dispatch:
     inputs:
       timestamp:
-        description: "Horário UTC do frame (YYYYMMDDHHMM)"
-        required: true
+        description: "Horário UTC do frame (YYYYMMDDHHMM); vazio = frame mais recente do CPTEC"
+        required: false
         type: string
-        default: "202612071710"
+        default: ""
       frame_url:
-        description: "URL completa do frame PNG PPI-V"
-        required: true
+        description: "URL completa do frame PNG PPI-V; vazio = montada a partir do catálogo do CPTEC"
+        required: false
         type: string
-        default: "https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071710/full?v=3840203563&r=6b16ddcc"
+        default: ""
 
 permissions:
   contents: write
@@ -66,14 +66,41 @@ jobs:
           INPUT_FRAME_URL: ${{ inputs.frame_url }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            timestamp="${INPUT_TIMESTAMP:-202612071710}"
-            frame_url="${INPUT_FRAME_URL:-https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071710/full?v=3840203563&r=6b16ddcc}"
-          else
-            timestamp="202612071710"
-            frame_url="https://nowcasting.cptec.inpe.br/api/v1/paths/frames/radar/decea~picocouto~ppi~ppivr/202612071710/full?v=3840203563&r=6b16ddcc"
+          timestamp="${INPUT_TIMESTAMP:-}"
+          frame_url="${INPUT_FRAME_URL:-}"
+          if [[ -z "$frame_url" ]]; then
+            # Frames antigos são apagados pelo CPTEC (HTTP 404), então a URL é
+            # montada na hora: versão do catálogo + horário (o pedido ou o mais recente).
+            read -r timestamp frame_url < <(TS="$timestamp" python - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          from urllib.parse import quote
+          from urllib.request import Request, urlopen
+          API = "https://nowcasting.cptec.inpe.br/api/v1"
+          LAYER = "decea~picocouto~ppi~ppivr"
+          H = {"User-Agent": "SideralMeteorologia-RadarNowcasting/0.3",
+               "Origin": "https://nowcasting.cptec.inpe.br", "Referer": "https://nowcasting.cptec.inpe.br/"}
+          def get(url):
+              with urlopen(Request(url, headers=H), timeout=40) as r:
+                  return json.loads(r.read().decode("utf-8"))
+          catalog = get(f"{API}/paths/catalog")
+          version = next(s.get("version") for s in catalog.get("sources", []) if s.get("slug") == "radar")
+          ts = os.environ.get("TS", "")
+          if not ts:
+              times = get(f"{API}/paths/radar/layers/{quote(LAYER, safe='')}/times").get("times") or []
+              if not times:
+                  raise SystemExit("CPTEC não lista frames para o PPI-V do Pico do Couto.")
+              def parse(t):
+                  t = str(t).strip().replace(" ", "T").replace("Z", "+00:00")
+                  d = datetime.fromisoformat(t)
+                  return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+              ts = max(parse(t) for t in times).strftime("%Y%m%d%H%M")
+          print(ts, f"{API}/paths/frames/radar/{quote(LAYER, safe='')}/{ts}/full?v={version}")
+          PY
+            )
           fi
           [[ "$timestamp" =~ ^[0-9]{12}$ ]] || { echo "timestamp inválido: $timestamp" >&2; exit 2; }
+          echo "Frame: $timestamp -> $frame_url"
           {
             echo "timestamp=$timestamp"
             echo "frame_url=$frame_url"
