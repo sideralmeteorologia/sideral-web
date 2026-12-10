@@ -221,7 +221,7 @@ def test_rain_accumulation_integrates_rate_over_time(tmp_path, monkeypatch):
     import xarray as xr
     from datetime import datetime, timedelta, timezone
     import process_cappi_products as P
-    lat, lon = np.array([-27.0, -26.99]), np.array([-52.6, -52.59])
+    lat, lon = np.linspace(-27.0, -26.89, 12), np.linspace(-52.6, -52.49, 12)
     end = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
     items = []
     for m in range(0, 70, 10):
@@ -229,8 +229,8 @@ def test_rain_accumulation_integrates_rate_over_time(tmp_path, monkeypatch):
         items.append({"id": f"scan{m}", "properties": {"datetime": t.isoformat()},
                       "assets": {"cappi15l": {"href": f"https://x/{m}.nc"}}})
     items.sort(key=P.item_time)
-    data = np.full((1, 15, 2, 2), 35.0, dtype=np.float32)
-    data[:, :, 1, 1] = np.nan
+    data = np.full((1, 15, 12, 12), 35.0, dtype=np.float32)
+    data[:, :, 5, 5] = np.nan
     ds = xr.Dataset({"dbz": (("time", "sfc", "lat", "lon"), data)},
                     coords={"sfc": ("sfc", np.arange(2, 17, dtype=float), {"units": "km"}), "lat": lat, "lon": lon})
     path = tmp_path / "x.nc"
@@ -241,7 +241,7 @@ def test_rain_accumulation_integrates_rate_over_time(tmp_path, monkeypatch):
     rate = (10 ** 3.5 / 200.0) ** (1 / 1.6)
     one_h = acc["CHUVA_1H"]
     assert abs(one_h[0][0, 0] - rate) < 1e-3                 # 6 intervalos de 10 min = 1 h
-    assert one_h[0][1, 1] == NODATA
+    assert one_h[0][5, 5] == NODATA
     assert one_h[4]["timeCoverage"] == 1.0
     assert acc["CHUVA_24H"][4]["timeCoverage"] < 0.1
     assert len(list((tmp_path / "cache").iterdir())) == 7     # cache reaproveitável
@@ -261,3 +261,57 @@ def test_map_draws_zero_in_gray(tmp_path):
     rgb = np.asarray(Image.open(path).convert("RGB")).astype(int)
     patch = rgb[520:600, 600:800]  # dentro da área zero, longe do núcleo
     assert 40 < patch.mean() < 160 and np.ptp(patch.mean(axis=(0, 1))) < 40  # cinza, não preto
+
+
+
+# --- controle de qualidade -------------------------------------------------
+
+def _qc_grid(n=121):
+    lat = np.linspace(-28.0, -26.0, n)
+    lon = np.linspace(-53.6, -51.4, n)
+    dbz = np.full((3, n, n), NODATA, dtype=np.float32)
+    return dbz, lat, lon
+
+
+def test_qc_removes_speckle_and_keeps_storm():
+    from process_cappi_products import quality_control
+    dbz, lat, lon = _qc_grid()
+    dbz[:, 40:60, 40:60] = 40.0          # tempestade 20x20 km
+    dbz[2, 100, 100] = 55.0              # pixel isolado em altura
+    dbz[2, 10:12, 10] = 50.0             # par isolado
+    out, stats = quality_control(dbz, lat, lon)
+    assert np.all(out[:, 42:58, 42:58] == 40.0)
+    assert out[2, 100, 100] == NODATA and np.all(out[2, 10:12, 10] == NODATA)
+    assert stats["removedSpecklePixels"] >= 3 and stats["spokeAzimuthsDeg"] == []
+
+
+def test_qc_removes_interference_spoke_only():
+    from process_cappi_products import quality_control
+    dbz, lat, lon = _qc_grid()
+    c = 60
+    dbz[:, c - 50:c - 8, c - 1:c + 2] = 20.0   # raio reto (lat crescente: aponta para o sul), 3 px
+    dbz[:, 70:95, 70:95] = 35.0                 # chuva real a sudeste
+    out, stats = quality_control(dbz, lat, lon)
+    assert 180 in stats["spokeAzimuthsDeg"]
+    assert all(170 <= a <= 190 for a in stats["spokeAzimuthsDeg"])
+    assert np.all(out[:, c - 50:c - 8, c] == NODATA)
+    assert np.all(out[:, 75:90, 75:90] == 35.0)
+
+
+def test_hail_core_without_low_echo_is_rejected():
+    levels_km = list(range(2, 17))
+    values = [20.0] * 15
+    values[levels_km.index(12)] = 55.0       # núcleo só em 12 km
+    p = calculate_products(*_column(values, levels_km))
+    assert p["H45"][0][0, 0] == 0 and p["ET50"][0][0, 0] == 0 and p["POH"][0][0, 0] == 0
+
+
+def test_stale_scan_is_not_published(tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+    import pytest
+    import process_cappi_products as P
+    item = {"id": "macae_old", "properties": {"datetime": "2026-12-08T20:45:00Z"},
+            "assets": {"cappi15l": {"href": "https://x/old.nc"}}}
+    monkeypatch.setattr(P, "multilevel_items", lambda radar: [item])
+    with pytest.raises(RuntimeError, match="não é publicado"):
+        P.process_one("macae", tmp_path, now=datetime(2026, 12, 10, 14, 0, tzinfo=timezone.utc))

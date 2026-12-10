@@ -84,6 +84,15 @@ Produtos gerados:
 
 Esses nove produtos vão para a branch raw `sideral-data-radar-products-latest`. A release continua com o conjunto anterior para não ultrapassar o limite de uploads do GitHub.
 
+Controle de qualidade (`quality_control`), aplicado a cada scan antes de qualquer produto, inclusive nos scans do acumulado. O `cappi15l` do INPE chega sem filtro de ruído:
+- Interferência: azimutes de 1° em que o eco cobre ≥15% do raio e pelo menos 12 pontos percentuais (e 3×) acima dos azimutes vizinhos são removidos em todos os níveis, junto com o azimute de cada lado. São os traços retos que saem do radar (Salvador, Maceió, Macaé).
+- Speckle: em cada nível, pixel com dado e menos de 8 vizinhos com dado na janela 5×5 é removido.
+- Granizo: `H45` e `ET50` exigem eco ≥ 30 dBZ abaixo de 7,3 km na mesma coluna; núcleo forte só em altura é tratado como ruído. `POH` herda essa regra.
+- Chuva: taxa 0 abaixo de 15 dBZ, para ar claro e eco fraco não virarem chuva acumulada.
+- Idade: scan com mais de 90 min (`RADAR_MAX_AGE_MIN`) não é publicado como atual; o radar aparece como falha no resumo.
+
+As estatísticas do filtro saem no resumo do lote (`source.qualityControl`).
+
 Limite da fonte: o INPE publica só CAPPI (`cappi15l`, 15 níveis, e `cappi3km`), na mesma grade cartesiana de 500×500 pontos a 1 km. Não há varreduras PPI, ângulos de elevação nem momentos Doppler/dual-pol. Por isso não existe super-resolução, velocidade, largura espectral, ZDR, CC, KDP ou classificação de hidrometeoros a partir dessa fonte.
 
 Nos mapas, produto derivado com dado e valor 0 (sem chuva, granizo ou eco) aparece em cinza, mostrando a cobertura do radar; valores acima de 0 usam a escala de cores. Nos diagnósticos Doppler, o 0 é cinza e as cores crescem com o módulo.

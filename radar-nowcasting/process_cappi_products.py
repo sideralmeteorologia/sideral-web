@@ -25,7 +25,7 @@ MP_A, MP_B = 200.0, 1.6
 # Z-R por regime: Marshall-Palmer (estratiforme/continental) e Rosenfeld et al.
 # (1993) para chuva tropical quente-marítima no litoral do Nordeste.
 ZR_BY_RADAR = {"natal": (250.0, 1.2), "maceio": (250.0, 1.2), "salvador": (250.0, 1.2)}
-RR_MIN_DBZ = 10.0   # abaixo disso a taxa é registrada como 0
+RR_MIN_DBZ = 15.0   # abaixo disso a taxa é 0 (ar claro e eco fraco não viram chuva)
 RR_MAX_DBZ = 53.0   # teto de granizo do PPS/NEXRAD (Fulton et al. 1998)
 VIL_MAX_DBZ = 56.0  # teto de granizo do VIL (Greene & Clark 1972; NEXRAD)
 # Isotermas de 0 °C e -20 °C (km) usadas no MESH/POSH quando não há valor do
@@ -37,6 +37,14 @@ POH_DELTA_H_KM = [1.625, 1.875, 2.125, 2.375, 2.625, 2.925, 3.3, 3.75, 4.225, 4.
 POH_PERCENT = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
 # Camadas da refletividade por camada (NEXRAD LRM): 0-24 kft, 24-33 kft, 33-60 kft.
 LCR_LAYERS_M = {"LCR_BAIXA": (0, 7300), "LCR_MEDIA": (7300, 10100), "LCR_ALTA": (10100, 18300)}
+# Controle de qualidade (o cappi15l do INPE chega sem filtro de ruído).
+QC_SPECKLE_WINDOW = 5        # janela (pixels de ~1 km) para contar vizinhos com dado
+QC_SPECKLE_MIN_VALID = 8     # mínimo de vizinhos com dado na janela 5x5 (de 25)
+QC_SPOKE_MIN_RANGE_KM = 10.0
+QC_SPOKE_MIN_COVER = 0.15    # fração do raio com eco para um azimute de 1° ser suspeito
+QC_SPOKE_MIN_EXCESS = 0.12   # quanto acima dos azimutes vizinhos
+QC_HAIL_MIN_LOW_DBZ = 30.0   # H45/ET50 só com eco >= 30 dBZ abaixo de 7,3 km na coluna
+MAX_AGE_MIN_DEFAULT = 90.0   # scan mais velho que isso não é publicado como "último"
 # Acumulados: janela (min) e maior intervalo que um scan pode representar (min).
 ACCUM_WINDOWS_MIN = {"CHUVA_1H": 60, "CHUVA_24H": 1440}
 ACCUM_MAX_GAP_MIN = 15.0
@@ -175,6 +183,55 @@ def load_cappi15l(payload: bytes):
     if len(levels) < 2:
         raise ValueError("CAPPI multinível precisa de pelo menos dois níveis.")
     return data, levels, lat, lon, source
+
+
+def quality_control(dbz: np.ndarray, lat, lon, site=None):
+    """Remove ruído do CAPPI: raios de interferência e speckle (pixels isolados).
+
+    1. Interferência: azimutes de 1° em que o eco cobre uma fração do raio muito
+       maior que nos azimutes vizinhos (traços retos saindo do radar) são
+       removidos em todos os níveis, junto com o azimute de cada lado.
+    2. Speckle: em cada nível, pixel com dado e menos de QC_SPECKLE_MIN_VALID
+       vizinhos com dado na janela 5x5 é removido.
+    Devolve (dbz_filtrado, estatísticas).
+    """
+    from scipy import ndimage
+    dbz = np.array(dbz, dtype=np.float32, copy=True)
+    valid = valid_mask(dbz)
+    lat = np.asarray(lat, dtype=float)
+    lon = np.asarray(lon, dtype=float)
+    if site is None:
+        site = ((lat.min() + lat.max()) / 2, (lon.min() + lon.max()) / 2)
+    la, lo = np.meshgrid(lat, lon, indexing="ij")
+    y = (la - site[0]) * 111.32
+    x = (lo - site[1]) * 111.32 * np.cos(np.radians(site[0]))
+    rng = np.hypot(x, y)
+    az = ((np.degrees(np.arctan2(x, y)) + 360.0) % 360.0).astype(int) % 360
+    echo = np.any(valid, axis=0)
+    ring = rng > QC_SPOKE_MIN_RANGE_KM
+    total = np.bincount(az[ring], minlength=360)
+    with_echo = np.bincount(az[ring & echo], minlength=360)
+    cover = with_echo / np.maximum(total, 1)
+    spokes = np.zeros(360, dtype=bool)
+    for a in range(360):
+        side = [cover[(a + k) % 360] for k in (-8, -7, -6, -5, -4, -3, 3, 4, 5, 6, 7, 8)]
+        base = float(np.median(side))
+        if cover[a] >= QC_SPOKE_MIN_COVER and cover[a] - base >= QC_SPOKE_MIN_EXCESS and cover[a] >= 3 * base:
+            spokes[a] = True
+    flagged = spokes | np.roll(spokes, 1) | np.roll(spokes, -1)
+    spoke_px = flagged[az] & ring
+    removed_spoke = int((valid & spoke_px[None]).sum())
+    dbz[:, spoke_px] = NODATA
+    valid = valid_mask(dbz)
+    removed_speckle = 0
+    for k in range(dbz.shape[0]):
+        count = ndimage.uniform_filter(valid[k].astype(np.float32), QC_SPECKLE_WINDOW, mode="constant") \
+            * QC_SPECKLE_WINDOW ** 2
+        lonely = valid[k] & (count < QC_SPECKLE_MIN_VALID - 0.5)
+        removed_speckle += int(lonely.sum())
+        dbz[k][lonely] = NODATA
+    return dbz, {"spokeAzimuthsDeg": [int(a) for a in np.nonzero(flagged)[0]],
+                 "removedSpokePixels": removed_spoke, "removedSpecklePixels": removed_speckle}
 
 
 def valid_mask(dbz: np.ndarray) -> np.ndarray:
@@ -348,9 +405,18 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray, radar: str = "",
     })
 
     # Topos com outros limiares e altura do eco de 45 dBZ (H45).
+    low_sel = levels_m <= LCR_LAYERS_M["LCR_BAIXA"][1]
+    low_max = np.max(np.where(valid[low_sel], dbz[low_sel], -np.inf), axis=0) if np.any(low_sel) \
+        else np.full(dbz.shape[1:], -np.inf)
     for name, thr in (("ET30", 30.0), ("ET50", 50.0), ("H45", 45.0)):
-        products[name] = (echo_top(dbz, valid, levels_m, thr), "km", "ESTIMATED", -1.0,
-                          {"method": f"highest CAPPI level >= {thr:g} dBZ, interpolated to the threshold; 0 = no echo >= threshold",
+        top = echo_top(dbz, valid, levels_m, thr)
+        rule = ""
+        if thr >= 45.0:
+            # Núcleo forte em altura sem eco >= 30 dBZ embaixo não é físico: é ruído.
+            top[(top > 0) & (low_max < QC_HAIL_MIN_LOW_DBZ)] = 0.0
+            rule = f"; requires >= {QC_HAIL_MIN_LOW_DBZ:g} dBZ below 7.3 km in the column"
+        products[name] = (top, "km", "ESTIMATED", -1.0,
+                          {"method": f"highest CAPPI level >= {thr:g} dBZ, interpolated to the threshold; 0 = no echo >= threshold{rule}",
                            "thresholdDbz": thr, "verticalResolutionKm": 1.0})
     h45 = products["H45"][0]
     poh = np.full(h45.shape, NODATA, dtype=np.float32)
@@ -542,6 +608,7 @@ def rain_accumulations(radar: str, items: list[dict[str, Any]], lat, lon,
             skipped += 1
             print(f"AVISO: scan {it.get('id')} descartado no acumulado: {exc}", flush=True)
             continue
+        dbz_i, _ = quality_control(dbz_i, lat_i, lon_i)
         rr_i = rain_rate(dbz_i, levels_i, radar)[0]
         ok = rr_i != NODATA
         used += 1
@@ -587,15 +654,23 @@ def parse_isotherms(text: str) -> dict[str, tuple[float, float]]:
     return out
 
 
-def process_one(radar, output, isotherms_km=None, accumulate=True, cache_dir=None):
+def process_one(radar, output, isotherms_km=None, accumulate=True, cache_dir=None,
+                max_age_min=MAX_AGE_MIN_DEFAULT, now=None):
     items = multilevel_items(radar)
     item = items[-1]
+    age_min = ((now or datetime.now(timezone.utc)) - item_time(item)).total_seconds() / 60.0
+    if max_age_min and age_min > max_age_min:
+        raise RuntimeError(f"último scan do INPE é de {item_time(item):%d/%m %H:%M} UTC "
+                           f"({age_min / 60:.1f} h); não é publicado como atual")
     timestamp = item_time(item).strftime("%Y%m%d%H%M")
     asset = item["assets"]["cappi15l"]
     radar_cache = (cache_dir / radar) if cache_dir else None
     if radar_cache:
         radar_cache.mkdir(parents=True, exist_ok=True)
     dbz, levels, lat, lon, source = load_cappi15l(_cached_cappi(item, radar_cache))
+    dbz, qc_stats = quality_control(dbz, lat, lon)
+    source["qualityControl"] = qc_stats
+    print(f"QC {radar}: {qc_stats}", flush=True)
     products = calculate_products(dbz, levels, radar=radar, isotherms_km=isotherms_km)
     if accumulate:
         try:
@@ -661,6 +736,9 @@ def main():
     parser.add_argument("--summary-json", type=Path, help="Grava o resumo do lote neste arquivo.")
     parser.add_argument("--no-maps", action="store_true", help="Não gera os PNG cartográficos.")
     parser.add_argument("--no-accum", action="store_true", help="Não calcula CHUVA_1H/CHUVA_24H.")
+    parser.add_argument("--max-age-min", type=float,
+                        default=float(os.environ.get("RADAR_MAX_AGE_MIN", MAX_AGE_MIN_DEFAULT)),
+                        help="Idade máxima do último scan (min); 0 desliga.")
     parser.add_argument("--cache-dir", type=Path,
                         default=Path(os.environ.get("RADAR_CACHE_DIR", Path.home() / ".cache" / "sideral-cappi")),
                         help="Cache dos cappi15l baixados (reaproveitado entre execuções).")
@@ -674,7 +752,8 @@ def main():
         try:
             print(f"\n=== PROCESSANDO RADAR {radar.upper()} ===", flush=True)
             summary, data = process_one(radar, args.output_dir, isotherms.get(radar),
-                                        accumulate=not args.no_accum, cache_dir=args.cache_dir)
+                                        accumulate=not args.no_accum, cache_dir=args.cache_dir,
+                                        max_age_min=args.max_age_min)
             results.append(summary)
             radar_data.append(data)
         except Exception as exc:
