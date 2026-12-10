@@ -3,7 +3,7 @@
 
 This is an image-derived velocity estimate, not the radar's native Doppler gate
 format. The binary file has a 80-byte little-endian header followed by a
-row-major int16 grid. Values are stored in tenths of the legend's unit.
+row-major int16 grid. Values are stored in tenths of m/s (legend unit of the CPTEC PPI-V).
 """
 from __future__ import annotations
 
@@ -308,7 +308,7 @@ def main(argv: list[str] | None = None) -> int:
         "header": meta,
         "qualityControl": qc,
         "statistics": stats,
-        "legendUnit": legend_payload.get("unit"),
+        "legendUnit": legend_payload.get("unit") or "m/s",  # CPTEC PPI-V: m/s, 1ª elevação
         "georeferencing": "not_calibrated",
         "polarGeometry": polar_meta,
         "imageSha256": hashlib.sha256(image_bytes).hexdigest(),
