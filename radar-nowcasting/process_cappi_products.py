@@ -24,7 +24,13 @@ ET_THRESHOLD_DBZ = 18.0
 MP_A, MP_B = 200.0, 1.6
 # Z-R por regime: Marshall-Palmer (estratiforme/continental) e Rosenfeld et al.
 # (1993) para chuva tropical quente-marítima no litoral do Nordeste.
-ZR_BY_RADAR = {"natal": (250.0, 1.2), "maceio": (250.0, 1.2), "salvador": (250.0, 1.2)}
+ZR_CONVECTIVE = (300.0, 1.4)   # WSR-88D convectivo
+ZR_CONVECTIVE_BY_RADAR = {"natal": (250.0, 1.2), "maceio": (250.0, 1.2), "salvador": (250.0, 1.2)}
+GRID_KM = 1.0                  # espaçamento da grade cappi15l do INPE
+STEINER_BG_RADIUS_KM = 11.0
+CLEAR_AIR_MAX_DBZ = 20.0
+VILD_MIN_VIL = 1.0             # kg/m²
+VILD_MIN_ET_KM = 3.0
 RR_MIN_DBZ = 15.0   # abaixo disso a taxa é 0 (ar claro e eco fraco não viram chuva)
 RR_MAX_DBZ = 53.0   # teto de granizo do PPS/NEXRAD (Fulton et al. 1998)
 VIL_MAX_DBZ = 56.0  # teto de granizo do VIL (Greene & Clark 1972; NEXRAD)
@@ -182,7 +188,10 @@ def load_cappi15l(payload: bytes):
             source = {"variable": "dbz", "units": ds["dbz"].attrs.get("units", "dBZ"),
                       "fillValuesSanitized": True, "dimensions": list(ds["dbz"].dims),
                       "levelUnits": units, "levelsAssumed": levels_assumed,
-                      "latAscending": bool(lat[-1] > lat[0])}
+                      "latAscending": bool(lat[-1] > lat[0]),
+                      # Para descobrir a referência das alturas (MSL ou acima do radar).
+                      "globalAttrs": {k: str(v)[:200] for k, v in ds.attrs.items()},
+                      "levelAttrs": {k: str(v)[:200] for k, v in ds["sfc"].attrs.items()} if "sfc" in ds else {}}
     if len(levels) < 2:
         raise ValueError("CAPPI multinível precisa de pelo menos dois níveis.")
     return data, levels, lat, lon, source
@@ -269,19 +278,62 @@ def echo_top(dbz: np.ndarray, valid: np.ndarray, levels_m: np.ndarray, threshold
     return out
 
 
-def rain_rate(dbz: np.ndarray, levels_m: np.ndarray, radar: str = ""):
-    """Z-R no nível CAPPI mais baixo com dado em cada pixel, teto de 53 dBZ."""
+def convective_mask(z_low: np.ndarray, ok: np.ndarray, grid_km: float = GRID_KM) -> np.ndarray:
+    """Classificação convectiva/estratiforme de Steiner, Houze & Yuter (1995).
+
+    Fundo = média de Z linear dos pixels com eco num raio de 11 km. Núcleo
+    convectivo: Z >= 40 dBZ ou Z - fundo >= 10 - fundo²/180 (0 acima de 42,43 dBZ).
+    Cada núcleo é expandido por 1 a 5 km conforme o fundo.
+    """
+    from scipy import ndimage
+    r = int(round(STEINER_BG_RADIUS_KM / grid_km))
+    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+    disk = ((yy ** 2 + xx ** 2) <= r * r).astype(np.float32)
+    echo = ok & (z_low >= 0)
+    zlin = np.where(echo, np.power(10.0, z_low / 10.0), 0.0)
+    total = ndimage.convolve(zlin, disk, mode="constant")
+    count = ndimage.convolve(echo.astype(np.float32), disk, mode="constant")
+    bg = np.where(count > 0, 10 * np.log10(np.maximum(total / np.maximum(count, 1), 1e-6)), 0.0)
+    peak = np.where(bg < 0, 10.0, np.where(bg < 42.43, 10.0 - bg ** 2 / 180.0, 0.0))
+    core = echo & ((z_low >= 40.0) | (z_low - bg >= peak))
+    out = np.zeros_like(core)
+    for radius_km, lo, hi in ((1, -np.inf, 20), (2, 20, 25), (3, 25, 30), (4, 30, 35), (5, 35, np.inf)):
+        sel = core & (bg >= lo) & (bg < hi)
+        if not sel.any():
+            continue
+        k = int(round(radius_km / grid_km))
+        ky, kx = np.mgrid[-k:k + 1, -k:k + 1]
+        out |= ndimage.binary_dilation(sel, structure=(ky ** 2 + kx ** 2) <= k * k)
+    return out & ok
+
+
+def rain_rate(dbz: np.ndarray, levels_m: np.ndarray, radar: str = "", return_class: bool = False):
+    """Taxa de chuva no nível CAPPI mais baixo com dado em cada pixel.
+
+    - Z-R por tipo (Steiner 1995): convectivo Z=300R^1,4 (WSR-88D; tropical Z=250R^1,2
+      em Natal, Maceió e Salvador), estratiforme Z=200R^1,6 (Marshall-Palmer).
+    - Teto de 53 dBZ; taxa 0 abaixo de 15 dBZ.
+    - Ar claro: eco entre 15 e 20 dBZ só conta como chuva se houver >= 15 dBZ em
+      pelo menos dois níveis da coluna (eco de ar claro e insetos é raso).
+    """
     valid = valid_mask(dbz)
     any_data = np.any(valid, axis=0)
-    zr_a, zr_b = ZR_BY_RADAR.get(radar.lower(), (MP_A, MP_B))
     lowest = np.argmax(valid, axis=0)
     z_low = np.take_along_axis(dbz.astype(float), lowest[None], axis=0)[0]
+    z_low = np.where(any_data, z_low, -np.inf)
+    levels_with_rain = np.sum(valid & (dbz >= RR_MIN_DBZ), axis=0)
+    rain = any_data & (z_low >= RR_MIN_DBZ) & ((z_low >= CLEAR_AIR_MAX_DBZ) | (levels_with_rain >= 2))
+    conv = convective_mask(np.where(any_data, z_low, 0.0), any_data)
+    conv_a, conv_b = ZR_CONVECTIVE_BY_RADAR.get(radar.lower(), ZR_CONVECTIVE)
+    a = np.where(conv, conv_a, MP_A)
+    b = np.where(conv, conv_b, MP_B)
     rr = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
     rr[any_data] = 0.0
-    rain = any_data & (z_low >= RR_MIN_DBZ)
     z_lin = np.power(10.0, np.minimum(z_low[rain], RR_MAX_DBZ) / 10.0)
-    rr[rain] = np.power(z_lin / zr_a, 1.0 / zr_b).astype(np.float32)
-    return rr, zr_a, zr_b
+    rr[rain] = np.power(z_lin / a[rain], 1.0 / b[rain]).astype(np.float32)
+    zr = {"convective": [conv_a, conv_b], "stratiform": [MP_A, MP_B],
+          "convectiveFraction": round(float((conv & rain).sum() / max(rain.sum(), 1)), 3)}
+    return (rr, zr, conv & rain) if return_class else (rr, zr)
 
 
 def poh_from_delta_h(delta_h_km: np.ndarray) -> np.ndarray:
@@ -326,12 +378,14 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray, radar: str = "",
     vil = np.where(covered, vil, NODATA).astype(np.float32)
 
     vild = np.full(dbz.shape[1:], NODATA, dtype=np.float32)
-    vild_ok = covered & has_echo & (et > 0)
+    # VILD só onde há tempestade: com VIL < 1 kg/m² ou topo < 3 km a razão é ruído.
+    vild_ok = covered & has_echo & (et >= VILD_MIN_ET_KM) & (vil >= VILD_MIN_VIL)
+    vild[covered & ~vild_ok] = 0.0
     vild[vild_ok] = vil[vild_ok] / et[vild_ok]
 
     # Z-R no nível CAPPI mais baixo com dado em cada pixel (abaixo da banda
     # brilhante na maior parte do ano), com teto de granizo em 53 dBZ.
-    rr, zr_a, zr_b = rain_rate(dbz, levels_m, radar)
+    rr, zr = rain_rate(dbz, levels_m, radar)
 
     # Witt et al. (1998) hail algorithm: vertical hail kinetic-energy flux,
     # temperature weighting, SHI, MESH and POSH. CAPPI has no temperature
@@ -400,10 +454,12 @@ def calculate_products(dbz: np.ndarray, levels_m: np.ndarray, radar: str = "",
                 {"method": f"partial trapezoidal integration 3.44e-6 * Z^(4/7), Z capped at {VIL_MAX_DBZ:.0f} dBZ",
                  "coverage": f"{levels_m[0]/1000:.1f}-{levels_m[-1]/1000:.1f} km"}),
         "VILD": (vild, "g/m3", "ESTIMATED", -1.0,
-                 {"method": "partial VIL divided by echo-top height"}),
+                 {"method": f"partial VIL divided by echo-top height where VIL >= {VILD_MIN_VIL:g} kg/m2 "
+                            f"and ET >= {VILD_MIN_ET_KM:g} km; 0 elsewhere"}),
         "RR": (rr, "mm/h", "ESTIMATED", -1.0,
-               {"method": f"Z-R Z={zr_a:g}R^{zr_b:g} on lowest available CAPPI level, Z capped at {RR_MAX_DBZ:.0f} dBZ",
-                "A": zr_a, "B": zr_b, "minDbz": RR_MIN_DBZ, "maxDbz": RR_MAX_DBZ,
+               {"method": "Steiner convective/stratiform Z-R on lowest available CAPPI level, "
+                          f"Z capped at {RR_MAX_DBZ:.0f} dBZ, clear-air gate {RR_MIN_DBZ:.0f}-{CLEAR_AIR_MAX_DBZ:.0f} dBZ",
+                "zr": zr, "minDbz": RR_MIN_DBZ, "maxDbz": RR_MAX_DBZ,
                 "notSurfaceGaugeCalibrated": True}),
     })
 
@@ -658,7 +714,7 @@ def parse_isotherms(text: str) -> dict[str, tuple[float, float]]:
 
 
 def process_one(radar, output, isotherms_km=None, accumulate=True, cache_dir=None,
-                max_age_min=MAX_AGE_MIN_DEFAULT, now=None):
+                max_age_min=MAX_AGE_MIN_DEFAULT, now=None, use_soundings=True, use_gauges=True):
     items = multilevel_items(radar)
     item = items[-1]
     age_min = ((now or datetime.now(timezone.utc)) - item_time(item)).total_seconds() / 60.0
@@ -674,12 +730,48 @@ def process_one(radar, output, isotherms_km=None, accumulate=True, cache_dir=Non
     dbz, qc_stats = quality_control(dbz, lat, lon)
     source["qualityControl"] = qc_stats
     print(f"QC {radar}: {qc_stats}", flush=True)
+    site_lat, site_lon, site_source = _site_from_item(item, lat, lon)
+    isotherm_meta = {"source": "RADAR_ISOTHERMS / --isotherms"} if isotherms_km else None
+    if isotherms_km is None and use_soundings:
+        try:
+            from isotherms import isotherms_for
+            isotherms_km, isotherm_meta = isotherms_for(site_lat, site_lon, item_time(item))
+            print(f"ISOTERMAS {radar}: 0 °C {isotherms_km[0]} km, -20 °C {isotherms_km[1]} km ({isotherm_meta})", flush=True)
+        except Exception as exc:
+            print(f"AVISO: isotermas da sondagem indisponíveis para {radar}: {type(exc).__name__}: {exc}", flush=True)
     products = calculate_products(dbz, levels, radar=radar, isotherms_km=isotherms_km)
+    for name in ("MESH", "POSH", "POH"):
+        if name in products and isotherm_meta:
+            products[name][4]["isotherms"] = isotherm_meta
     if accumulate:
         try:
             products.update(rain_accumulations(radar, items, lat, lon, radar_cache))
         except Exception as exc:  # acumulado não pode derrubar os produtos do scan
             print(f"AVISO: acumulado de {radar} falhou: {type(exc).__name__}: {exc}", flush=True)
+        if use_gauges and any(k in products for k in ACCUM_WINDOWS_MIN):
+            try:
+                import gauges
+                rows = gauges.fetch_gauges()
+                for name in ACCUM_WINDOWS_MIN:
+                    if name not in products:
+                        continue
+                    grid, unit, status, alt, method = products[name]
+                    grid, adj = gauges.adjust(name, grid, lat, lon, (site_lat, site_lon), item_time(item), rows)
+                    method = dict(method, gaugeAdjustment=adj)
+                    if adj["applied"]:
+                        method["notSurfaceGaugeCalibrated"] = False
+                        method["method"] += f"; mean-field bias {adj['bias']} from {adj['pairs']} gauges"
+                    products[name] = (grid, unit, status, alt, method)
+                    print(f"PLUVIOMETROS {radar} {name}: {adj}", flush=True)
+                    if name == "CHUVA_1H" and adj["applied"] and "RR" in products:
+                        # O viés horário corrige também a taxa instantânea (prática do MFB operacional).
+                        rr, u, st, al, m = products["RR"]
+                        rr = np.where((rr != NODATA) & (rr > 0), rr * adj["bias"], rr).astype(np.float32)
+                        m = dict(m, gaugeAdjustment=adj, notSurfaceGaugeCalibrated=False)
+                        m["method"] += f"; hourly mean-field bias {adj['bias']}"
+                        products["RR"] = (rr, u, st, al, m)
+            except Exception as exc:
+                print(f"AVISO: pluviômetros indisponíveis: {type(exc).__name__}: {exc}", flush=True)
     output.mkdir(parents=True, exist_ok=True)
     files, release_files = [], []
     for product, (grid, unit, status, altitude, method) in products.items():
@@ -696,7 +788,6 @@ def process_one(radar, output, isotherms_km=None, accumulate=True, cache_dir=Non
         files += [str(bin_path), str(png_path)]
         if product not in RAW_ONLY_PRODUCTS:
             release_files += [str(bin_path), str(png_path)]
-    site_lat, site_lon, site_source = _site_from_item(item, lat, lon)
     layers = {name: products[name] for name in MAP_PRODUCTS if name in products}
     summary = {"radar": radar, "item": item.get("id"), "timestampUtc": timestamp,
                "sourceAsset": asset["href"], "source": source, "levelsM": levels.tolist(),
@@ -704,7 +795,7 @@ def process_one(radar, output, isotherms_km=None, accumulate=True, cache_dir=Non
                "accumulation": {k: products[k][4] for k in ACCUM_WINDOWS_MIN if k in products},
                "site": {"lat": site_lat, "lon": site_lon, "source": site_source},
                "isothermsKm": list(isotherms_km or DEFAULT_ISOTHERMS_KM),
-               "isothermsAssumed": isotherms_km is None,
+               "isothermsAssumed": isotherms_km is None, "isothermsSource": isotherm_meta,
                "pyartVersion": getattr(pyart, "__version__", "unknown")}
     return summary, {"radar": radar, "timestamp": timestamp, "lat": lat, "lon": lon,
                      "site": (site_lat, site_lon), "layers": layers}
@@ -747,6 +838,8 @@ def main():
     parser.add_argument("--summary-json", type=Path, help="Grava o resumo do lote neste arquivo.")
     parser.add_argument("--no-maps", action="store_true", help="Não gera os PNG cartográficos.")
     parser.add_argument("--no-accum", action="store_true", help="Não calcula CHUVA_1H/CHUVA_24H.")
+    parser.add_argument("--no-soundings", action="store_true", help="Não busca isotermas na sondagem ECMWF.")
+    parser.add_argument("--no-gauges", action="store_true", help="Não ajusta acumulados pelos pluviômetros.")
     parser.add_argument("--max-age-min", type=float,
                         default=float(os.environ.get("RADAR_MAX_AGE_MIN", MAX_AGE_MIN_DEFAULT)),
                         help="Idade máxima do último scan (min); 0 desliga.")
@@ -764,7 +857,8 @@ def main():
             print(f"\n=== PROCESSANDO RADAR {radar.upper()} ===", flush=True)
             summary, data = process_one(radar, args.output_dir, isotherms.get(radar),
                                         accumulate=not args.no_accum, cache_dir=args.cache_dir,
-                                        max_age_min=args.max_age_min)
+                                        max_age_min=args.max_age_min,
+                                        use_soundings=not args.no_soundings, use_gauges=not args.no_gauges)
             results.append(summary)
             radar_data.append(data)
         except Exception as exc:

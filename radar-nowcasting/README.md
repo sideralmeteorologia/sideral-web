@@ -84,6 +84,12 @@ Produtos gerados:
 
 Esses nove produtos vão para a branch raw `sideral-data-radar-products-latest`. A release continua com o conjunto anterior para não ultrapassar o limite de uploads do GitHub.
 
+Melhorias de confiança:
+- Isotermas reais: `isotherms.py` lê a sondagem ECMWF IFS 0,25° da Sideral (branch `sideral-data-sondagens-ecmwf-ifs-latest`, formato SND1) por faixa de bytes e tira as alturas de 0 °C (cruzamento mais alto) e −20 °C no ponto e no horário (±3 h) mais próximos de cada radar. MESH, POSH e POH passam a usar esses valores; `RADAR_ISOTHERMS` ainda tem prioridade, e sem sondagem voltam os 4/7 km assumidos e marcados. Alturas em km acima do nível do mar.
+- Chuva: classificação convectiva/estratiforme de Steiner, Houze & Yuter (1995) no nível mais baixo; Z-R convectiva Z=300R^1,4 (tropical Z=250R^1,2 em Natal, Maceió e Salvador) e estratiforme Z=200R^1,6. Eco de 15–20 dBZ só conta como chuva se tiver ≥ 15 dBZ em pelo menos dois níveis (ar claro é raso).
+- Pluviômetros: `gauges.py` busca CEMADEN/ANA/INMET no backend Sideral e calcula o viés médio (soma pluviômetro ÷ soma radar, média 3×3, 10–200 km do radar, os dois ≥ 1 mm em 24 h ou ≥ 0,5 mm em 1 h). O ajuste só é aplicado com ≥ 5 pares e se a validação cruzada deixa-um-fora reduzir o erro médio. O viés de 1 h também corrige o RR. O resultado vai em `gaugeAdjustment`.
+- VILD: só onde VIL ≥ 1 kg/m² e ET ≥ 3 km; fora disso 0.
+
 Controle de qualidade (`quality_control`), aplicado a cada scan antes de qualquer produto, inclusive nos scans do acumulado. O `cappi15l` do INPE chega sem filtro de ruído:
 - Interferência: azimutes de 1° em que o eco cobre ≥15% do raio e pelo menos 12 pontos percentuais (e 3×) acima dos azimutes vizinhos são removidos em todos os níveis, junto com o azimute de cada lado. São os traços retos que saem do radar (Salvador, Maceió, Macaé).
 - Speckle: em cada nível, pixel com dado e menos de 8 vizinhos com dado na janela 5×5 é removido.

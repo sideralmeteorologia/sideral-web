@@ -1,3 +1,4 @@
+from pathlib import Path
 import numpy as np
 from process_cappi_products import HEADER, MAGIC, NODATA, calculate_products, decode_bin, encode_bin
 
@@ -83,7 +84,7 @@ def test_echo_top_without_data_above_stays_at_level():
 
 def test_rain_rate_uses_lowest_level_and_hail_cap():
     a, b = 200.0, 1.6
-    capped = (10 ** (53 / 10) / a) ** (1 / b)
+    capped = (10 ** (53 / 10) / 300.0) ** (1 / 1.4)   # 70 dBZ é núcleo convectivo: Z=300R^1,4
     dbz, levels = _column([70, 20, 20], [2, 3, 4])
     rr = calculate_products(dbz, levels)["RR"][0][0, 0]
     assert abs(rr - capped) / capped < 1e-5          # ~100 mm/h, não ~865 mm/h
@@ -315,3 +316,76 @@ def test_stale_scan_is_not_published(tmp_path, monkeypatch):
     monkeypatch.setattr(P, "multilevel_items", lambda radar: [item])
     with pytest.raises(RuntimeError, match="não é publicado"):
         P.process_one("macae", tmp_path, now=datetime(2026, 12, 10, 14, 0, tzinfo=timezone.utc))
+
+
+
+# --- confiança média: chuva, isotermas e pluviômetros ------------------------
+
+def test_steiner_separates_core_from_stratiform():
+    from process_cappi_products import convective_mask
+    z = np.full((60, 60), 25.0)
+    z[28:32, 28:32] = 45.0                  # núcleo convectivo
+    conv = convective_mask(z, np.ones_like(z, dtype=bool))
+    assert conv[30, 30] and conv[27, 30]    # núcleo + raio de expansão
+    assert not conv[5, 5]                   # estratiforme uniforme
+
+
+def test_clear_air_shallow_weak_echo_is_not_rain():
+    from process_cappi_products import rain_rate
+    shallow = np.array([18.0, NODATA, NODATA], dtype=np.float32).reshape(3, 1, 1)
+    deep = np.array([18.0, 17.0, NODATA], dtype=np.float32).reshape(3, 1, 1)
+    levels = np.array([2000.0, 3000.0, 4000.0])
+    assert rain_rate(shallow, levels)[0][0, 0] == 0
+    assert rain_rate(deep, levels)[0][0, 0] > 0
+
+
+def test_isotherm_heights_from_profile():
+    from isotherms import isotherm_heights_km
+    z = np.array([100, 800, 1500, 3100, 4400, 5800, 7500, 9600])
+    t = np.array([28, 22, 17, 8, 0.5, -7, -18, -33])
+    h0, h20 = isotherm_heights_km(z, t)
+    assert abs(h0 - (4.4 + 1.4 * 0.5 / 7.5)) < 0.01
+    assert abs(h20 - (7.5 + 2.1 * 2 / 15)) < 0.01
+
+
+def test_snd1_roundtrip_reader(tmp_path):
+    import sys
+    from datetime import datetime, timezone
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "runners" / "soundings"))
+    from sounding_pack import SoundingWriter
+    from isotherms import PartedFile, Soundings, isotherm_heights_km
+    lat, lon = np.array([-27.0, -27.0]), np.array([-52.75, -52.5])
+    nlev = 5
+    w = SoundingWriter(tmp_path / "s.bin", lat, lon, nlev, 2, {"initTime": "2026-12-10T00:00:00Z"})
+    for h, shift in ((12, 0.0), (15, 1.0)):
+        levels = {"z": np.tile(np.array([500, 2000, 4000, 6000, 9000.0])[:, None], (1, 2)),
+                  "t": np.tile(np.array([25, 15, 3 + shift, -10, -30.0])[:, None], (1, 2))}
+        w.add_hour(h, f"2026-12-10T{h:02d}:00:00Z", levels, {})
+    w.close()
+    data = (tmp_path / "s.bin").read_bytes()
+    cut = len(data) // 2
+    parts = {"a": data[:cut], "b": data[cut:]}
+    fetch = lambda url, a=None, b=None: parts[url][a:b + 1]
+    snd = Soundings(PartedFile([("a", cut), ("b", len(data) - cut)], fetch), {"initTime": "2026-12-10T00:00:00Z"})
+    z, t, valid, point = snd.profile(-27.0, -52.55, datetime(2026, 12, 10, 14, 50, tzinfo=timezone.utc))
+    assert valid.hour == 15 and point == (-27.0, -52.5)
+    assert np.allclose(t, [25, 15, 4, -10, -30])
+    h0, _ = isotherm_heights_km(z, t)
+    assert abs(h0 - (4.0 + 2.0 * 4 / 14)) < 0.01
+
+
+def test_gauge_bias_applied_only_when_it_helps():
+    from datetime import datetime, timezone
+    import gauges
+    lat = np.linspace(-28.0, -26.0, 201)
+    lon = np.linspace(-53.6, -51.6, 201)
+    grid = np.full((201, 201), 10.0, dtype=np.float32)
+    end = datetime(2026, 12, 10, 15, 0, tzinfo=timezone.utc)
+    rows = [{"id": k, "network": "CEMADEN", "lat": -27.0 + dy, "lon": -52.6 + dx, "rain1h": None,
+             "rain24h": 20.0 + 0.5 * k, "observedAt": end}
+            for k, (dy, dx) in enumerate([(0.3, 0), (-0.3, 0), (0, 0.4), (0, -0.4), (0.5, 0.5), (-0.5, -0.5)])]
+    out, meta = gauges.adjust("CHUVA_24H", grid, lat, lon, (-27.0, -52.6), end, rows)
+    assert meta["applied"] and 2.0 < meta["bias"] < 2.4 and meta["pairs"] == 6
+    assert abs(float(out[100, 100]) - 10.0 * meta["bias"]) < 1e-4
+    few, meta2 = gauges.adjust("CHUVA_24H", grid, lat, lon, (-27.0, -52.6), end, rows[:3])
+    assert not meta2["applied"] and np.array_equal(few, grid)
