@@ -52,6 +52,9 @@ ACCUM_MAX_GAP_MIN = 15.0
 MAP_PRODUCTS = ("COMPOSTA", "Z_02KM", "Z_03KM", "VIL", "ET", "MESH", "POSH", "RR",
                 "ET30", "ET50", "H45", "POH", "LCR_BAIXA", "LCR_MEDIA", "LCR_ALTA",
                 "CHUVA_1H", "CHUVA_24H")
+# Quadros de zoom em volta do radar, onde as células polares de 0,5° ficam visíveis.
+ZOOM_PRODUCTS = ("COMPOSTA", "Z_02KM", "RR", "CHUVA_1H")
+ZOOM_RADIUS_KM = 60.0
 # Produtos desta versão: vão para a branch raw; a release continua com o conjunto
 # anterior para não aumentar o número de uploads (limite de criação do GitHub).
 RAW_ONLY_PRODUCTS = ("ET30", "ET50", "H45", "POH", "LCR_BAIXA", "LCR_MEDIA", "LCR_ALTA",
@@ -725,6 +728,13 @@ def render_maps(radar_data, output):
                              radar=main["radar"], timestamp=main["timestamp"], site=main["site"],
                              status=status, method=method, neighbours=neighbours, sites=sites)
             files.append(str(path))
+            if product in ZOOM_PRODUCTS:
+                zoom = output / f"{main['radar']}_{product.lower()}_{main['timestamp']}_zoom_mapa.png"
+                render_radar_map(zoom, grid, main["lat"], main["lon"], product=product, unit=unit,
+                                 radar=main["radar"], timestamp=main["timestamp"], site=main["site"],
+                                 status=status, method=method, neighbours=neighbours, sites=sites,
+                                 view_radius_km=ZOOM_RADIUS_KM)
+                files.append(str(zoom))
     return files
 
 
@@ -769,7 +779,8 @@ def main():
             print(f"MAPS_FAILED {type(exc).__name__}: {exc}", flush=True)
     total_files = sum(len(x["files"]) for x in results) + len(map_files)
     raw_only_maps = tuple(f"_{p.lower()}_" for p in RAW_ONLY_PRODUCTS)
-    release_maps = [f for f in map_files if not any(tag in Path(f).name for tag in raw_only_maps)]
+    release_maps = [f for f in map_files
+                    if not any(tag in Path(f).name for tag in raw_only_maps) and "_zoom_" not in Path(f).name]
     summary = {"collection": COLLECTION, "requestedRadars": radars,
                "releaseFiles": [f for x in results for f in x["releaseFiles"]] + release_maps,
                "successfulRadars": [x["radar"] for x in results],

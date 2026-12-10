@@ -136,7 +136,7 @@ def _zero_layer(grid, product):
 # É só desenho: a fonte continua sendo o CAPPI cartesiano de 1 km.
 POLAR_AZ_DEG = 0.5
 POLAR_GATE_KM = 1.0
-POLAR_LABEL = "Polar 0,5° · reamostrado do CAPPI 1 km"
+POLAR_LABEL = "Modo Super Res (visual polar 0,5° × 1 km) · dados CAPPI 1 km do INPE"
 
 
 def sample_raster(grid, lat, lon, site, extent, shape, polar=True,
@@ -199,10 +199,11 @@ def render_radar_map(path: Path, grid, lat, lon, *, product: str, unit: str, rad
     lon = np.asarray(lon, dtype=float)
     site_lat, site_lon = site
     coslat = math.cos(math.radians(site_lat))
+    half_lat_km = (lat.max() - lat.min()) * 111.32 / 2
+    half_lon_km = (lon.max() - lon.min()) * 111.32 * coslat / 2
+    grid_radius_km = max(50.0, min(half_lat_km, half_lon_km))
     if view_radius_km is None:
-        half_lat_km = (lat.max() - lat.min()) * 111.32 / 2
-        half_lon_km = (lon.max() - lon.min()) * 111.32 * coslat / 2
-        view_radius_km = max(50.0, min(half_lat_km, half_lon_km))
+        view_radius_km = grid_radius_km
     # Vista: altura útil (abaixo da escala) ~2,6 raios, largura pela proporção da imagem.
     map_h_px = HEIGHT_PX - BAR_PX
     half_h_deg = 1.3 * view_radius_km / 111.32
@@ -241,8 +242,8 @@ def render_radar_map(path: Path, grid, lat, lon, *, product: str, unit: str, rad
 
     # Limite da grade do radar principal (não é o alcance quantitativo publicado).
     theta = np.linspace(0, 2 * np.pi, 361)
-    ax.plot(site_lon + view_radius_km / (111.32 * coslat) * np.sin(theta),
-            site_lat + view_radius_km / 111.32 * np.cos(theta),
+    ax.plot(site_lon + grid_radius_km / (111.32 * coslat) * np.sin(theta),
+            site_lat + grid_radius_km / 111.32 * np.cos(theta),
             color=(1, 1, 1, 0.25), lw=0.8, ls=(0, (4, 4)), zorder=5)
 
     for s in sites or []:
