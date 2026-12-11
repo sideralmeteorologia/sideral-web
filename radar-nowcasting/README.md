@@ -113,6 +113,10 @@ O INPE já entrega CAPPI como grade cartesiana, portanto o NetCDF é lido com xa
 
 O BIN usa o formato `SRGRID01`, cabeçalho fixo de 136 bytes e matriz float32 little-endian, com timestamp UTC, radar, produto, unidade, estado e limites geográficos. O campo de estado tem 8 bytes: os valores gravados são `OBSERVED`, `DERIVED` e `ESTIMATE` (de "ESTIMATED"). Os limites lat/lon são os centros das células das bordas, não as bordas. A linha 0 corresponde ao primeiro valor de latitude do NetCDF; o resumo do lote informa `latAscending`. Cada PNG identifica produto, radar, horário, unidade e metodologia.
 
+## Geometria do PPI-V (`ppi_vr.py`)
+
+O frame PPI-V da 1ª elevação vem do nowcasting do CPTEC, em m/s. O workflow lê no catálogo do CPTEC os limites geográficos do frame (`bounds`) e passa `--bounds oeste,sul,leste,norte`. Com eles, a imagem é tratada como Web Mercator: o centro do radar é o centro do frame, cada gate fica na distância e no azimute reais (destino esférico), o alcance é a menor distância do centro à borda e o espaçamento dos gates é o tamanho do pixel no centro. A amostragem é por vizinho mais próximo, sem misturar cores da legenda. Sem `bounds`, vale o círculo de 250 km assumido e o BIN registra `rangeAssumed`.
+
 ## Diagnósticos Doppler experimentais (`doppler_products.py`)
 
 Derivados da PPI-V digitalizada, sem dealiasing; não usar operacionalmente.

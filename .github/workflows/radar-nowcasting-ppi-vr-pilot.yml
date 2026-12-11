@@ -66,12 +66,10 @@ jobs:
           INPUT_FRAME_URL: ${{ inputs.frame_url }}
         run: |
           set -euo pipefail
-          timestamp="${INPUT_TIMESTAMP:-}"
-          frame_url="${INPUT_FRAME_URL:-}"
-          if [[ -z "$frame_url" ]]; then
-            # Frames antigos são apagados pelo CPTEC (HTTP 404), então a URL é
-            # montada na hora: versão do catálogo + horário (o pedido ou o mais recente).
-            read -r timestamp frame_url < <(TS="$timestamp" python - <<'PY'
+          # Frames antigos são apagados pelo CPTEC (HTTP 404), então a URL é montada
+          # na hora (versão do catálogo + horário pedido ou o mais recente). Os limites
+          # geográficos do frame (bounds) vêm do mesmo catálogo e dão a geometria real.
+          read -r timestamp frame_url bounds < <(TS="${INPUT_TIMESTAMP:-}" URL="${INPUT_FRAME_URL:-}" python - <<'PY'
           import json, os
           from datetime import datetime, timezone
           from urllib.parse import quote
@@ -84,7 +82,15 @@ jobs:
               with urlopen(Request(url, headers=H), timeout=40) as r:
                   return json.loads(r.read().decode("utf-8"))
           catalog = get(f"{API}/paths/catalog")
-          version = next(s.get("version") for s in catalog.get("sources", []) if s.get("slug") == "radar")
+          source = next(s for s in catalog.get("sources", []) if s.get("slug") == "radar")
+          version = source.get("version")
+          bounds = "-"
+          for item in source.get("products", []):
+              layer = str(item.get("layer") or item.get("key") or "").replace("/", "~")
+              if layer == LAYER and item.get("bounds"):
+                  b = item["bounds"]  # [[sul, oeste], [norte, leste]]
+                  bounds = f"{float(b[0][1])},{float(b[0][0])},{float(b[1][1])},{float(b[1][0])}"
+                  break
           ts = os.environ.get("TS", "")
           if not ts:
               times = get(f"{API}/paths/radar/layers/{quote(LAYER, safe='')}/times").get("times") or []
@@ -95,27 +101,31 @@ jobs:
                   d = datetime.fromisoformat(t)
                   return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
               ts = max(parse(t) for t in times).strftime("%Y%m%d%H%M")
-          print(ts, f"{API}/paths/frames/radar/{quote(LAYER, safe='')}/{ts}/full?v={version}")
+          url = os.environ.get("URL") or f"{API}/paths/frames/radar/{quote(LAYER, safe='')}/{ts}/full?v={version}"
+          print(ts, url, bounds)
           PY
-            )
-          fi
+          )
           [[ "$timestamp" =~ ^[0-9]{12}$ ]] || { echo "timestamp inválido: $timestamp" >&2; exit 2; }
-          echo "Frame: $timestamp -> $frame_url"
+          echo "Frame: $timestamp -> $frame_url (bounds: $bounds)"
+          [[ "$bounds" != "-" ]] || echo "::warning::catálogo do CPTEC sem bounds para o PPI-V; usando o círculo de 250 km assumido"
           {
             echo "timestamp=$timestamp"
             echo "frame_url=$frame_url"
+            echo "bounds=${bounds/-/}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Baixar frame e gerar visualização PNG + grade BIN
         env:
           FRAME_TIMESTAMP: ${{ steps.frame.outputs.timestamp }}
           FRAME_URL: ${{ steps.frame.outputs.frame_url }}
+          FRAME_BOUNDS: ${{ steps.frame.outputs.bounds }}
         run: |
           set -euo pipefail
           mkdir -p output
           python radar-nowcasting/ppi_vr.py \
             --timestamp "$FRAME_TIMESTAMP" \
             --frame-url "$FRAME_URL" \
+            --bounds "$FRAME_BOUNDS" \
             --output "output/ppi_vr_${FRAME_TIMESTAMP}.bin" \
             --png-output "output/ppi_vr_${FRAME_TIMESTAMP}.png"
 
