@@ -45,7 +45,7 @@ def fetch_gauges(url: str = BACKEND_URL, timeout: int = 120) -> list[dict]:
     except ValueError:
         updated = datetime.now(timezone.utc)
     rows = []
-    stats = {"stations": len(stations), "network": 0, "withRain": 0, "withTime": 0}
+    stats = {"stations": len(stations), "network": 0, "withRain": 0, "withTime": 0, "snapshotTime": 0}
     for s in stations:
         if s.get("network") not in NETWORKS or s.get("lat") is None or s.get("lon") is None:
             continue
@@ -65,12 +65,18 @@ def fetch_gauges(url: str = BACKEND_URL, timeout: int = 120) -> list[dict]:
                     obs = obs.replace(tzinfo=timezone(timedelta(hours=-3)))
             except ValueError:
                 obs = None
+        time_source = "station"
         if obs is None:
-            continue
-        stats["withTime"] += 1
+            # O backend agrega CEMADEN sem horário por estação: os valores são o
+            # retrato da consulta, então valem no updatedAt do próprio backend.
+            obs = updated
+            time_source = "snapshot"
+            stats["snapshotTime"] += 1
+        else:
+            stats["withTime"] += 1
         rows.append({"id": s.get("id"), "network": s["network"], "lat": float(s["lat"]), "lon": float(s["lon"]),
                      "rain1h": s.get("rain1h"), "rain24h": s.get("rain24h"),
-                     "observedAt": obs.astimezone(timezone.utc)})
+                     "observedAt": obs.astimezone(timezone.utc), "timeSource": time_source})
     _CACHE["rows"] = rows
     _CACHE["stats"] = stats
     print(f"PLUVIOMETROS backend: {stats}", flush=True)
