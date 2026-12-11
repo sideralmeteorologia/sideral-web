@@ -111,7 +111,8 @@ jobs:
           {
             echo "timestamp=$timestamp"
             echo "frame_url=$frame_url"
-            echo "bounds=${bounds/-/}"
+            # "-" sozinho = sem bounds. (${bounds/-/} apagava o primeiro sinal de menos.)
+            if [[ "$bounds" == "-" ]]; then echo "bounds="; else echo "bounds=$bounds"; fi
           } >> "$GITHUB_OUTPUT"
 
       - name: Baixar frame e gerar visualização PNG + grade BIN
