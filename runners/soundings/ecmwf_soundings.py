@@ -25,6 +25,7 @@ from sounding_pack import SoundingWriter  # noqa: E402
 
 LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100, 50]
 PL_PARAMS = ["gh", "t", "q", "u", "v"]
+OPTIONAL_PL = ["w"]          # ω (Pa/s): entra no perfil quando o índice traz; a falta dele não derruba a rodada
 SFC_PARAMS = ["sp", "2t", "2d", "10u", "10v"]
 # América do Sul e oceano adjacente.
 LAT_N, LAT_S, LON_W, LON_E = 15.0, -60.0, -95.0, -25.0
@@ -82,7 +83,7 @@ def build_hour(fields: dict) -> tuple[dict, dict]:
     """fields[(param, level)] -> array (n,) já recortado. Devolve (levels, surface) para o writer."""
     ps = fields[("sp", 0)] / 100.0
     n = ps.size
-    levels = {k: np.full((len(LEVELS), n), np.nan) for k in ("p", "z", "t", "td", "u", "v")}
+    levels = {k: np.full((len(LEVELS), n), np.nan) for k in ("p", "z", "t", "td", "u", "v", "omega")}
     for k, lev in enumerate(LEVELS):
         under = lev > ps + 0.5            # nível abaixo do terreno: some do perfil
         def put(name, value):
@@ -93,6 +94,8 @@ def build_hour(fields: dict) -> tuple[dict, dict]:
         put("td", dewpoint_c(fields[("q", lev)], float(lev)))
         put("u", fields[("u", lev)])
         put("v", fields[("v", lev)])
+        if ("w", lev) in fields:
+            put("omega", fields[("w", lev)])
     gh_all = np.stack([fields[("gh", lev)] for lev in LEVELS])
     surface = {
         "ps": ps,
@@ -201,7 +204,7 @@ def wanted_entries(index: list[dict]) -> list[dict]:
     chosen = []
     for e in index:
         param, levtype = str(e.get("param")), str(e.get("levtype"))
-        if levtype == "pl" and param in PL_PARAMS and str(e.get("levelist")) in levels:
+        if levtype == "pl" and (param in PL_PARAMS or param in OPTIONAL_PL) and str(e.get("levelist")) in levels:
             chosen.append(e)
         elif levtype == "sfc" and param in SFC_PARAMS:
             chosen.append(e)

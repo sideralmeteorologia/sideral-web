@@ -103,6 +103,27 @@ class EcmwfGribDecodeTest(unittest.TestCase):
             self.assertAlmostEqual(fields[("t", 850)][j], 280.0 - 2.5, delta=0.05)
 
 
+class EcmwfOmegaTest(unittest.TestCase):
+    def _fields(self, with_w):
+        n = 3
+        f = {("sp", 0): np.full(n, 95000.0), ("2t", 0): np.full(n, 300.0), ("2d", 0): np.full(n, 290.0),
+             ("10u", 0): np.zeros(n), ("10v", 0): np.zeros(n)}
+        for k, lev in enumerate(es.LEVELS):
+            f[("gh", lev)] = np.full(n, 100.0 + 300.0 * k); f[("t", lev)] = np.full(n, 290.0 - 3 * k)
+            f[("q", lev)] = np.full(n, 0.005); f[("u", lev)] = np.zeros(n); f[("v", lev)] = np.zeros(n)
+            if with_w:
+                f[("w", lev)] = np.full(n, -0.5)
+        return f
+
+    def test_omega_present_and_optional(self):
+        levels, _ = es.build_hour(self._fields(True))
+        k = es.LEVELS.index(500)
+        self.assertTrue(np.allclose(levels["omega"][k], -0.5))
+        self.assertTrue(np.all(np.isnan(levels["omega"][0])))            # 1000 hPa abaixo do terreno (950 hPa)
+        levels, _ = es.build_hour(self._fields(False))
+        self.assertTrue(np.all(np.isnan(levels["omega"])))
+
+
 class EcmwfRangeDownloadTest(unittest.TestCase):
     def _index(self):
         lines, off = [], 0
@@ -116,8 +137,9 @@ class EcmwfRangeDownloadTest(unittest.TestCase):
     def test_selects_only_needed_fields(self):
         text, _ = self._index()
         chosen = es.wanted_entries(es.parse_index(text))
-        self.assertEqual(len(chosen), len(es.PL_PARAMS) * len(es.LEVELS) + len(es.SFC_PARAMS))
-        self.assertFalse(any(e["param"] in ("w", "vo", "msl", "tp") for e in chosen))
+        self.assertEqual(len(chosen), (len(es.PL_PARAMS) + len(es.OPTIONAL_PL)) * len(es.LEVELS) + len(es.SFC_PARAMS))
+        self.assertTrue(any(e["param"] == "w" for e in chosen))          # ω entra quando o índice traz
+        self.assertFalse(any(e["param"] in ("vo", "msl", "tp") for e in chosen))
         self.assertFalse(any(e.get("levelist") == "10" for e in chosen))
 
     def test_ranges_are_merged_and_messages_extracted(self):
@@ -152,7 +174,7 @@ class EcmwfMirrorFallbackTest(unittest.TestCase):
         name = es.step_name(run, 0)
         # GRIB2 sintético com todos os campos pedidos + um extra que não deve ser baixado.
         msgs, index, off = [], [], 0
-        fields = [("pl", p, l) for p in es.PL_PARAMS for l in es.LEVELS] + [("sfc", p, 0) for p in es.SFC_PARAMS] + [("pl", "w", 500)]
+        fields = [("pl", p, l) for p in es.PL_PARAMS for l in es.LEVELS] + [("sfc", p, 0) for p in es.SFC_PARAMS] + [("pl", "vo", 500)]
         for levtype, param, lev in fields:
             gid = eccodes.codes_grib_new_from_samples("GRIB2")
             for k, v in (("gridType", "regular_ll"), ("Ni", 1440), ("Nj", 721), ("latitudeOfFirstGridPointInDegrees", 90.0),
