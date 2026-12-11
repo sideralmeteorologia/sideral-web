@@ -24,9 +24,11 @@ import numpy as np
 
 MAGIC = b"SND1"
 MISSING = -32768
-LEVEL_VARS = ("p", "z", "t", "td", "u", "v")      # hPa, m (MSL), °C, °C, m/s, m/s
+# omega: velocidade vertical em Pa/s (negativo = subida). Opcional: quem não tiver o campo
+# deixa a coluna como MISSING e o site simplesmente não desenha o perfil de ômega.
+LEVEL_VARS = ("p", "z", "t", "td", "u", "v", "omega")  # hPa, m (MSL), °C, °C, m/s, m/s, Pa/s
 SFC_VARS = ("ps", "zs", "t2", "td2", "u10", "v10")  # hPa, m, °C, °C, m/s, m/s
-SCALES = {"p": 10, "z": 1, "t": 10, "td": 10, "u": 10, "v": 10,
+SCALES = {"p": 10, "z": 1, "t": 10, "td": 10, "u": 10, "v": 10, "omega": 100,
           "ps": 10, "zs": 1, "t2": 10, "td2": 10, "u10": 10, "v10": 10}
 TD_FLOOR_C = -120.0
 

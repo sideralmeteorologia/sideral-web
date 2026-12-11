@@ -59,6 +59,9 @@ def extract(wrfout: str | Path, stride: int) -> dict:
         u = (0.5 * (u_st[:, :, :-1] + u_st[:, :, 1:]))[:, ::s, ::s]
         v = (0.5 * (v_st[:, :-1, :] + v_st[:, 1:, :]))[:, ::s, ::s]
         del u_st, v_st
+        w_st = _field(ds, "W", False)
+        w = (0.5 * (w_st[:-1] + w_st[1:]))[:, ::s, ::s] if w_st is not None else None
+        del w_st
         hgt = _field(ds, "HGT")[::s, ::s]
         u10 = _field(ds, "U10")[::s, ::s]
         v10 = _field(ds, "V10")[::s, ::s]
@@ -84,6 +87,11 @@ def extract(wrfout: str | Path, stride: int) -> dict:
         e = np.maximum(q * (psfc[::s, ::s] / 100.0) / (EPS + q), 0.01)
         surface["td2"] = 243.5 * np.log(e / 6.112) / (17.67 - np.log(e / 6.112))
     nz = pres.shape[0]
+    omega = None
+    if w is not None and w.shape == pres.shape:
+        # ω = −ρ g w, com ρ = p / (Rd Tv): Pa/s, negativo quando o ar sobe.
+        tv = temp_k * (1.0 + 0.61 * qv)
+        omega = (-(pres / (287.04 * tv)) * np.float32(G) * w).reshape(nz, -1)
     levels = {
         "p": (pres / 100.0).reshape(nz, -1),
         "z": z.reshape(nz, -1),
@@ -92,6 +100,8 @@ def extract(wrfout: str | Path, stride: int) -> dict:
         "u": u.reshape(nz, -1),
         "v": v.reshape(nz, -1),
     }
+    if omega is not None:
+        levels["omega"] = omega
     return {"lat": lat.reshape(-1), "lon": lon.reshape(-1), "levels": levels,
             "surface": {k: np.asarray(v).reshape(-1) for k, v in surface.items()},
             "validTime": valid, "stride": s, "shape": list(lat.shape)}
@@ -151,6 +161,8 @@ def build_file(hour_files: list[Path], output: Path, meta: dict, p_top_hpa: floa
             hour = int(round((datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ") - first).total_seconds() / 3600))
             levels = {}
             for k in LEVEL_VARS:
+                if f"lv_{k}" not in z.files:      # horários gravados antes do campo existir (ex.: ômega)
+                    continue
                 a = z[f"lv_{k}"][:nlev].astype(np.float64)
                 levels[k] = np.where(a == -32768, np.nan, a / SCALES[k])
             surface = {}
