@@ -389,3 +389,24 @@ def test_gauge_bias_applied_only_when_it_helps():
     assert abs(float(out[100, 100]) - 10.0 * meta["bias"]) < 1e-4
     few, meta2 = gauges.adjust("CHUVA_24H", grid, lat, lon, (-27.0, -52.6), end, rows[:3])
     assert not meta2["applied"] and np.array_equal(few, grid)
+
+
+def test_gauge_time_uses_age_minutes_not_text_timezone(monkeypatch):
+    import io
+    import json as _json
+    from datetime import datetime, timezone
+    import gauges
+    payload = {"updatedAt": "2026-12-10T18:00:00Z", "stations": [
+        {"id": "C1", "network": "CEMADEN", "lat": -27.0, "lon": -52.0, "observedAt": "2026-12-10T14:50:00",
+         "ageMinutes": 10, "rain1h": 2.0, "rain24h": 30.0},
+        {"id": "C2", "network": "CEMADEN", "lat": -27.1, "lon": -52.1, "observedAt": "2026-12-10T14:40:00",
+         "ageMinutes": None, "rain1h": 1.0, "rain24h": 10.0},
+        {"id": "A1", "network": "ANA", "lat": -27.2, "lon": -52.2, "observedAt": None,
+         "ageMinutes": None, "rain1h": None, "rain24h": None}]}
+    monkeypatch.setattr(gauges, "_CACHE", {})
+    monkeypatch.setattr(gauges, "urlopen", lambda req, timeout=0: io.BytesIO(_json.dumps(payload).encode()))
+    rows = gauges.fetch_gauges()
+    assert [r["id"] for r in rows] == ["C1", "C2"]
+    assert rows[0]["observedAt"] == datetime(2026, 12, 10, 17, 50, tzinfo=timezone.utc)
+    assert rows[1]["observedAt"] == datetime(2026, 12, 10, 17, 40, tzinfo=timezone.utc)  # texto sem fuso = BRT
+    assert gauges._CACHE["stats"] == {"stations": 3, "network": 3, "withRain": 2, "withTime": 2}
