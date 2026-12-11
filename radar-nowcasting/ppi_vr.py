@@ -81,38 +81,80 @@ def parse_legend(payload: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 
-def resample_ppi_to_polar(rgba: np.ndarray, azimuth_count: int = AZIMUTH_COUNT,
-                          range_max_km: float = RANGE_MAX_KM) -> tuple[np.ndarray, dict[str, Any]]:
-    """Sample rendered PPI into clockwise azimuth rays and radial gates.
+def _merc_y(lat_deg):
+    return np.log(np.tan(np.pi / 4 + np.radians(lat_deg) / 2))
 
-    Samples are derived from the PNG, not native radar gates.
+
+def merc_mid_lat(south: float, north: float) -> float:
+    """Latitude do centro vertical de uma imagem Web Mercator (centro do radar no CPTEC)."""
+    return float(np.degrees(2 * np.arctan(np.exp((_merc_y(south) + _merc_y(north)) / 2)) - np.pi / 2))
+
+
+def resample_ppi_to_polar(rgba: np.ndarray, azimuth_count: int = AZIMUTH_COUNT,
+                          range_max_km: float = RANGE_MAX_KM,
+                          bounds: tuple[float, float, float, float] | None = None) -> tuple[np.ndarray, dict[str, Any]]:
+    """Amostra o PPI renderizado em raios (sentido horário a partir do norte) e gates.
+
+    Com ``bounds`` (oeste, sul, leste, norte do catálogo do CPTEC), a imagem é
+    tratada como Web Mercator: cada gate é posicionado pela distância e azimute
+    reais a partir do centro do radar, o alcance é a menor distância do centro à
+    borda e o espaçamento dos gates é o tamanho do pixel no centro. Sem bounds,
+    vale a suposição antiga (círculo inscrito = ``range_max_km``).
+    A amostragem é por vizinho mais próximo: misturar cores da legenda criaria
+    velocidades que não existem no produto do CPTEC. Não são gates nativos.
     """
     if rgba.ndim != 3 or rgba.shape[2] != 4:
         raise ValueError("A imagem precisa ser RGBA.")
     height, width, _ = rgba.shape
-    cx, cy = (width - 1) / 2.0, (height - 1) / 2.0
-    radius = max(1.0, (min(width, height) - 1) / 2.0)
-    gates = int(np.floor(radius))
-    r = (np.arange(gates, dtype=np.float32) + 0.5) * (radius / gates)
-    az = np.deg2rad(np.arange(azimuth_count, dtype=np.float32) * (360.0 / azimuth_count))[:, None]
-    xs, ys = cx + np.sin(az) * r[None, :], cy - np.cos(az) * r[None, :]
-    x0, y0 = np.floor(xs).astype(np.int32), np.floor(ys).astype(np.int32)
-    x1, y1 = np.clip(x0 + 1, 0, width - 1), np.clip(y0 + 1, 0, height - 1)
-    x0, y0 = np.clip(x0, 0, width - 1), np.clip(y0, 0, height - 1)
-    dx, dy = (xs - x0)[..., None], (ys - y0)[..., None]
-    src = rgba.astype(np.float32)
-    top = src[y0, x0] * (1.0 - dx) + src[y0, x1] * dx
-    bottom = src[y1, x0] * (1.0 - dx) + src[y1, x1] * dx
-    polar = np.clip(top * (1.0 - dy) + bottom * dy, 0, 255).astype(np.uint8)
-    return polar, {
+    az_deg = np.arange(azimuth_count, dtype=np.float64) * (360.0 / azimuth_count)
+    az = np.deg2rad(az_deg)[:, None]
+    if bounds is not None:
+        west, south, east, north = (float(v) for v in bounds)
+        lat0 = merc_mid_lat(south, north)
+        lon0 = (west + east) / 2
+        km_lat = 111.32
+        km_lon = 111.32 * np.cos(np.radians(lat0))
+        # Distância do centro a cada borda, ao longo dos eixos.
+        reach = min((east - lon0) * km_lon, (lon0 - west) * km_lon,
+                    (north - lat0) * km_lat, (lat0 - south) * km_lat)
+        pixel_km = (east - west) * km_lon / width
+        gates = int(np.floor(reach / pixel_km))
+        r_km = (np.arange(gates) + 0.5) * pixel_km
+        # Destino esférico a partir do centro (precisão melhor que plano a 250 km).
+        R = 6371.0088
+        phi0, lam0 = np.radians(lat0), np.radians(lon0)
+        d = r_km[None, :] / R
+        phi = np.arcsin(np.sin(phi0) * np.cos(d) + np.cos(phi0) * np.sin(d) * np.cos(az))
+        lam = lam0 + np.arctan2(np.sin(az) * np.sin(d) * np.cos(phi0), np.cos(d) - np.sin(phi0) * np.sin(phi))
+        lat, lon = np.degrees(phi), np.degrees(lam)
+        xs = (lon - west) / (east - west) * width - 0.5
+        ys = (_merc_y(north) - _merc_y(lat)) / (_merc_y(north) - _merc_y(south)) * height - 0.5
+        range_max_km = float(gates * pixel_km)
+        geometry = {"bounds": [west, south, east, north], "siteLat": lat0, "siteLon": lon0,
+                    "projection": "web_mercator_from_cptec_catalog_bounds", "rangeAssumed": False}
+    else:
+        cx, cy = (width - 1) / 2.0, (height - 1) / 2.0
+        radius = max(1.0, (min(width, height) - 1) / 2.0)
+        gates = int(np.floor(radius))
+        r_px = (np.arange(gates, dtype=np.float64) + 0.5) * (radius / gates)
+        xs, ys = cx + np.sin(az) * r_px[None, :], cy - np.cos(az) * r_px[None, :]
+        geometry = {"projection": "inscribed_circle_assumed", "rangeAssumed": True}
+    xi = np.clip(np.rint(xs).astype(np.int64), 0, width - 1)
+    yi = np.clip(np.rint(ys).astype(np.int64), 0, height - 1)
+    polar = rgba[yi, xi].astype(np.uint8)
+    meta = {
         "azimuthCount": int(azimuth_count), "azimuthStartDeg": 0.0,
         "azimuthStepDeg": 360.0 / azimuth_count,
         "azimuthConvention": "0=north, clockwise",
-        "gateCount": gates, "rangeMaxKm": float(range_max_km),
+        "gateCount": int(gates), "rangeMaxKm": float(range_max_km),
         "gateSpacingKm": float(range_max_km / gates),
         "elevationSweep": 1, "elevationDegrees": None,
-        "sampling": "bilinear_from_rendered_ppi_png", "nativeGates": False,
+        "sampling": "nearest_from_rendered_ppi_png", "nativeGates": False,
+        "unit": "m/s",
     }
+    meta.update(geometry)
+    return polar, meta
+
 
 def classify_rgba(
     rgba: np.ndarray,
@@ -165,7 +207,7 @@ def classify_rgba(
     return grid, qc
 
 
-def encode_binary(grid: np.ndarray, timestamp: str) -> bytes:
+def encode_binary(grid: np.ndarray, timestamp: str, range_max_km: float = RANGE_MAX_KM) -> bytes:
     """Encode a PPI-V grid in Sideral Radar Binary v2."""
     if not re.fullmatch(r"\d{12}", timestamp):
         raise ValueError("timestamp deve estar no formato YYYYMMDDHHMM.")
@@ -182,7 +224,7 @@ def encode_binary(grid: np.ndarray, timestamp: str) -> bytes:
         MAGIC, VERSION, HEADER.size, width, height, NODATA,
         DTYPE_INT16_LE, VALUE_SCALE, UNIT_UNKNOWN, 0,
         timestamp_bytes, station_bytes, b"\0" * 4,
-        height, width, RANGE_MAX_KM, RANGE_MAX_KM / width, b"\0" * 4,
+        height, width, float(range_max_km), float(range_max_km) / width, b"\0" * 4,
     )
     payload = np.asarray(grid, dtype="<i2", order="C").tobytes(order="C")
     return header + payload
@@ -244,6 +286,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, required=True, help="Arquivo binário .bin")
     parser.add_argument("--png-output", type=Path, help="PNG de visualização cartográfica")
     parser.add_argument("--max-color-distance", type=float, default=42.0)
+    parser.add_argument("--bounds", default="",
+                        help="oeste,sul,leste,norte do frame (catálogo do CPTEC); vazio = círculo de 250 km assumido")
     args = parser.parse_args(argv)
 
     if bool(args.image) == bool(args.frame_url):
@@ -271,13 +315,16 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:
         raise ValueError(f"Imagem de radar inválida: {exc}") from exc
 
-    polar_rgba, polar_meta = resample_ppi_to_polar(np.asarray(image, dtype=np.uint8))
+    bounds = tuple(float(v) for v in args.bounds.split(",")) if args.bounds else None
+    if bounds is not None and len(bounds) != 4:
+        raise SystemExit("--bounds precisa de 4 números: oeste,sul,leste,norte")
+    polar_rgba, polar_meta = resample_ppi_to_polar(np.asarray(image, dtype=np.uint8), bounds=bounds)
     grid, qc = classify_rgba(polar_rgba, legend, args.max_color_distance)
     qc["polarGeometry"] = polar_meta
     if qc["classifiedPixels"] == 0:
         raise ValueError("Nenhum pixel correspondeu à legenda Doppler.")
 
-    binary = encode_binary(grid, args.timestamp)
+    binary = encode_binary(grid, args.timestamp, polar_meta["rangeMaxKm"])
     meta, check_grid = decode_binary(binary)
     if not np.array_equal(grid, check_grid):
         raise RuntimeError("Falha na verificação de ida e volta do BIN.")

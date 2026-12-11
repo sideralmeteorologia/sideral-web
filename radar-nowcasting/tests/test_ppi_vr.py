@@ -97,3 +97,33 @@ def test_polar_resampling_has_360_azimuths_and_radial_gates():
     assert meta["gateCount"] == 50
     assert meta["elevationSweep"] == 1
     assert meta["nativeGates"] is False
+
+
+def test_resample_uses_catalog_bounds_mercator_geometry():
+    import numpy as np
+    from ppi_vr import resample_ppi_to_polar, merc_mid_lat, _merc_y
+    west, south, east, north = -46.0, -24.7, -40.6, -20.2   # ~ Pico do Couto, ±270 km
+    size = 1080
+    img = np.zeros((size, size, 4), dtype=np.uint8)
+    lat0, lon0 = merc_mid_lat(south, north), (west + east) / 2
+
+    def put(lat, lon, color):
+        x = int(round((lon - west) / (east - west) * size - 0.5))
+        y = int(round((_merc_y(north) - _merc_y(lat)) / (_merc_y(north) - _merc_y(south)) * size - 0.5))
+        img[y - 2:y + 3, x - 2:x + 3] = color
+
+    km_lon = 111.32 * np.cos(np.radians(lat0))
+    put(lat0, lon0 + 100 / km_lon, (255, 0, 0, 255))        # 100 km a leste
+    put(lat0 - 150 / 111.32, lon0, (0, 0, 255, 255))         # 150 km ao sul
+    polar, meta = resample_ppi_to_polar(img, bounds=(west, south, east, north))
+    assert not meta["rangeAssumed"] and 240 < meta["rangeMaxKm"] < 260
+    step = meta["gateSpacingKm"]
+    red = np.argwhere(polar[..., 0] == 255)
+    blue = np.argwhere(polar[..., 2] == 255)
+    az_r, g_r = red.mean(axis=0)
+    az_b, g_b = blue.mean(axis=0)
+    assert abs(az_r - 90) <= 1 and abs((g_r + 0.5) * step - 100) < 2
+    assert abs(az_b - 180) <= 1 and abs((g_b + 0.5) * step - 150) < 2
+    # vizinho mais próximo: nenhuma cor misturada na borda dos pontos
+    colors = {tuple(c) for c in polar.reshape(-1, 4)}
+    assert colors <= {(0, 0, 0, 0), (255, 0, 0, 255), (0, 0, 255, 255)}
