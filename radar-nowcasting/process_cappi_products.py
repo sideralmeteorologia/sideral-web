@@ -752,24 +752,34 @@ def process_one(radar, output, isotherms_km=None, accumulate=True, cache_dir=Non
             try:
                 import gauges
                 rows = gauges.fetch_gauges()
-                for name in ACCUM_WINDOWS_MIN:
+                applied = {}
+                # 24 h primeiro: o retrato do backend e o último scan podem estar
+                # 30-60 min defasados, o que pesa em 1 h e quase nada em 24 h.
+                for name in sorted(ACCUM_WINDOWS_MIN, key=lambda k: -ACCUM_WINDOWS_MIN[k]):
                     if name not in products:
                         continue
                     grid, unit, status, alt, method = products[name]
                     grid, adj = gauges.adjust(name, grid, lat, lon, (site_lat, site_lon), item_time(item), rows)
+                    if not adj["applied"] and "CHUVA_24H" in applied and name != "CHUVA_24H":
+                        daily = applied["CHUVA_24H"]
+                        grid = np.where((grid != NODATA) & (grid > 0), grid * daily["bias"], grid).astype(np.float32)
+                        adj = dict(adj, applied=True, bias=daily["bias"], biasFrom="CHUVA_24H",
+                                   pairs24h=daily["pairs"])
                     method = dict(method, gaugeAdjustment=adj)
                     if adj["applied"]:
+                        applied[name] = adj
                         method["notSurfaceGaugeCalibrated"] = False
-                        method["method"] += f"; mean-field bias {adj['bias']} from {adj['pairs']} gauges"
+                        method["method"] += f"; mean-field bias {adj['bias']} ({adj.get('biasFrom', name)})"
                     products[name] = (grid, unit, status, alt, method)
                     print(f"PLUVIOMETROS {radar} {name}: {adj}", flush=True)
-                    if name == "CHUVA_1H" and adj["applied"] and "RR" in products:
-                        # O viés horário corrige também a taxa instantânea (prática do MFB operacional).
-                        rr, u, st, al, m = products["RR"]
-                        rr = np.where((rr != NODATA) & (rr > 0), rr * adj["bias"], rr).astype(np.float32)
-                        m = dict(m, gaugeAdjustment=adj, notSurfaceGaugeCalibrated=False)
-                        m["method"] += f"; hourly mean-field bias {adj['bias']}"
-                        products["RR"] = (rr, u, st, al, m)
+                rr_adj = applied.get("CHUVA_1H") or applied.get("CHUVA_24H")
+                if rr_adj and "RR" in products:
+                    # O viés corrige também a taxa instantânea (prática do MFB operacional).
+                    rr, u, st, al, m = products["RR"]
+                    rr = np.where((rr != NODATA) & (rr > 0), rr * rr_adj["bias"], rr).astype(np.float32)
+                    m = dict(m, gaugeAdjustment=rr_adj, notSurfaceGaugeCalibrated=False)
+                    m["method"] += f"; mean-field bias {rr_adj['bias']}"
+                    products["RR"] = (rr, u, st, al, m)
             except Exception as exc:
                 print(f"AVISO: pluviômetros indisponíveis: {type(exc).__name__}: {exc}", flush=True)
     output.mkdir(parents=True, exist_ok=True)

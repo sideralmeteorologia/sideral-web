@@ -402,11 +402,49 @@ def test_gauge_time_uses_age_minutes_not_text_timezone(monkeypatch):
         {"id": "C2", "network": "CEMADEN", "lat": -27.1, "lon": -52.1, "observedAt": "2026-12-10T14:40:00",
          "ageMinutes": None, "rain1h": 1.0, "rain24h": 10.0},
         {"id": "A1", "network": "ANA", "lat": -27.2, "lon": -52.2, "observedAt": None,
-         "ageMinutes": None, "rain1h": None, "rain24h": None}]}
+         "ageMinutes": None, "rain1h": None, "rain24h": None},
+        {"id": "C3", "network": "CEMADEN", "lat": -27.3, "lon": -52.3, "observedAt": None,
+         "ageMinutes": None, "rain1h": 0.0, "rain24h": 12.4}]}
     monkeypatch.setattr(gauges, "_CACHE", {})
     monkeypatch.setattr(gauges, "urlopen", lambda req, timeout=0: io.BytesIO(_json.dumps(payload).encode()))
     rows = gauges.fetch_gauges()
-    assert [r["id"] for r in rows] == ["C1", "C2"]
+    assert [r["id"] for r in rows] == ["C1", "C2", "C3"]
     assert rows[0]["observedAt"] == datetime(2026, 12, 10, 17, 50, tzinfo=timezone.utc)
     assert rows[1]["observedAt"] == datetime(2026, 12, 10, 17, 40, tzinfo=timezone.utc)  # texto sem fuso = BRT
-    assert gauges._CACHE["stats"] == {"stations": 3, "network": 3, "withRain": 2, "withTime": 2}
+    assert rows[2]["observedAt"] == datetime(2026, 12, 10, 18, 0, tzinfo=timezone.utc)  # retrato do backend
+    assert rows[2]["timeSource"] == "snapshot"
+    assert gauges._CACHE["stats"] == {"stations": 4, "network": 4, "withRain": 3, "withTime": 2, "snapshotTime": 1}
+
+
+def test_daily_bias_reaches_hourly_and_rr(tmp_path, monkeypatch):
+    """Sem pares de 1 h, o viés de 24 h corrige CHUVA_1H e RR."""
+    from datetime import datetime, timezone
+    import process_cappi_products as P
+    import gauges
+    lat = np.linspace(-28.0, -26.0, 201)
+    lon = np.linspace(-53.6, -51.6, 201)
+    end = datetime(2026, 12, 10, 15, 0, tzinfo=timezone.utc)
+    data = np.full((15, 201, 201), 35.0, dtype=np.float32)
+    levels = np.arange(2000, 17000, 1000.0)
+    item = {"id": "x", "properties": {"datetime": end.isoformat()}, "assets": {"cappi15l": {"href": "https://x/a.nc"}}}
+    monkeypatch.setattr(P, "multilevel_items", lambda radar: [item])
+    monkeypatch.setattr(P, "_cached_cappi", lambda it, cache: b"")
+    monkeypatch.setattr(P, "load_cappi15l", lambda payload: (data, levels, lat, lon, {}))
+    monkeypatch.setattr(P, "render_png", lambda *a, **k: None)
+    acc = {"CHUVA_1H": (np.full((201, 201), 4.0, np.float32), "mm", "ESTIMATED", -1.0, {"method": "x"}),
+           "CHUVA_24H": (np.full((201, 201), 10.0, np.float32), "mm", "ESTIMATED", -1.0, {"method": "x"})}
+    monkeypatch.setattr(P, "rain_accumulations", lambda *a, **k: {k2: v for k2, v in acc.items()})
+    rows = [{"id": k, "network": "CEMADEN", "lat": -27.0 + dy, "lon": -52.6 + dx, "rain1h": None,
+             "rain24h": 20.0, "observedAt": end, "timeSource": "snapshot"}
+            for k, (dy, dx) in enumerate([(0.3, 0), (-0.3, 0), (0, 0.4), (0, -0.4), (0.5, 0.5), (-0.5, -0.5)])]
+    monkeypatch.setattr(gauges, "fetch_gauges", lambda: rows)
+    rr_before = P.rain_rate(data, levels, "chapeco")[0][100, 100]
+    summary, d = P.process_one("chapeco", tmp_path, isotherms_km=(4.5, 7.8), cache_dir=None,
+                               now=end, use_soundings=False)
+    adj = summary["accumulation"]
+    assert adj["CHUVA_24H"]["gaugeAdjustment"]["applied"]
+    assert adj["CHUVA_1H"]["gaugeAdjustment"]["biasFrom"] == "CHUVA_24H"
+    bias = adj["CHUVA_24H"]["gaugeAdjustment"]["bias"]
+    assert abs(bias - 2.0) < 0.05
+    rr = P.decode_bin((tmp_path / "chapeco_rr_202612101500.bin").read_bytes())
+    assert abs(float(rr[100, 100]) - rr_before * bias) < 1e-3
