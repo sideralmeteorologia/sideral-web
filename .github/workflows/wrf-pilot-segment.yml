@@ -117,10 +117,42 @@ jobs:
           source "runners/pilot_rebuild/$WRF_PRODUCT_ID/shared/ensure_eccodes_tools.sh"
           for tool in grib_set grib_copy grib_count; do command -v "$tool" >/dev/null; done
 
+      # Every segment of every WRF used to download the same static WPS
+      # geography from UCAR; when that server was unreachable the segment
+      # died (07/12 and 09/12). Keep one copy in the Actions cache instead.
+      - name: Restore WPS static geography cache
+        id: geog_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wps-geog
+          key: wps-geog-low-res-mandatory-v1
+
+      - name: Download WPS static geography on cache miss
+        if: steps.geog_cache.outputs.cache-hit != 'true'
+        id: geog_download
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/wps-geog"
+          curl -fL --retry 6 --retry-all-errors --retry-delay 15 --connect-timeout 30 --max-time 1200 \
+            -o "$RUNNER_TEMP/wps-geog/geog_low_res_mandatory.tar.gz" \
+            https://www2.mmm.ucar.edu/wrf/src/wps_files/geog_low_res_mandatory.tar.gz
+          gzip -t "$RUNNER_TEMP/wps-geog/geog_low_res_mandatory.tar.gz"
+
+      - name: Save WPS static geography cache
+        if: steps.geog_cache.outputs.cache-hit != 'true' && steps.geog_download.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/wps-geog
+          key: wps-geog-low-res-mandatory-v1
+
       - name: Run cold start or true restart
         env:
           CHECKPOINT_TAG: wrf-${{ inputs.product_id }}-checkpoint-${{ inputs.end_hour }}-${{ github.run_id }}
           WRF_NO_FALLBACK: '1'
+          WPS_GEOG_TARBALL: ${{ runner.temp }}/wps-geog/geog_low_res_mandatory.tar.gz
         shell: bash
         run: |
           set -euo pipefail
@@ -137,6 +169,10 @@ jobs:
         run: |
           python3 "runners/pilot_rebuild/$WRF_PRODUCT_ID/shared/artifact_bundle.py" \
             checkpoint --end-hour "$SEGMENT_END_HOUR"
+          # A truncated checkpoint used to surface only in the NEXT segment
+          # ("unexpected end of data", CBR 4 km WRF2 on 08/12). Fail here, where
+          # a rerun of this one segment fixes it.
+          tar -tf "$WRF_PRODUCT_ID-checkpoint-f$SEGMENT_END_HOUR.tar" >/dev/null
 
       - name: Upload exact restart checkpoint
         uses: actions/upload-artifact@v4
