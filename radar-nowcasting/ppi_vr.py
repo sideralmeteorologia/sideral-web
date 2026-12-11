@@ -110,6 +110,8 @@ def resample_ppi_to_polar(rgba: np.ndarray, azimuth_count: int = AZIMUTH_COUNT,
     az = np.deg2rad(az_deg)[:, None]
     if bounds is not None:
         west, south, east, north = (float(v) for v in bounds)
+        if not (-180 <= west < east <= 180 and -85 < south < north < 85):
+            raise ValueError(f"bounds incoerentes (oeste,sul,leste,norte): {bounds}")
         lat0 = merc_mid_lat(south, north)
         lon0 = (west + east) / 2
         km_lat = 111.32
@@ -119,6 +121,8 @@ def resample_ppi_to_polar(rgba: np.ndarray, azimuth_count: int = AZIMUTH_COUNT,
                     (north - lat0) * km_lat, (lat0 - south) * km_lat)
         pixel_km = (east - west) * km_lon / width
         gates = int(np.floor(reach / pixel_km))
+        if gates < 10 or not 20 <= reach <= 600:
+            raise ValueError(f"geometria implausível: alcance {reach:.1f} km, {gates} gates")
         r_km = (np.arange(gates) + 0.5) * pixel_km
         # Destino esférico a partir do centro (precisão melhor que plano a 250 km).
         R = 6371.0088

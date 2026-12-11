@@ -127,3 +127,13 @@ def test_resample_uses_catalog_bounds_mercator_geometry():
     # vizinho mais próximo: nenhuma cor misturada na borda dos pontos
     colors = {tuple(c) for c in polar.reshape(-1, 4)}
     assert colors <= {(0, 0, 0, 0), (255, 0, 0, 255), (0, 0, 255, 255)}
+
+
+def test_resample_rejects_incoherent_bounds():
+    import numpy as np
+    import pytest
+    from ppi_vr import resample_ppi_to_polar
+    img = np.zeros((100, 100, 4), dtype=np.uint8)
+    with pytest.raises(ValueError):
+        # o que o bug do workflow produzia: sinal do oeste perdido
+        resample_ppi_to_polar(img, bounds=(45.76, -24.70, -40.83, -20.20))
