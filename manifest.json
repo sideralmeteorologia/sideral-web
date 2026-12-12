@@ -1,0 +1,1022 @@
+{
+  "schema": "sideral-model-release-v1",
+  "publisherVersion": 2,
+  "productId": "cim-wrf-8km-icon",
+  "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+  "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/tag/sideral-data-cim-wrf-8km-icon-latest",
+  "releaseApiUrl": "https://api.github.com/repos/sideralmeteorologia/sideral-web/releases/tags/sideral-data-cim-wrf-8km-icon-latest",
+  "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+  "rawManifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/manifest.json",
+  "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/manifest.json",
+  "rawBaseUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest",
+  "storage": "raw.githubusercontent.com",
+  "releaseShards": [
+    {
+      "index": 1,
+      "tag": "sideral-data-cim-wrf-8km-icon-latest",
+      "url": "https://github.com/sideralmeteorologia/sideral-web/releases/tag/sideral-data-cim-wrf-8km-icon-latest",
+      "assetCount": 49
+    }
+  ],
+  "rawShards": [
+    {
+      "index": 1,
+      "branch": "sideral-data-cim-wrf-8km-icon-latest",
+      "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/manifest.json",
+      "assetCount": 36,
+      "bytes": 357127362
+    },
+    {
+      "index": 2,
+      "branch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+      "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/manifest.json",
+      "assetCount": 13,
+      "bytes": 192124481
+    }
+  ],
+  "workflow": {
+    "name": "SIDERAL | CIM WRF 8 km | ICON | WRF",
+    "path": ".github/workflows/cim-wrf-8km-icon.yml",
+    "runId": "48940575571",
+    "runUrl": "https://github.com/sideralmeteorologia/sideral-web/actions/runs/48940575571",
+    "branch": "main",
+    "commit": "9cfc561831350455dca9192c7594220179bac450",
+    "completedAt": "2026-12-12T16:45:31Z"
+  },
+  "publishedAt": "2026-12-12T16:45:33.439615+00:00",
+  "fileCount": 47,
+  "assetCount": 49,
+  "files": [
+    {
+      "path": "frames/20261212_000000.npz",
+      "size": 7117337,
+      "sha256": "93012b4a6ba5ac1a262c43ba2b32aee4eb6572a7ed6697dedc87d4f6b975cbcb",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_000000-8cd23c47c5.npz",
+          "size": 7117337,
+          "sha256": "93012b4a6ba5ac1a262c43ba2b32aee4eb6572a7ed6697dedc87d4f6b975cbcb",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_000000-8cd23c47c5.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_000000-8cd23c47c5.npz"
+        }
+      ],
+      "asset": "frames--20261212_000000-8cd23c47c5.npz"
+    },
+    {
+      "path": "frames/20261212_010000.npz",
+      "size": 9437466,
+      "sha256": "013b51f49c7e1de08ad35034ceeb53f2832ec93ce0afc07b5f7ccdcdafefcee2",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_010000-7166db2c9e.npz",
+          "size": 9437466,
+          "sha256": "013b51f49c7e1de08ad35034ceeb53f2832ec93ce0afc07b5f7ccdcdafefcee2",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_010000-7166db2c9e.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_010000-7166db2c9e.npz"
+        }
+      ],
+      "asset": "frames--20261212_010000-7166db2c9e.npz"
+    },
+    {
+      "path": "frames/20261212_020000.npz",
+      "size": 9547719,
+      "sha256": "eb879ddc1c130fd350b1c9c7a95f043d06ec6a48fc1534a049abb936f4473105",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_020000-fa48100a24.npz",
+          "size": 9547719,
+          "sha256": "eb879ddc1c130fd350b1c9c7a95f043d06ec6a48fc1534a049abb936f4473105",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_020000-fa48100a24.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_020000-fa48100a24.npz"
+        }
+      ],
+      "asset": "frames--20261212_020000-fa48100a24.npz"
+    },
+    {
+      "path": "frames/20261212_030000.npz",
+      "size": 9678198,
+      "sha256": "73f54ecaf17c0222b03aa062c9ad1c666af978e725575e7a335ebf1ce79c3dfd",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_030000-9577050341.npz",
+          "size": 9678198,
+          "sha256": "73f54ecaf17c0222b03aa062c9ad1c666af978e725575e7a335ebf1ce79c3dfd",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_030000-9577050341.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_030000-9577050341.npz"
+        }
+      ],
+      "asset": "frames--20261212_030000-9577050341.npz"
+    },
+    {
+      "path": "frames/20261212_040000.npz",
+      "size": 9756703,
+      "sha256": "484489b36969d8b198cd35bb5b9d47bdbd28939db19e30febab2a53f08b801dd",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_040000-2f52eb722a.npz",
+          "size": 9756703,
+          "sha256": "484489b36969d8b198cd35bb5b9d47bdbd28939db19e30febab2a53f08b801dd",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_040000-2f52eb722a.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_040000-2f52eb722a.npz"
+        }
+      ],
+      "asset": "frames--20261212_040000-2f52eb722a.npz"
+    },
+    {
+      "path": "frames/20261212_050000.npz",
+      "size": 9798740,
+      "sha256": "d72122e8e4701698c0e4b5ff450d10c355ebaeec37a94f3ac6488a9dcb10e40d",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_050000-7f14028db9.npz",
+          "size": 9798740,
+          "sha256": "d72122e8e4701698c0e4b5ff450d10c355ebaeec37a94f3ac6488a9dcb10e40d",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_050000-7f14028db9.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_050000-7f14028db9.npz"
+        }
+      ],
+      "asset": "frames--20261212_050000-7f14028db9.npz"
+    },
+    {
+      "path": "frames/20261212_060000.npz",
+      "size": 9828236,
+      "sha256": "911d642af2d7062bac6a917b207a9cf4cd31ed8d3634b6c8bbc7be39623d0cc2",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_060000-cb2608e482.npz",
+          "size": 9828236,
+          "sha256": "911d642af2d7062bac6a917b207a9cf4cd31ed8d3634b6c8bbc7be39623d0cc2",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_060000-cb2608e482.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_060000-cb2608e482.npz"
+        }
+      ],
+      "asset": "frames--20261212_060000-cb2608e482.npz"
+    },
+    {
+      "path": "frames/20261212_070000.npz",
+      "size": 9871932,
+      "sha256": "7e8d85c5407326082b9dbfe0eee7d91cb23e0c91a21e9b14db5ae2503ba11723",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_070000-f58811ffe5.npz",
+          "size": 9871932,
+          "sha256": "7e8d85c5407326082b9dbfe0eee7d91cb23e0c91a21e9b14db5ae2503ba11723",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_070000-f58811ffe5.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_070000-f58811ffe5.npz"
+        }
+      ],
+      "asset": "frames--20261212_070000-f58811ffe5.npz"
+    },
+    {
+      "path": "frames/20261212_080000.npz",
+      "size": 9894741,
+      "sha256": "081635a98ecea5d31a76365f6bfa9c55f35ce5625166973117a88f90f0ca3923",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_080000-899455a756.npz",
+          "size": 9894741,
+          "sha256": "081635a98ecea5d31a76365f6bfa9c55f35ce5625166973117a88f90f0ca3923",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_080000-899455a756.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_080000-899455a756.npz"
+        }
+      ],
+      "asset": "frames--20261212_080000-899455a756.npz"
+    },
+    {
+      "path": "frames/20261212_090000.npz",
+      "size": 9918394,
+      "sha256": "547bde0069e0bbec7b6a316c2576b5d3806660ff4a25003c30328d51722dfd10",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_090000-c1cbd7602e.npz",
+          "size": 9918394,
+          "sha256": "547bde0069e0bbec7b6a316c2576b5d3806660ff4a25003c30328d51722dfd10",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_090000-c1cbd7602e.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_090000-c1cbd7602e.npz"
+        }
+      ],
+      "asset": "frames--20261212_090000-c1cbd7602e.npz"
+    },
+    {
+      "path": "frames/20261212_100000.npz",
+      "size": 9950405,
+      "sha256": "e1164fc2536fdb88a854286e0ce3bacae7cc80935c7c71043e46a2c5d31e154c",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_100000-c0b38be979.npz",
+          "size": 9950405,
+          "sha256": "e1164fc2536fdb88a854286e0ce3bacae7cc80935c7c71043e46a2c5d31e154c",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_100000-c0b38be979.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_100000-c0b38be979.npz"
+        }
+      ],
+      "asset": "frames--20261212_100000-c0b38be979.npz"
+    },
+    {
+      "path": "frames/20261212_110000.npz",
+      "size": 9939708,
+      "sha256": "a8436d882f3c83e14135feb70d9d0286a68afe61252c18fd452d19f9d06fa666",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_110000-26699ca807.npz",
+          "size": 9939708,
+          "sha256": "a8436d882f3c83e14135feb70d9d0286a68afe61252c18fd452d19f9d06fa666",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_110000-26699ca807.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_110000-26699ca807.npz"
+        }
+      ],
+      "asset": "frames--20261212_110000-26699ca807.npz"
+    },
+    {
+      "path": "frames/20261212_120000.npz",
+      "size": 9925700,
+      "sha256": "a47a0f0671bf858b2e2a935979b5721d2f5e32d159f515cb48948f23b494fea3",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_120000-1bf157516d.npz",
+          "size": 9925700,
+          "sha256": "a47a0f0671bf858b2e2a935979b5721d2f5e32d159f515cb48948f23b494fea3",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_120000-1bf157516d.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_120000-1bf157516d.npz"
+        }
+      ],
+      "asset": "frames--20261212_120000-1bf157516d.npz"
+    },
+    {
+      "path": "frames/20261212_130000.npz",
+      "size": 9903295,
+      "sha256": "b0ff638a45f854d8cb0fb392a472b4af5a596604789418b544b41f6b47604dd5",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_130000-5bbce86895.npz",
+          "size": 9903295,
+          "sha256": "b0ff638a45f854d8cb0fb392a472b4af5a596604789418b544b41f6b47604dd5",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_130000-5bbce86895.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_130000-5bbce86895.npz"
+        }
+      ],
+      "asset": "frames--20261212_130000-5bbce86895.npz"
+    },
+    {
+      "path": "frames/20261212_140000.npz",
+      "size": 9878665,
+      "sha256": "0c988b79d6ca16cc5bdd2711252e80409eb6a71730a28452e76aff6d8123c751",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_140000-b772e08cf3.npz",
+          "size": 9878665,
+          "sha256": "0c988b79d6ca16cc5bdd2711252e80409eb6a71730a28452e76aff6d8123c751",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_140000-b772e08cf3.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_140000-b772e08cf3.npz"
+        }
+      ],
+      "asset": "frames--20261212_140000-b772e08cf3.npz"
+    },
+    {
+      "path": "frames/20261212_150000.npz",
+      "size": 9883619,
+      "sha256": "32ca5df3b97d31fe5efef2248578988d7ff243431022ec4b2e5babc54ac674a0",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_150000-83fe2ea992.npz",
+          "size": 9883619,
+          "sha256": "32ca5df3b97d31fe5efef2248578988d7ff243431022ec4b2e5babc54ac674a0",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_150000-83fe2ea992.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_150000-83fe2ea992.npz"
+        }
+      ],
+      "asset": "frames--20261212_150000-83fe2ea992.npz"
+    },
+    {
+      "path": "frames/20261212_160000.npz",
+      "size": 9926833,
+      "sha256": "4bf1c34bbd03c8ec0706389ca33bbd0e289e7bfd596d5013400f98780eb7ef8c",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_160000-5891199a59.npz",
+          "size": 9926833,
+          "sha256": "4bf1c34bbd03c8ec0706389ca33bbd0e289e7bfd596d5013400f98780eb7ef8c",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_160000-5891199a59.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_160000-5891199a59.npz"
+        }
+      ],
+      "asset": "frames--20261212_160000-5891199a59.npz"
+    },
+    {
+      "path": "frames/20261212_170000.npz",
+      "size": 9982997,
+      "sha256": "feb6f4b14ec577c447f99977f40d99aa6ae23cf644f577b4950755209bcf8643",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_170000-c6fabfe10e.npz",
+          "size": 9982997,
+          "sha256": "feb6f4b14ec577c447f99977f40d99aa6ae23cf644f577b4950755209bcf8643",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_170000-c6fabfe10e.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_170000-c6fabfe10e.npz"
+        }
+      ],
+      "asset": "frames--20261212_170000-c6fabfe10e.npz"
+    },
+    {
+      "path": "frames/20261212_180000.npz",
+      "size": 10059600,
+      "sha256": "e543ace6fb5955cdd3159676ae7a52bf7713d61c970e4f9553786d2b6ee5bcf9",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_180000-5231f5f9f5.npz",
+          "size": 10059600,
+          "sha256": "e543ace6fb5955cdd3159676ae7a52bf7713d61c970e4f9553786d2b6ee5bcf9",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_180000-5231f5f9f5.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_180000-5231f5f9f5.npz"
+        }
+      ],
+      "asset": "frames--20261212_180000-5231f5f9f5.npz"
+    },
+    {
+      "path": "frames/20261212_190000.npz",
+      "size": 10121510,
+      "sha256": "780cc7d9aba2fd594a762ee36bc82d33c7ed14fa29129dc9311aff0548367242",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_190000-980449ee2d.npz",
+          "size": 10121510,
+          "sha256": "780cc7d9aba2fd594a762ee36bc82d33c7ed14fa29129dc9311aff0548367242",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_190000-980449ee2d.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_190000-980449ee2d.npz"
+        }
+      ],
+      "asset": "frames--20261212_190000-980449ee2d.npz"
+    },
+    {
+      "path": "frames/20261212_200000.npz",
+      "size": 10175370,
+      "sha256": "ce4dd055a828320500ba9680b9f8c61433d6ba5b6a92e04abb456fbe0f7ce05d",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_200000-3d738708e0.npz",
+          "size": 10175370,
+          "sha256": "ce4dd055a828320500ba9680b9f8c61433d6ba5b6a92e04abb456fbe0f7ce05d",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_200000-3d738708e0.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_200000-3d738708e0.npz"
+        }
+      ],
+      "asset": "frames--20261212_200000-3d738708e0.npz"
+    },
+    {
+      "path": "frames/20261212_210000.npz",
+      "size": 10213652,
+      "sha256": "b50d83d5ea876739d5e1271d766be9be52a8af0efedf595508c6703655f0f5f0",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_210000-d947473f02.npz",
+          "size": 10213652,
+          "sha256": "b50d83d5ea876739d5e1271d766be9be52a8af0efedf595508c6703655f0f5f0",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_210000-d947473f02.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_210000-d947473f02.npz"
+        }
+      ],
+      "asset": "frames--20261212_210000-d947473f02.npz"
+    },
+    {
+      "path": "frames/20261212_220000.npz",
+      "size": 10243669,
+      "sha256": "be65a4a95f084fb51aa1cf4a1fa9a2caf7d88022abe60035769f2433a789298d",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_220000-80e98f485a.npz",
+          "size": 10243669,
+          "sha256": "be65a4a95f084fb51aa1cf4a1fa9a2caf7d88022abe60035769f2433a789298d",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_220000-80e98f485a.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_220000-80e98f485a.npz"
+        }
+      ],
+      "asset": "frames--20261212_220000-80e98f485a.npz"
+    },
+    {
+      "path": "frames/20261212_230000.npz",
+      "size": 10216320,
+      "sha256": "a3457a6f973c9ff3129b45355b368a8860b88844de6bae17cc9ba6e6979e163a",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261212_230000-24936158ca.npz",
+          "size": 10216320,
+          "sha256": "a3457a6f973c9ff3129b45355b368a8860b88844de6bae17cc9ba6e6979e163a",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261212_230000-24936158ca.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261212_230000-24936158ca.npz"
+        }
+      ],
+      "asset": "frames--20261212_230000-24936158ca.npz"
+    },
+    {
+      "path": "frames/20261213_000000.npz",
+      "size": 10204129,
+      "sha256": "ba5e4a432597d804dcd7aa0433a1c910f7aa214c4fad80b1be3546b2afae08d2",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_000000-2c7bee85ed.npz",
+          "size": 10204129,
+          "sha256": "ba5e4a432597d804dcd7aa0433a1c910f7aa214c4fad80b1be3546b2afae08d2",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_000000-2c7bee85ed.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261213_000000-2c7bee85ed.npz"
+        }
+      ],
+      "asset": "frames--20261213_000000-2c7bee85ed.npz"
+    },
+    {
+      "path": "frames/20261213_010000.npz",
+      "size": 10179384,
+      "sha256": "4643f510da379bc889c631606f530e9eeea33a29fe7b087446420eb748596b25",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_010000-9ee22563c5.npz",
+          "size": 10179384,
+          "sha256": "4643f510da379bc889c631606f530e9eeea33a29fe7b087446420eb748596b25",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_010000-9ee22563c5.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261213_010000-9ee22563c5.npz"
+        }
+      ],
+      "asset": "frames--20261213_010000-9ee22563c5.npz"
+    },
+    {
+      "path": "frames/20261213_020000.npz",
+      "size": 10150023,
+      "sha256": "442102f9843df043c902c863057d4bdcd7efa0a9cfc8da7f6ca79c63da2f8f32",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_020000-7e7a29af30.npz",
+          "size": 10150023,
+          "sha256": "442102f9843df043c902c863057d4bdcd7efa0a9cfc8da7f6ca79c63da2f8f32",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_020000-7e7a29af30.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261213_020000-7e7a29af30.npz"
+        }
+      ],
+      "asset": "frames--20261213_020000-7e7a29af30.npz"
+    },
+    {
+      "path": "frames/20261213_030000.npz",
+      "size": 10125350,
+      "sha256": "ca0ca87ca79ddc0b6e6a433e89bf1f28dbd208c6e97904182198b4b1a8f7c3fe",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_030000-b4d0203cb4.npz",
+          "size": 10125350,
+          "sha256": "ca0ca87ca79ddc0b6e6a433e89bf1f28dbd208c6e97904182198b4b1a8f7c3fe",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_030000-b4d0203cb4.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261213_030000-b4d0203cb4.npz"
+        }
+      ],
+      "asset": "frames--20261213_030000-b4d0203cb4.npz"
+    },
+    {
+      "path": "frames/20261213_040000.npz",
+      "size": 10108080,
+      "sha256": "f75e35dd30670ed667501e525cb11aee096db30797e250a4203bb9131c03870c",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_040000-e26086a2fe.npz",
+          "size": 10108080,
+          "sha256": "f75e35dd30670ed667501e525cb11aee096db30797e250a4203bb9131c03870c",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_040000-e26086a2fe.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261213_040000-e26086a2fe.npz"
+        }
+      ],
+      "asset": "frames--20261213_040000-e26086a2fe.npz"
+    },
+    {
+      "path": "frames/20261213_050000.npz",
+      "size": 10092999,
+      "sha256": "ce7864a76c2c2961c98b8c87f60fa931e26c08773160fa2604d4ff4ed7361d79",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_050000-f9f43ac4c0.npz",
+          "size": 10092999,
+          "sha256": "ce7864a76c2c2961c98b8c87f60fa931e26c08773160fa2604d4ff4ed7361d79",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_050000-f9f43ac4c0.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261213_050000-f9f43ac4c0.npz"
+        }
+      ],
+      "asset": "frames--20261213_050000-f9f43ac4c0.npz"
+    },
+    {
+      "path": "frames/20261213_060000.npz",
+      "size": 10092541,
+      "sha256": "07e7e1d2ed42ca1d1088cdcf851f407e759e9f040725d26380042b29770ed638",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_060000-36b70c937f.npz",
+          "size": 10092541,
+          "sha256": "07e7e1d2ed42ca1d1088cdcf851f407e759e9f040725d26380042b29770ed638",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_060000-36b70c937f.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261213_060000-36b70c937f.npz"
+        }
+      ],
+      "asset": "frames--20261213_060000-36b70c937f.npz"
+    },
+    {
+      "path": "frames/20261213_070000.npz",
+      "size": 10114818,
+      "sha256": "4fb26f88072ea0c2ac289870a14c9d92a6de129633706b609328f2e7dab89664",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_070000-2e9d34d609.npz",
+          "size": 10114818,
+          "sha256": "4fb26f88072ea0c2ac289870a14c9d92a6de129633706b609328f2e7dab89664",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_070000-2e9d34d609.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261213_070000-2e9d34d609.npz"
+        }
+      ],
+      "asset": "frames--20261213_070000-2e9d34d609.npz"
+    },
+    {
+      "path": "frames/20261213_080000.npz",
+      "size": 10146348,
+      "sha256": "bd334d00f2cf78e7e9f262b2e18be62dc89e355653719bcc7c140fa8abd08c57",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_080000-6c332690f4.npz",
+          "size": 10146348,
+          "sha256": "bd334d00f2cf78e7e9f262b2e18be62dc89e355653719bcc7c140fa8abd08c57",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_080000-6c332690f4.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261213_080000-6c332690f4.npz"
+        }
+      ],
+      "asset": "frames--20261213_080000-6c332690f4.npz"
+    },
+    {
+      "path": "frames/20261213_090000.npz",
+      "size": 10179917,
+      "sha256": "532884b85b14aee9e865e8408780ab82b30e230dc4ff93828bef7e811b3febb3",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_090000-aecd2bdc5a.npz",
+          "size": 10179917,
+          "sha256": "532884b85b14aee9e865e8408780ab82b30e230dc4ff93828bef7e811b3febb3",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_090000-aecd2bdc5a.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261213_090000-aecd2bdc5a.npz"
+        }
+      ],
+      "asset": "frames--20261213_090000-aecd2bdc5a.npz"
+    },
+    {
+      "path": "frames/20261213_100000.npz",
+      "size": 10222772,
+      "sha256": "83ee71a3d21ff44efcd15a055346e1828d67a1bf137c1e95ac13e9591e0b6767",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_100000-e374660a27.npz",
+          "size": 10222772,
+          "sha256": "83ee71a3d21ff44efcd15a055346e1828d67a1bf137c1e95ac13e9591e0b6767",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_100000-e374660a27.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261213_100000-e374660a27.npz"
+        }
+      ],
+      "asset": "frames--20261213_100000-e374660a27.npz"
+    },
+    {
+      "path": "frames/20261213_110000.npz",
+      "size": 10240192,
+      "sha256": "d8d211d1616afcb9a025f8dc7ec73609a35e72b8b60e1c0ff992821c26d2bf89",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_110000-debf192b22.npz",
+          "size": 10240192,
+          "sha256": "d8d211d1616afcb9a025f8dc7ec73609a35e72b8b60e1c0ff992821c26d2bf89",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_110000-debf192b22.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest/assets/frames--20261213_110000-debf192b22.npz"
+        }
+      ],
+      "asset": "frames--20261213_110000-debf192b22.npz"
+    },
+    {
+      "path": "frames/20261213_120000.npz",
+      "size": 10271462,
+      "sha256": "9aacf2dafe34da66b5f4c52dddc5567e9790c9f15848237e3b8bc56d55965ede",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_120000-3831fa934e.npz",
+          "size": 10271462,
+          "sha256": "9aacf2dafe34da66b5f4c52dddc5567e9790c9f15848237e3b8bc56d55965ede",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_120000-3831fa934e.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/frames--20261213_120000-3831fa934e.npz"
+        }
+      ],
+      "asset": "frames--20261213_120000-3831fa934e.npz"
+    },
+    {
+      "path": "frames/20261213_130000.npz",
+      "size": 10284327,
+      "sha256": "1da77083a104a9261deaf31b7b76d26d4742d84d00fe0f682e7484e7dc3c5776",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_130000-dab359a38f.npz",
+          "size": 10284327,
+          "sha256": "1da77083a104a9261deaf31b7b76d26d4742d84d00fe0f682e7484e7dc3c5776",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_130000-dab359a38f.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/frames--20261213_130000-dab359a38f.npz"
+        }
+      ],
+      "asset": "frames--20261213_130000-dab359a38f.npz"
+    },
+    {
+      "path": "frames/20261213_140000.npz",
+      "size": 10278662,
+      "sha256": "538f677c5fd1093ba3a101c2200388dfba8dcabf3edf1572df4e3651d03418f8",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_140000-5e138d8ab1.npz",
+          "size": 10278662,
+          "sha256": "538f677c5fd1093ba3a101c2200388dfba8dcabf3edf1572df4e3651d03418f8",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_140000-5e138d8ab1.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/frames--20261213_140000-5e138d8ab1.npz"
+        }
+      ],
+      "asset": "frames--20261213_140000-5e138d8ab1.npz"
+    },
+    {
+      "path": "frames/20261213_150000.npz",
+      "size": 10300208,
+      "sha256": "bfc10b3029a0d84cbc814a9bdfc921e2a4ebecc4f1ba9f315ea8b6f165846a2c",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_150000-4e1e439ca1.npz",
+          "size": 10300208,
+          "sha256": "bfc10b3029a0d84cbc814a9bdfc921e2a4ebecc4f1ba9f315ea8b6f165846a2c",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_150000-4e1e439ca1.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/frames--20261213_150000-4e1e439ca1.npz"
+        }
+      ],
+      "asset": "frames--20261213_150000-4e1e439ca1.npz"
+    },
+    {
+      "path": "frames/20261213_160000.npz",
+      "size": 10356364,
+      "sha256": "d6de99b42c2797a59d6b439a8e15940f1f0c9aa43ffcf6d88b4cce424527e2c6",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_160000-0ecd142dd2.npz",
+          "size": 10356364,
+          "sha256": "d6de99b42c2797a59d6b439a8e15940f1f0c9aa43ffcf6d88b4cce424527e2c6",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_160000-0ecd142dd2.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/frames--20261213_160000-0ecd142dd2.npz"
+        }
+      ],
+      "asset": "frames--20261213_160000-0ecd142dd2.npz"
+    },
+    {
+      "path": "frames/20261213_170000.npz",
+      "size": 10436313,
+      "sha256": "9e17298fed50edd6e54da4e3493fe8c86a73357529ccfdb34a942b67419aadaa",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_170000-bc2797e947.npz",
+          "size": 10436313,
+          "sha256": "9e17298fed50edd6e54da4e3493fe8c86a73357529ccfdb34a942b67419aadaa",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_170000-bc2797e947.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/frames--20261213_170000-bc2797e947.npz"
+        }
+      ],
+      "asset": "frames--20261213_170000-bc2797e947.npz"
+    },
+    {
+      "path": "frames/20261213_180000.npz",
+      "size": 10507478,
+      "sha256": "5c2233e92d41e69c7c72c7aad0c416991a97c96babecdbfcb674b28284fcfa65",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261213_180000-7ad6f7e400.npz",
+          "size": 10507478,
+          "sha256": "5c2233e92d41e69c7c72c7aad0c416991a97c96babecdbfcb674b28284fcfa65",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/frames--20261213_180000-7ad6f7e400.npz",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/frames--20261213_180000-7ad6f7e400.npz"
+        }
+      ],
+      "asset": "frames--20261213_180000-7ad6f7e400.npz"
+    },
+    {
+      "path": "grid.json",
+      "size": 1291139,
+      "sha256": "bfaf0826b7f4b02efbec9b050285418f0b9950e36662a8c1ed7d31d75354e964",
+      "contentType": "application/json",
+      "parts": [
+        {
+          "name": "grid-94138d2079.json",
+          "size": 1291139,
+          "sha256": "bfaf0826b7f4b02efbec9b050285418f0b9950e36662a8c1ed7d31d75354e964",
+          "contentType": "application/json",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/grid-94138d2079.json",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/grid-94138d2079.json"
+        }
+      ],
+      "asset": "grid-94138d2079.json"
+    },
+    {
+      "path": "metadata.json",
+      "size": 237542,
+      "sha256": "2a8ce1e15913d09856d165b6fe2058d3bc8936a6a07b7d16f23cfb1830aea03c",
+      "contentType": "application/json",
+      "parts": [
+        {
+          "name": "metadata-12e598daec.json",
+          "size": 237542,
+          "sha256": "2a8ce1e15913d09856d165b6fe2058d3bc8936a6a07b7d16f23cfb1830aea03c",
+          "contentType": "application/json",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/metadata-12e598daec.json",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/metadata-12e598daec.json"
+        }
+      ],
+      "asset": "metadata-12e598daec.json"
+    },
+    {
+      "path": "variable_catalog.json",
+      "size": 2731,
+      "sha256": "9ec953ad91425f003d49b207cb15b0b89288df5407e9ce906dee2960eee666c7",
+      "contentType": "application/json",
+      "parts": [
+        {
+          "name": "variable_catalog-6e6ae30337.json",
+          "size": 2731,
+          "sha256": "9ec953ad91425f003d49b207cb15b0b89288df5407e9ce906dee2960eee666c7",
+          "contentType": "application/json",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/variable_catalog-6e6ae30337.json",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/variable_catalog-6e6ae30337.json"
+        }
+      ],
+      "asset": "variable_catalog-6e6ae30337.json"
+    },
+    {
+      "path": "vertical-f000.npz",
+      "size": 118158255,
+      "sha256": "f3338b507476bde7704f680761de9f2e7ff01f61762e117bbefa7c05c7caf0de",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "vertical-f000-807ebefdf7.npz.part001",
+          "size": 47185920,
+          "sha256": "16515d0c45e2d8931e35e756c766a391475ab2e84f50345c83fa0a2c2dbd1e9e",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/vertical-f000-807ebefdf7.npz.part001",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/vertical-f000-807ebefdf7.npz.part001"
+        },
+        {
+          "name": "vertical-f000-807ebefdf7.npz.part002",
+          "size": 47185920,
+          "sha256": "3ab92ee0e3a6b4278a73de4a0eee163319c15ce4cb722ac34c35fad5b1a5227b",
+          "contentType": "application/octet-stream",
+          "part": 2,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/vertical-f000-807ebefdf7.npz.part002",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/vertical-f000-807ebefdf7.npz.part002"
+        },
+        {
+          "name": "vertical-f000-807ebefdf7.npz.part003",
+          "size": 23786415,
+          "sha256": "69d58c718b28edf171cc9a197f0a1214530b6b3e1ae5e15b2ed30f3261487801",
+          "contentType": "application/octet-stream",
+          "part": 3,
+          "releaseTag": "sideral-data-cim-wrf-8km-icon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-cim-wrf-8km-icon-latest/vertical-f000-807ebefdf7.npz.part003",
+          "rawBranch": "sideral-data-cim-wrf-8km-icon-latest-raw-002",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-cim-wrf-8km-icon-latest-raw-002/assets/vertical-f000-807ebefdf7.npz.part003"
+        }
+      ],
+      "chunked": true,
+      "reassemble": "Concatenate parts in ascending part order to reconstruct the original file."
+    }
+  ],
+  "notes": [
+    "Cada arquivo final é listado individualmente com SHA-256, tamanho, MIME type e partes.",
+    "Arquivos .json.gz são preservados e também publicados como .json sem compressão para leitura direta no navegador.",
+    "Arquivos grandes são divididos em partes de até 45 MiB, descritas em parts.",
+    "Os ativos são distribuídos em várias Releases quando necessário; consulte releaseShards.",
+    "O espelho raw usa branches limitadas por volume; parts[].url aponta para a branch que contém cada parte.",
+    "O publicador preserva os outros arquivos de dados sem modificar o conteúdo meteorológico."
+  ]
+}
