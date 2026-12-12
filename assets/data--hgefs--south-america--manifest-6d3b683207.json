@@ -1,0 +1,915 @@
+{
+  "schema": "sideral-global-nwp-region-manifest-v1",
+  "model_key": "hgefs",
+  "model": "HGEFS",
+  "provider": "NOAA",
+  "source": "https://nomads.ncep.noaa.gov/",
+  "resolution": "0.25°",
+  "run_utc": "2026-12-12T00:00:00+00:00",
+  "cycle_utc": "00",
+  "region": {
+    "id": "south_america",
+    "label": "América do Sul",
+    "bounds": [
+      -85,
+      -60,
+      -30,
+      15
+    ]
+  },
+  "requested_forecast_hours": [
+    0,
+    6,
+    12,
+    18,
+    24,
+    30,
+    36,
+    42,
+    48,
+    54,
+    60,
+    66,
+    72,
+    78,
+    84,
+    90,
+    96,
+    102,
+    108,
+    114,
+    120,
+    126,
+    132,
+    138,
+    144,
+    150,
+    156,
+    162,
+    168,
+    174,
+    180,
+    186,
+    192,
+    198,
+    204,
+    210,
+    216,
+    222,
+    228,
+    234,
+    240
+  ],
+  "forecast_hours": [
+    0,
+    6,
+    12,
+    18,
+    24,
+    30,
+    36,
+    42,
+    48,
+    54,
+    60,
+    66,
+    72,
+    78,
+    84,
+    90,
+    96,
+    102,
+    108,
+    114,
+    120,
+    126,
+    132,
+    138,
+    144,
+    150,
+    156,
+    162,
+    168,
+    174,
+    180,
+    186,
+    192,
+    198,
+    204,
+    210,
+    216,
+    222,
+    228,
+    234,
+    240
+  ],
+  "missing_forecast_hours": [],
+  "validities": [
+    {
+      "forecast_hour": 0,
+      "valid_time": "2026-12-12T00:00:00+00:00",
+      "file": "F000.json.gz",
+      "files": [
+        "F000.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 28,
+      "download_urls": [
+        "data/hgefs/south_america/F000.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F000.json.gz"
+    },
+    {
+      "forecast_hour": 6,
+      "valid_time": "2026-12-12T06:00:00+00:00",
+      "file": "F006.json.gz",
+      "files": [
+        "F006.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F006.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F006.json.gz"
+    },
+    {
+      "forecast_hour": 12,
+      "valid_time": "2026-12-12T12:00:00+00:00",
+      "file": "F012.json.gz",
+      "files": [
+        "F012.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F012.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F012.json.gz"
+    },
+    {
+      "forecast_hour": 18,
+      "valid_time": "2026-12-12T18:00:00+00:00",
+      "file": "F018.json.gz",
+      "files": [
+        "F018.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F018.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F018.json.gz"
+    },
+    {
+      "forecast_hour": 24,
+      "valid_time": "2026-12-13T00:00:00+00:00",
+      "file": "F024.json.gz",
+      "files": [
+        "F024.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F024.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F024.json.gz"
+    },
+    {
+      "forecast_hour": 30,
+      "valid_time": "2026-12-13T06:00:00+00:00",
+      "file": "F030.json.gz",
+      "files": [
+        "F030.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F030.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F030.json.gz"
+    },
+    {
+      "forecast_hour": 36,
+      "valid_time": "2026-12-13T12:00:00+00:00",
+      "file": "F036.json.gz",
+      "files": [
+        "F036.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F036.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F036.json.gz"
+    },
+    {
+      "forecast_hour": 42,
+      "valid_time": "2026-12-13T18:00:00+00:00",
+      "file": "F042.json.gz",
+      "files": [
+        "F042.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F042.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F042.json.gz"
+    },
+    {
+      "forecast_hour": 48,
+      "valid_time": "2026-12-14T00:00:00+00:00",
+      "file": "F048.json.gz",
+      "files": [
+        "F048.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F048.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F048.json.gz"
+    },
+    {
+      "forecast_hour": 54,
+      "valid_time": "2026-12-14T06:00:00+00:00",
+      "file": "F054.json.gz",
+      "files": [
+        "F054.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F054.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F054.json.gz"
+    },
+    {
+      "forecast_hour": 60,
+      "valid_time": "2026-12-14T12:00:00+00:00",
+      "file": "F060.json.gz",
+      "files": [
+        "F060.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F060.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F060.json.gz"
+    },
+    {
+      "forecast_hour": 66,
+      "valid_time": "2026-12-14T18:00:00+00:00",
+      "file": "F066.json.gz",
+      "files": [
+        "F066.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 29,
+      "download_urls": [
+        "data/hgefs/south_america/F066.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F066.json.gz"
+    },
+    {
+      "forecast_hour": 72,
+      "valid_time": "2026-12-15T00:00:00+00:00",
+      "file": "F072.json.gz",
+      "files": [
+        "F072.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 17,
+      "download_urls": [
+        "data/hgefs/south_america/F072.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F072.json.gz"
+    },
+    {
+      "forecast_hour": 78,
+      "valid_time": "2026-12-15T06:00:00+00:00",
+      "file": "F078.json.gz",
+      "files": [
+        "F078.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 12,
+      "download_urls": [
+        "data/hgefs/south_america/F078.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F078.json.gz"
+    },
+    {
+      "forecast_hour": 84,
+      "valid_time": "2026-12-15T12:00:00+00:00",
+      "file": "F084.json.gz",
+      "files": [
+        "F084.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 24,
+      "download_urls": [
+        "data/hgefs/south_america/F084.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F084.json.gz"
+    },
+    {
+      "forecast_hour": 90,
+      "valid_time": "2026-12-15T18:00:00+00:00",
+      "file": "F090.json.gz",
+      "files": [
+        "F090.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 17,
+      "download_urls": [
+        "data/hgefs/south_america/F090.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F090.json.gz"
+    },
+    {
+      "forecast_hour": 96,
+      "valid_time": "2026-12-16T00:00:00+00:00",
+      "file": "F096.json.gz",
+      "files": [
+        "F096.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 17,
+      "download_urls": [
+        "data/hgefs/south_america/F096.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F096.json.gz"
+    },
+    {
+      "forecast_hour": 102,
+      "valid_time": "2026-12-16T06:00:00+00:00",
+      "file": "F102.json.gz",
+      "files": [
+        "F102.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 29,
+      "download_urls": [
+        "data/hgefs/south_america/F102.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F102.json.gz"
+    },
+    {
+      "forecast_hour": 108,
+      "valid_time": "2026-12-16T12:00:00+00:00",
+      "file": "F108.json.gz",
+      "files": [
+        "F108.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 22,
+      "download_urls": [
+        "data/hgefs/south_america/F108.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F108.json.gz"
+    },
+    {
+      "forecast_hour": 114,
+      "valid_time": "2026-12-16T18:00:00+00:00",
+      "file": "F114.json.gz",
+      "files": [
+        "F114.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 29,
+      "download_urls": [
+        "data/hgefs/south_america/F114.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F114.json.gz"
+    },
+    {
+      "forecast_hour": 120,
+      "valid_time": "2026-12-17T00:00:00+00:00",
+      "file": "F120.json.gz",
+      "files": [
+        "F120.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F120.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F120.json.gz"
+    },
+    {
+      "forecast_hour": 126,
+      "valid_time": "2026-12-17T06:00:00+00:00",
+      "file": "F126.json.gz",
+      "files": [
+        "F126.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 17,
+      "download_urls": [
+        "data/hgefs/south_america/F126.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F126.json.gz"
+    },
+    {
+      "forecast_hour": 132,
+      "valid_time": "2026-12-17T12:00:00+00:00",
+      "file": "F132.json.gz",
+      "files": [
+        "F132.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F132.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F132.json.gz"
+    },
+    {
+      "forecast_hour": 138,
+      "valid_time": "2026-12-17T18:00:00+00:00",
+      "file": "F138.json.gz",
+      "files": [
+        "F138.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 22,
+      "download_urls": [
+        "data/hgefs/south_america/F138.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F138.json.gz"
+    },
+    {
+      "forecast_hour": 144,
+      "valid_time": "2026-12-18T00:00:00+00:00",
+      "file": "F144.json.gz",
+      "files": [
+        "F144.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 29,
+      "download_urls": [
+        "data/hgefs/south_america/F144.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F144.json.gz"
+    },
+    {
+      "forecast_hour": 150,
+      "valid_time": "2026-12-18T06:00:00+00:00",
+      "file": "F150.json.gz",
+      "files": [
+        "F150.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 22,
+      "download_urls": [
+        "data/hgefs/south_america/F150.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F150.json.gz"
+    },
+    {
+      "forecast_hour": 156,
+      "valid_time": "2026-12-18T12:00:00+00:00",
+      "file": "F156.json.gz",
+      "files": [
+        "F156.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F156.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F156.json.gz"
+    },
+    {
+      "forecast_hour": 162,
+      "valid_time": "2026-12-18T18:00:00+00:00",
+      "file": "F162.json.gz",
+      "files": [
+        "F162.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 29,
+      "download_urls": [
+        "data/hgefs/south_america/F162.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F162.json.gz"
+    },
+    {
+      "forecast_hour": 168,
+      "valid_time": "2026-12-19T00:00:00+00:00",
+      "file": "F168.json.gz",
+      "files": [
+        "F168.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F168.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F168.json.gz"
+    },
+    {
+      "forecast_hour": 174,
+      "valid_time": "2026-12-19T06:00:00+00:00",
+      "file": "F174.json.gz",
+      "files": [
+        "F174.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F174.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F174.json.gz"
+    },
+    {
+      "forecast_hour": 180,
+      "valid_time": "2026-12-19T12:00:00+00:00",
+      "file": "F180.json.gz",
+      "files": [
+        "F180.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F180.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F180.json.gz"
+    },
+    {
+      "forecast_hour": 186,
+      "valid_time": "2026-12-19T18:00:00+00:00",
+      "file": "F186.json.gz",
+      "files": [
+        "F186.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F186.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F186.json.gz"
+    },
+    {
+      "forecast_hour": 192,
+      "valid_time": "2026-12-20T00:00:00+00:00",
+      "file": "F192.json.gz",
+      "files": [
+        "F192.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F192.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F192.json.gz"
+    },
+    {
+      "forecast_hour": 198,
+      "valid_time": "2026-12-20T06:00:00+00:00",
+      "file": "F198.json.gz",
+      "files": [
+        "F198.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F198.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F198.json.gz"
+    },
+    {
+      "forecast_hour": 204,
+      "valid_time": "2026-12-20T12:00:00+00:00",
+      "file": "F204.json.gz",
+      "files": [
+        "F204.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F204.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F204.json.gz"
+    },
+    {
+      "forecast_hour": 210,
+      "valid_time": "2026-12-20T18:00:00+00:00",
+      "file": "F210.json.gz",
+      "files": [
+        "F210.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F210.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F210.json.gz"
+    },
+    {
+      "forecast_hour": 216,
+      "valid_time": "2026-12-21T00:00:00+00:00",
+      "file": "F216.json.gz",
+      "files": [
+        "F216.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F216.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F216.json.gz"
+    },
+    {
+      "forecast_hour": 222,
+      "valid_time": "2026-12-21T06:00:00+00:00",
+      "file": "F222.json.gz",
+      "files": [
+        "F222.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F222.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F222.json.gz"
+    },
+    {
+      "forecast_hour": 228,
+      "valid_time": "2026-12-21T12:00:00+00:00",
+      "file": "F228.json.gz",
+      "files": [
+        "F228.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F228.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F228.json.gz"
+    },
+    {
+      "forecast_hour": 234,
+      "valid_time": "2026-12-21T18:00:00+00:00",
+      "file": "F234.json.gz",
+      "files": [
+        "F234.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F234.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F234.json.gz"
+    },
+    {
+      "forecast_hour": 240,
+      "valid_time": "2026-12-22T00:00:00+00:00",
+      "file": "F240.json.gz",
+      "files": [
+        "F240.json.gz"
+      ],
+      "part_count": 1,
+      "field_count": 34,
+      "download_urls": [
+        "data/hgefs/south_america/F240.json.gz"
+      ],
+      "download_url": "data/hgefs/south_america/F240.json.gz"
+    }
+  ],
+  "variables": [
+    {
+      "short_name": "10u",
+      "name": "10 metre U wind component",
+      "units": "m s**-1",
+      "level_type": "heightAboveGround",
+      "level": "10",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "10v",
+      "name": "10 metre V wind component",
+      "units": "m s**-1",
+      "level_type": "heightAboveGround",
+      "level": "10",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "2t",
+      "name": "2 metre temperature",
+      "units": "K",
+      "level_type": "heightAboveGround",
+      "level": "2",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "gh",
+      "name": "Geopotential height",
+      "units": "gpm",
+      "level_type": "isobaricInhPa",
+      "level": "250",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "gh",
+      "name": "Geopotential height",
+      "units": "gpm",
+      "level_type": "isobaricInhPa",
+      "level": "500",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "gh",
+      "name": "Geopotential height",
+      "units": "gpm",
+      "level_type": "isobaricInhPa",
+      "level": "850",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "prmsl",
+      "name": "Pressure reduced to MSL",
+      "units": "Pa",
+      "level_type": "meanSea",
+      "level": "0",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "t",
+      "name": "Temperature",
+      "units": "K",
+      "level_type": "isobaricInhPa",
+      "level": "250",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "t",
+      "name": "Temperature",
+      "units": "K",
+      "level_type": "isobaricInhPa",
+      "level": "500",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "t",
+      "name": "Temperature",
+      "units": "K",
+      "level_type": "isobaricInhPa",
+      "level": "850",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "tp",
+      "name": "Total Precipitation",
+      "units": "kg m**-2",
+      "level_type": "surface",
+      "level": "0",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "u",
+      "name": "U component of wind",
+      "units": "m s**-1",
+      "level_type": "isobaricInhPa",
+      "level": "250",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "u",
+      "name": "U component of wind",
+      "units": "m s**-1",
+      "level_type": "isobaricInhPa",
+      "level": "500",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "u",
+      "name": "U component of wind",
+      "units": "m s**-1",
+      "level_type": "isobaricInhPa",
+      "level": "850",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "v",
+      "name": "V component of wind",
+      "units": "m s**-1",
+      "level_type": "isobaricInhPa",
+      "level": "250",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "v",
+      "name": "V component of wind",
+      "units": "m s**-1",
+      "level_type": "isobaricInhPa",
+      "level": "500",
+      "grid_type": "regular_ll"
+    },
+    {
+      "short_name": "v",
+      "name": "V component of wind",
+      "units": "m s**-1",
+      "level_type": "isobaricInhPa",
+      "level": "850",
+      "grid_type": "regular_ll"
+    }
+  ],
+  "variable_level_count": 17,
+  "field_count": 1227,
+  "data_format": "JSON gzip independente por validade; validades grandes podem ser divididas em FNNN.json.gz e FNNN-partNNN.json.gz. Use validities[].files/download_urls para recuperar todos os campos.",
+  "collection_status": "partial",
+  "attribution": null,
+  "collection_errors_count": 22,
+  "data_directory": "data/hgefs/south_america/",
+  "files": [
+    "F000.json.gz",
+    "F006.json.gz",
+    "F012.json.gz",
+    "F018.json.gz",
+    "F024.json.gz",
+    "F030.json.gz",
+    "F036.json.gz",
+    "F042.json.gz",
+    "F048.json.gz",
+    "F054.json.gz",
+    "F060.json.gz",
+    "F066.json.gz",
+    "F072.json.gz",
+    "F078.json.gz",
+    "F084.json.gz",
+    "F090.json.gz",
+    "F096.json.gz",
+    "F102.json.gz",
+    "F108.json.gz",
+    "F114.json.gz",
+    "F120.json.gz",
+    "F126.json.gz",
+    "F132.json.gz",
+    "F138.json.gz",
+    "F144.json.gz",
+    "F150.json.gz",
+    "F156.json.gz",
+    "F162.json.gz",
+    "F168.json.gz",
+    "F174.json.gz",
+    "F180.json.gz",
+    "F186.json.gz",
+    "F192.json.gz",
+    "F198.json.gz",
+    "F204.json.gz",
+    "F210.json.gz",
+    "F216.json.gz",
+    "F222.json.gz",
+    "F228.json.gz",
+    "F234.json.gz",
+    "F240.json.gz"
+  ],
+  "download_base_url": "data/hgefs/south_america/",
+  "file_urls": {
+    "F000.json.gz": "data/hgefs/south_america/F000.json.gz",
+    "F006.json.gz": "data/hgefs/south_america/F006.json.gz",
+    "F012.json.gz": "data/hgefs/south_america/F012.json.gz",
+    "F018.json.gz": "data/hgefs/south_america/F018.json.gz",
+    "F024.json.gz": "data/hgefs/south_america/F024.json.gz",
+    "F030.json.gz": "data/hgefs/south_america/F030.json.gz",
+    "F036.json.gz": "data/hgefs/south_america/F036.json.gz",
+    "F042.json.gz": "data/hgefs/south_america/F042.json.gz",
+    "F048.json.gz": "data/hgefs/south_america/F048.json.gz",
+    "F054.json.gz": "data/hgefs/south_america/F054.json.gz",
+    "F060.json.gz": "data/hgefs/south_america/F060.json.gz",
+    "F066.json.gz": "data/hgefs/south_america/F066.json.gz",
+    "F072.json.gz": "data/hgefs/south_america/F072.json.gz",
+    "F078.json.gz": "data/hgefs/south_america/F078.json.gz",
+    "F084.json.gz": "data/hgefs/south_america/F084.json.gz",
+    "F090.json.gz": "data/hgefs/south_america/F090.json.gz",
+    "F096.json.gz": "data/hgefs/south_america/F096.json.gz",
+    "F102.json.gz": "data/hgefs/south_america/F102.json.gz",
+    "F108.json.gz": "data/hgefs/south_america/F108.json.gz",
+    "F114.json.gz": "data/hgefs/south_america/F114.json.gz",
+    "F120.json.gz": "data/hgefs/south_america/F120.json.gz",
+    "F126.json.gz": "data/hgefs/south_america/F126.json.gz",
+    "F132.json.gz": "data/hgefs/south_america/F132.json.gz",
+    "F138.json.gz": "data/hgefs/south_america/F138.json.gz",
+    "F144.json.gz": "data/hgefs/south_america/F144.json.gz",
+    "F150.json.gz": "data/hgefs/south_america/F150.json.gz",
+    "F156.json.gz": "data/hgefs/south_america/F156.json.gz",
+    "F162.json.gz": "data/hgefs/south_america/F162.json.gz",
+    "F168.json.gz": "data/hgefs/south_america/F168.json.gz",
+    "F174.json.gz": "data/hgefs/south_america/F174.json.gz",
+    "F180.json.gz": "data/hgefs/south_america/F180.json.gz",
+    "F186.json.gz": "data/hgefs/south_america/F186.json.gz",
+    "F192.json.gz": "data/hgefs/south_america/F192.json.gz",
+    "F198.json.gz": "data/hgefs/south_america/F198.json.gz",
+    "F204.json.gz": "data/hgefs/south_america/F204.json.gz",
+    "F210.json.gz": "data/hgefs/south_america/F210.json.gz",
+    "F216.json.gz": "data/hgefs/south_america/F216.json.gz",
+    "F222.json.gz": "data/hgefs/south_america/F222.json.gz",
+    "F228.json.gz": "data/hgefs/south_america/F228.json.gz",
+    "F234.json.gz": "data/hgefs/south_america/F234.json.gz",
+    "F240.json.gz": "data/hgefs/south_america/F240.json.gz"
+  }
+}

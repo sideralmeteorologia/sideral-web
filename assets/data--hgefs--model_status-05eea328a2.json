@@ -1,0 +1,31 @@
+{
+  "schema": "sideral-global-nwp-model-status-v1",
+  "model_key": "hgefs",
+  "status": "partial",
+  "run_utc": "2026-12-12T00:00:00+00:00",
+  "message": "2 regiões preparadas; 2454 campos GRIB convertidos para JSON; 22 ocorrências de coleta/regrade registradas.",
+  "errors": [
+    "F000 hgefs/sfc: RuntimeError: hgefs/sfc F000 falhou após 1 tentativa(s): ValueError: 🦨 GRIB2 file not found: self.model='hgefs' self.date=Timestamp('2026-12-12 00:00:00') self.fxx=0",
+    "F066 hgefs/sfc: RuntimeError: hgefs/sfc F066 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F066.",
+    "F072 hgefs/sfc: RuntimeError: hgefs/sfc F072 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F072.",
+    "F072 hgefs/pres: RuntimeError: hgefs/pres F072 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F072.",
+    "F078 hgefs/sfc: RuntimeError: hgefs/sfc F078 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F078.",
+    "F078 hgefs/sfc: RuntimeError: hgefs/sfc F078 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F078.",
+    "F078 hgefs/pres: RuntimeError: hgefs/pres F078 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F078.",
+    "F084 hgefs/sfc: RuntimeError: hgefs/sfc F084 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F084.",
+    "F084 hgefs/sfc: RuntimeError: hgefs/sfc F084 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F084.",
+    "F090 hgefs/sfc: RuntimeError: hgefs/sfc F090 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F090.",
+    "F090 hgefs/pres: RuntimeError: hgefs/pres F090 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F090.",
+    "F102 hgefs/sfc: RuntimeError: hgefs/sfc F102 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F102.",
+    "F096 hgefs/sfc: RuntimeError: hgefs/sfc F096 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F096.",
+    "F096 hgefs/pres: RuntimeError: hgefs/pres F096 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F096.",
+    "F108 hgefs/pres: RuntimeError: hgefs/pres F108 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F108.",
+    "F114 hgefs/sfc: RuntimeError: hgefs/sfc F114 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F114.",
+    "F138 hgefs/pres: RuntimeError: hgefs/pres F138 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F138.",
+    "F144 hgefs/sfc: RuntimeError: hgefs/sfc F144 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F144.",
+    "F126 hgefs/sfc: RuntimeError: hgefs/sfc F126 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F126.",
+    "F126 hgefs/pres: RuntimeError: hgefs/pres F126 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F126.",
+    "F150 hgefs/pres: RuntimeError: hgefs/pres F150 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F150.",
+    "F162 hgefs/sfc: RuntimeError: hgefs/sfc F162 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F162."
+  ]
+}
