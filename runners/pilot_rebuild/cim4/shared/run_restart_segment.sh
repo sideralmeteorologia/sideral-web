@@ -49,6 +49,15 @@ pairs = {
  'restart':'.true.','restart_interval':(end_h-start_h)*60,'override_restart_timers':'.true.','history_interval':hist,'nwp_diagnostics':1,
  'time_step':int(os.environ.get('WRF_TIME_STEP','24')),'time_step_fract_num':0,'time_step_fract_den':1,
 }
+if os.environ.get('WRF_ADAPTIVE_DT','1') == '1':
+    dt0 = int(os.environ.get('WRF_TIME_STEP','24'))
+    dx_km = max(1, int(os.environ.get('WRF_DX_METERS','4000')) // 1000)
+    dtmax = max(dt0, int(os.environ.get('WRF_MAX_TIME_STEP', 8*dx_km)))
+    dtmin = min(dt0, int(os.environ.get('WRF_MIN_TIME_STEP', 3*dx_km)))
+    pairs.update({'use_adaptive_time_step':'.true.','step_to_output_time':'.true.','target_cfl':1.2,'target_hcfl':0.84,
+                  'max_step_increase_pct':5,'starting_time_step':dt0,'max_time_step':dtmax,'min_time_step':dtmin,'adaptation_domain':1})
+else:
+    pairs['use_adaptive_time_step'] = '.false.'
 for key, value in pairs.items():
     pat=rf'(?m)^\s*{re.escape(key)}\s*=.*$'
     rep=f' {key} = {value},'
@@ -121,6 +130,8 @@ if (( STATUS != 0 )); then
 fi
 
 grep -q "SUCCESS COMPLETE WRF" "$WORK/run/rsl.error.0000" || { echo "WRF restart terminou sem SUCCESS COMPLETE WRF" >&2; report_rsl_failure; exit 43; }
+# Resumo de desempenho: passos integrados e custo médio por passo (para comparar dt fixo x adaptativo).
+awk '/Timing for main/ {n++; for(i=1;i<=NF;i++) if($i=="elapsed") s+=$(i-1)} END {if(n) printf "WRF desempenho: %d passos, %.2f s/passo, %.1f min integrando\n", n, s/n, s/60}' "$WORK/run/rsl.error.0000" || true
 EXPECTED_NEXT_RST="$(cat "$WORK/run/.expected_next_restart")"
 test -s "$WORK/run/$EXPECTED_NEXT_RST" || { echo "Restart de saida esperado ausente: $EXPECTED_NEXT_RST" >&2; ls -lh "$WORK/run"/wrfrst_d01_* >&2 || true; exit 44; }
 OUT_COUNT="$(find "$WORK/run" -maxdepth 1 -type f -name 'wrfout_d01_*' -size +0c | wc -l)"

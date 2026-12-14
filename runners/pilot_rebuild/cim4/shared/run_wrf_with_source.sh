@@ -74,6 +74,29 @@ for d in topo_gmted2010_5m modis_landuse_20class_5m_with_lakes soiltype_top_5m s
   test -f "$WORK/WPS_GEOG/$d/index" || { echo "GEOG AUSENTE: $d" >&2; exit 31; }
 done
 
+# Passo de tempo adaptativo (WRF_ADAPTIVE_DT=0 desliga). O passo sobe enquanto o CFL
+# permite e desce sozinho em convecção forte; as saídas continuam nos horários exatos.
+DX_KM=$(( WRF_DX_METERS / 1000 ))
+(( DX_KM >= 1 )) || DX_KM=1
+WRF_MAX_TIME_STEP="${WRF_MAX_TIME_STEP:-$(( 8 * DX_KM ))}"
+WRF_MIN_TIME_STEP="${WRF_MIN_TIME_STEP:-$(( 3 * DX_KM ))}"
+(( WRF_MAX_TIME_STEP >= WRF_TIME_STEP )) || WRF_MAX_TIME_STEP="$WRF_TIME_STEP"
+(( WRF_MIN_TIME_STEP <= WRF_TIME_STEP )) || WRF_MIN_TIME_STEP="$WRF_TIME_STEP"
+if [[ "${WRF_ADAPTIVE_DT:-1}" == "1" ]]; then
+  ADAPTIVE_NML=" use_adaptive_time_step=.true.,
+ step_to_output_time=.true.,
+ target_cfl=1.2,
+ target_hcfl=0.84,
+ max_step_increase_pct=5,
+ starting_time_step=$WRF_TIME_STEP,
+ max_time_step=$WRF_MAX_TIME_STEP,
+ min_time_step=$WRF_MIN_TIME_STEP,
+ adaptation_domain=1,"
+  echo "$WRF_PRODUCT_ID: passo adaptativo ligado (inicial ${WRF_TIME_STEP}s, faixa ${WRF_MIN_TIME_STEP}-${WRF_MAX_TIME_STEP}s)"
+else
+  ADAPTIVE_NML=" use_adaptive_time_step=.false.,"
+fi
+
 cat > "$WORK/namelist.wps" <<EOF
 &share
  wrf_core='ARW',
@@ -143,6 +166,7 @@ cat > "$WORK/namelist.input" <<EOF
  time_step=$WRF_TIME_STEP,
  time_step_fract_num=0,
  time_step_fract_den=1,
+$ADAPTIVE_NML
  max_dom=1,
  e_we=$WRF_E_WE,
  e_sn=$WRF_E_SN,
@@ -301,4 +325,6 @@ if [[ "${WRF_BOUNDARY_ONLY:-0}" != "1" ]]; then
   EXPECTED_RESTART_TIME="$(date -u -d "$RUN_DATE $RUN_CYCLE:00 UTC +$WRF_END_HOUR hours" +%Y-%m-%d_%H:%M:%S)"
   EXPECTED_RESTART="$WORK/run/wrfrst_d01_$EXPECTED_RESTART_TIME"
   test -s "$EXPECTED_RESTART" || { echo "WRF nao produziu o checkpoint esperado: $EXPECTED_RESTART" >&2; ls -lh "$WORK/run"/wrfrst_d01_* >&2 || true; exit 52; }
+  # Resumo de desempenho: passos integrados e custo médio por passo (dt fixo x adaptativo).
+  awk '/Timing for main/ {n++; for(i=1;i<=NF;i++) if($i=="elapsed") s+=$(i-1)} END {if(n) printf "WRF desempenho: %d passos, %.2f s/passo, %.1f min integrando\n", n, s/n, s/60}' "$WORK/run/rsl.error.0000" || true
 fi
