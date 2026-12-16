@@ -2,9 +2,9 @@
 # WRF + WPS compilados para os runners WRF da Sideral (GitHub Actions).
 # Substitui dtcenter/wps_wrf (WRF/WPS 4.3, parada desde 2022, compilada sem AVX2).
 # Layout estável dentro da imagem: /comsoftware/wrf/WRF e /comsoftware/wrf/WPS.
-ARG UBUNTU=22.04
+ARG DEBIAN=bookworm-slim
 
-FROM ubuntu:${UBUNTU} AS build
+FROM debian:${DEBIAN} AS build
 ARG WRF_TAG=v4.8.0
 ARG WPS_TAG=v4.7.0
 # x86-64-v3 = AVX2/FMA; todos os runners hospedados do GitHub (AMD EPYC e Intel Xeon) têm.
@@ -51,7 +51,7 @@ RUN cd WPS \
  && ls -l geogrid.exe ungrib.exe metgrid.exe \
  && find . -name '*.o' -delete
 
-FROM ubuntu:${UBUNTU}
+FROM debian:${DEBIAN}
 LABEL org.opencontainers.image.source="https://github.com/sideralmeteorologia/sideral-web" \
       org.opencontainers.image.description="WRF 4.8 + WPS 4.7 (gfortran dmpar, AVX2) para os runners Sideral"
 ARG WRF_TAG=v4.8.0
