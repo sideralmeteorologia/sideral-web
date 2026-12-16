@@ -69,7 +69,7 @@ ARG WPS_TAG=v4.7.0
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       openmpi-bin libopenmpi3 libnetcdf19 libnetcdff7 libgfortran5 libgomp1 \
-      libpng16-16 zlib1g libeccodes-tools curl ca-certificates \
+      libpng16-16 zlib1g netcdf-bin libeccodes-tools curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /comsoftware/wrf/WRF/run /comsoftware/wrf/WRF/run
 COPY --from=build /comsoftware/wrf/WRF/main/wrf.exe /comsoftware/wrf/WRF/main/real.exe /comsoftware/wrf/WRF/main/ndown.exe /comsoftware/wrf/WRF/main/
@@ -84,5 +84,5 @@ ENV WRF_VERSION_TAG=${WRF_TAG} WPS_VERSION_TAG=${WPS_TAG} \
 RUN set -e; for f in /comsoftware/wrf/WRF/main/wrf.exe /comsoftware/wrf/WRF/main/real.exe \
       /comsoftware/wrf/WPS/geogrid.exe /comsoftware/wrf/WPS/ungrib.exe /comsoftware/wrf/WPS/metgrid.exe; do \
       if ldd "$f" | grep 'not found'; then echo "biblioteca ausente em $f" >&2; exit 1; fi; done; \
-    command -v mpirun grib_set grib_copy grib_count
+    command -v mpirun ncdump grib_set grib_copy grib_count
 WORKDIR /work
