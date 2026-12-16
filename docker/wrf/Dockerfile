@@ -61,6 +61,19 @@ RUN cd WPS \
  && ls -l geogrid.exe ungrib.exe metgrid.exe \
  && find . -name '*.o' -delete
 
+# Na 4.8 várias tabelas de run/ (ex.: MPTABLE.TBL do Noah-MP) são links para phys/, que não vai
+# para a imagem final: troca cada link por uma cópia real e remove links de executáveis.
+RUN cd /comsoftware/wrf/WRF/run \
+ && for l in $(find . -maxdepth 1 -type l); do \
+      case "$l" in \
+        *.exe) rm -f "$l" ;; \
+        *) t="$(readlink -f "$l")"; \
+           if [ -f "$t" ]; then cp --remove-destination "$t" "$l"; else echo "link quebrado removido: $l"; rm -f "$l"; fi ;; \
+      esac; \
+    done \
+ && test -s MPTABLE.TBL && test -s VEGPARM.TBL && test -s RRTMG_LW_DATA \
+ && echo "run/: $(ls | wc -l) arquivos, $(find . -type l | wc -l) links"
+
 FROM debian:${DEBIAN}
 LABEL org.opencontainers.image.source="https://github.com/sideralmeteorologia/sideral-web" \
       org.opencontainers.image.description="WRF 4.8 + WPS 4.7 (gfortran dmpar, AVX2) para os runners Sideral"
