@@ -71,8 +71,13 @@ RUN cd /comsoftware/wrf/WRF/run \
            if [ -f "$t" ]; then cp --remove-destination "$t" "$l"; else echo "link quebrado removido: $l"; rm -f "$l"; fi ;; \
       esac; \
     done \
- && test -s MPTABLE.TBL && test -s VEGPARM.TBL && test -s RRTMG_LW_DATA \
- && echo "run/: $(ls | wc -l) arquivos, $(find . -type l | wc -l) links"
+ && echo "--- tabelas Noah-MP no código-fonte:" && find /comsoftware/wrf/WRF -iname 'MPTABLE*' -o -iname 'NoahmpTable*' | head \
+ && for n in MPTABLE.TBL NoahmpTable.TBL; do \
+      f="$(find /comsoftware/wrf/WRF/phys -name "$n" -print -quit)"; \
+      if [ -n "$f" ] && [ ! -s "$n" ]; then cp "$f" "$n"; echo "copiado para run/: $n <- $f"; fi; \
+    done \
+ && test -s VEGPARM.TBL && test -s RRTMG_LW_DATA \
+ && echo "run/: $(ls | wc -l) arquivos, $(find . -type l | wc -l) links; MPTABLE: $(ls MPTABLE.TBL 2>&1)"
 
 FROM debian:${DEBIAN}
 LABEL org.opencontainers.image.source="https://github.com/sideralmeteorologia/sideral-web" \
