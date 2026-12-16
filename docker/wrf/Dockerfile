@@ -12,10 +12,20 @@ ARG WRF_FCOPTIM="-O3 -ftree-vectorize -funroll-loops -march=x86-64-v3"
 ARG JOBS=4
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      build-essential gfortran m4 csh tcsh perl file git curl ca-certificates \
+      build-essential cmake gfortran m4 csh tcsh perl file git curl ca-certificates \
       libopenmpi-dev openmpi-bin libnetcdf-dev libnetcdff-dev \
-      libpng-dev libjasper-dev zlib1g-dev \
+      libpng-dev zlib1g-dev \
  && rm -rf /var/lib/apt/lists/*
+
+# JasPer 2.0 (JPEG2000 do GRIB2 do ICON). Debian 12 e Ubuntu 22.04 não têm mais o pacote,
+# e o JasPer 3 quebra o ungrib do WPS, então compila-se a 2.0 daqui.
+ARG JASPER_TAG=version-2.0.33
+RUN git clone --depth 1 --branch "${JASPER_TAG}" https://github.com/jasper-software/jasper.git /tmp/jasper \
+ && cmake -S /tmp/jasper -B /tmp/jasper/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
+      -DCMAKE_INSTALL_LIBDIR=lib -DJAS_ENABLE_DOC=OFF -DJAS_ENABLE_PROGRAMS=OFF -DJAS_ENABLE_LIBJPEG=OFF \
+      -DJAS_ENABLE_OPENGL=OFF -DALLOW_IN_SOURCE_BUILD=ON \
+ && cmake --build /tmp/jasper/build -j 4 && cmake --install /tmp/jasper/build \
+ && ldconfig && ls -l /usr/local/lib/libjasper* && rm -rf /tmp/jasper
 
 # WRF espera $NETCDF/{include,lib} com C e Fortran juntos.
 RUN mkdir -p /opt/netcdf \
@@ -43,7 +53,7 @@ RUN cd WRF \
 
 # WPS serial com GRIB2 (os scripts chamam geogrid/ungrib/metgrid sem mpirun).
 RUN cd WPS \
- && export WRF_DIR=/comsoftware/wrf/WRF JASPERLIB=/usr/lib/x86_64-linux-gnu JASPERINC=/usr/include \
+ && export WRF_DIR=/comsoftware/wrf/WRF JASPERLIB=/usr/local/lib JASPERINC=/usr/local/include \
  && opt="$( (./configure </dev/null 2>&1 || true) | grep -E 'Linux x86_64, gfortran +\(serial\)' | awk '{gsub(/\./,"",$1); print $1}' | head -n1 )" \
  && echo "WPS configure: opção serial gfortran = '${opt}'" && test -n "${opt}" \
  && printf '%s\n' "${opt}" | ./configure \
@@ -59,11 +69,13 @@ ARG WPS_TAG=v4.7.0
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       openmpi-bin libopenmpi3 libnetcdf19 libnetcdff7 libgfortran5 libgomp1 \
-      libpng16-16 libjasper4 zlib1g libeccodes-tools curl ca-certificates \
+      libpng16-16 zlib1g libeccodes-tools curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /comsoftware/wrf/WRF/run /comsoftware/wrf/WRF/run
 COPY --from=build /comsoftware/wrf/WRF/main/wrf.exe /comsoftware/wrf/WRF/main/real.exe /comsoftware/wrf/WRF/main/ndown.exe /comsoftware/wrf/WRF/main/
 COPY --from=build /comsoftware/wrf/WPS /comsoftware/wrf/WPS
+COPY --from=build /usr/local/lib/libjasper* /usr/local/lib/
+RUN ldconfig
 # Docker não libera ptrace/CMA: sem isto o OpenMPI 4.1 falha em mensagens grandes.
 ENV WRF_VERSION_TAG=${WRF_TAG} WPS_VERSION_TAG=${WPS_TAG} \
     OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 \
