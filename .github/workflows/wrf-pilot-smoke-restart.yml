@@ -9,6 +9,7 @@ on:
 permissions:
   contents: write
   actions: read
+  packages: read
 
 jobs:
   pilot-true-restart:

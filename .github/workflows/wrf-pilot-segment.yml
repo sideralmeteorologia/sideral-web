@@ -35,6 +35,7 @@ on:
 permissions:
   contents: write
   actions: read
+  packages: read
 
 jobs:
   run_segment:
@@ -52,7 +53,7 @@ jobs:
       SEGMENT_INDEX: ${{ inputs.segment_index }}
       PREVIOUS_HOUR: ${{ inputs.previous_hour }}
       COLD_START_FLAG: ${{ inputs.cold_start && '1' || '0' }}
-      SIDERAL_WRF_IMAGE: dtcenter/wps_wrf@sha256:418e36889e469a1038bf343986116a056f7a4744be4306091ef3d7e44881be63
+      SIDERAL_WRF_IMAGE: ghcr.io/sideralmeteorologia/wrf-wps@sha256:dd111bf44508cfb9300bc7ae57dd1107a168f8e6c0598c02faeffbb1830bd1a6
     steps:
       - name: Restore preceding portable checkpoint
         if: ${{ !inputs.cold_start }}
@@ -114,8 +115,10 @@ jobs:
           lscpu | grep -E 'Model name|Socket|Core|Thread|NUMA node\(s\)' || true
           grep -o -m1 -wE 'avx512f|avx2' /proc/cpuinfo | sort -u | tr '\n' ' ' || true
 
-      - name: Pull pinned WRF 4.3 image
-        run: docker pull "$SIDERAL_WRF_IMAGE"
+      - name: Pull pinned WRF image
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull "$SIDERAL_WRF_IMAGE"
 
       - name: Ensure ecCodes
         shell: bash

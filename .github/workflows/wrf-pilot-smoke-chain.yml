@@ -1,0 +1,43 @@
+name: SIDERAL | Smoke test WRF 4.8 | CBR 4 km | partida a frio + restart
+
+# Valida, no mesmo run, a imagem nova nos dois caminhos: cold start F000-F003 e
+# restart verdadeiro F003-F006 (usa o checkpoint produzido pelo primeiro job).
+on:
+  push:
+    branches: ["wrf-4.8"]
+    paths:
+      - ".github/workflows/wrf-pilot-smoke-chain.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+  packages: read
+
+jobs:
+  cold:
+    name: CBR 4 km cold start F000-F003
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with:
+      product_id: cbr4
+      model_variant: wrf
+      wrf2_tomorrow: '0'
+      start_hour: 0
+      end_hour: 3
+      segment_index: 0
+      cold_start: true
+      previous_hour: 0
+
+  restart:
+    name: CBR 4 km true restart F003-F006
+    needs: cold
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with:
+      product_id: cbr4
+      model_variant: wrf
+      wrf2_tomorrow: '0'
+      start_hour: 3
+      end_hour: 6
+      segment_index: 1
+      cold_start: false
+      previous_hour: 3
