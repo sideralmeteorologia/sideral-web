@@ -11,14 +11,14 @@ mkdir -p "$RUN_DIR"
 WRF_RELEASE="${WRF_RUNTIME_RELEASE:-${WRF_VERSION_TAG:-v4.8.0}}"
 BASE="https://raw.githubusercontent.com/wrf-model/WRF/${WRF_RELEASE}/run"
 
-# Tabelas lidas pela física do namelist dos produtos Sideral. Arquivos que já
+# Tabelas lidas pela física do namelist dos produtos Sideral (Noah, sf_surface_physics=2).
+# O Noah-MP só é usado com sf_surface_physics=4; na 4.8 a tabela dele é NoahmpTable.TBL. Arquivos que já
 # existem são mantidos; só os ausentes são baixados.
 REQUIRED=(
   VEGPARM.TBL
   LANDUSE.TBL
   GENPARM.TBL
   SOILPARM.TBL
-  MPTABLE.TBL
   URBPARM.TBL
   RRTMG_LW_DATA
   RRTMG_SW_DATA

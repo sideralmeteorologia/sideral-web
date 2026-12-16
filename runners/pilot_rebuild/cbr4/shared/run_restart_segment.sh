@@ -84,7 +84,7 @@ test -s "$RUNTIME_HELPER" || { echo "Runtime helper local ausente: $RUNTIME_HELP
 chmod +x "$RUNTIME_HELPER"
 docker run --rm --entrypoint /bin/bash -v "$WORK/run:/run" -v "$RUNTIME_HELPER:/ensure_runtime.sh:ro" "$IMAGE" -lc 'set -e; /bin/bash /ensure_runtime.sh /run'
 
-for name in VEGPARM.TBL LANDUSE.TBL GENPARM.TBL SOILPARM.TBL MPTABLE.TBL URBPARM.TBL RRTMG_LW_DATA RRTMG_SW_DATA ozone.formatted ozone_lat.formatted ozone_plev.formatted aerosol.formatted aerosol_lat.formatted aerosol_plev.formatted; do
+for name in VEGPARM.TBL LANDUSE.TBL GENPARM.TBL SOILPARM.TBL URBPARM.TBL RRTMG_LW_DATA RRTMG_SW_DATA ozone.formatted ozone_lat.formatted ozone_plev.formatted aerosol.formatted aerosol_lat.formatted aerosol_plev.formatted; do
   test -s "$WORK/run/$name" || { echo "Tabela WRF ausente: $name" >&2; exit 12; }
 done
 
