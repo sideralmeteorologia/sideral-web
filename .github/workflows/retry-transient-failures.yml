@@ -1,0 +1,66 @@
+name: SIDERAL | Repetir automaticamente WRF com falha transitória
+
+# When a WRF chain fails on something transient (download timeout, GitHub
+# internal error, HTTP 500 while publishing) the forecast was simply lost
+# until the next day. This reruns only the failed segment(s) once, reusing the
+# checkpoints the run already produced, as long as no newer run of the same
+# workflow is already active (that one carries fresher ICON data).
+
+on:
+  workflow_run:
+    workflows:
+      - "SIDERAL | CBR WRF 4 km | ICON | WRF"
+      - "SIDERAL | CBR WRF 4 km | ICON | WRF2"
+      - "SIDERAL | CIM WRF 4 km | ICON | WRF"
+      - "SIDERAL | CIM WRF 4 km | ICON | WRF2"
+      - "SIDERAL | CIM WRF 5 km | ICON | WRF"
+      - "SIDERAL | CIM WRF 5 km | ICON | WRF2"
+      - "SIDERAL | CIM WRF 8 km | ICON | WRF"
+      - "SIDERAL | CIM WRF 8 km | ICON | WRF2"
+      - "SIDERAL | METBR WRF 4 km | ICON | WRF"
+      - "SIDERAL | METBR WRF 4 km | ICON | WRF2"
+      - "SIDERAL | Sudeste WRF 4 km | ICON | WRF"
+      - "SIDERAL | Sudeste WRF 4 km | ICON | WRF2"
+      - "SIDERAL | Sudeste WRF 5 km | ICON | WRF"
+      - "SIDERAL | Sudeste WRF 5 km | ICON | WRF2"
+      - "SIDERAL | TARC WRF 3 km | ICON | WRF"
+      - "SIDERAL | TARC WRF 3 km | ICON | WRF2"
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun-failed-segment:
+    name: Repetir segmento com falha
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 2 &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Rerun failed jobs when no newer run is active
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          RUN_NAME: ${{ github.event.workflow_run.name }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          active=0
+          for state in queued in_progress pending waiting requested; do
+            n="$(gh api "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?status=$state&per_page=1" --jq '.total_count')"
+            active=$((active + n))
+          done
+          if (( active > 0 )); then
+            echo "::notice::$RUN_NAME falhou, mas já existe rodada mais nova ativa; nada a repetir ($RUN_URL)"
+            exit 0
+          fi
+          echo "Repetindo os jobs com falha de $RUN_NAME: $RUN_URL"
+          gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
+          echo "::notice::Jobs com falha de $RUN_NAME repetidos uma vez ($RUN_URL)"

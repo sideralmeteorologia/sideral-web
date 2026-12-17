@@ -63,8 +63,17 @@ END_H="$(echo "$END_COMPACT" | cut -c9-10)"
 SEG_H=$((WRF_END_HOUR-WRF_START_HOUR))
 RESTART_MIN=$((SEG_H*60))
 
-curl -fL --retry 3 --connect-timeout 20 --max-time 900 -o "$WORK/geog.tar.gz" https://www2.mmm.ucar.edu/wrf/src/wps_files/geog_low_res_mandatory.tar.gz
-tar -xzf "$WORK/geog.tar.gz" -C "$WORK/geog_extract"
+# The static WPS geography never changes. The segment workflow restores it from
+# the Actions cache (WPS_GEOG_TARBALL) so a UCAR outage no longer kills a
+# segment; the direct download is only the fallback for a cold cache.
+GEOG_TAR="$WORK/geog.tar.gz"
+if [[ -n "${WPS_GEOG_TARBALL:-}" && -s "${WPS_GEOG_TARBALL}" ]]; then
+  GEOG_TAR="$WPS_GEOG_TARBALL"
+  echo "GEOG: usando cache local $GEOG_TAR"
+else
+  curl -fL --retry 6 --retry-all-errors --retry-delay 15 --connect-timeout 30 --max-time 1200 -o "$GEOG_TAR" https://www2.mmm.ucar.edu/wrf/src/wps_files/geog_low_res_mandatory.tar.gz
+fi
+tar -xzf "$GEOG_TAR" -C "$WORK/geog_extract"
 TOPO_INDEX="$(find "$WORK/geog_extract" -type f -path '*/topo_gmted2010_5m/index' -print -quit)"
 test -n "$TOPO_INDEX"
 GEOG_ROOT="$(dirname "$(dirname "$TOPO_INDEX")")"

@@ -1,0 +1,68 @@
+name: SIDERAL | Alerta diário de modelos sem rodada
+
+# Once a day (twice, because GitHub sometimes skips a scheduled event) check
+# every model product and keep ONE issue open while anything is late, failed
+# or showing an expired forecast. GitHub e-mails the repository owner on each
+# new issue/comment, so the alert reaches Bryan without any extra service.
+on:
+  schedule:
+    - cron: "0 11 * * *"   # 08:00 BRT
+    - cron: "0 20 * * *"   # 17:00 BRT
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: model-health-alert
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Verificar todos os modelos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Check every product
+        id: health
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/check_model_freshness.py --report "$RUNNER_TEMP/model-health.md"
+          cat "$RUNNER_TEMP/model-health.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open, update or close the alert issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ALERT: ${{ steps.health.outputs.alert }}
+          TITLE: "[Alerta] Modelos sem rodada recente"
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/model-health.md"
+          number="$(gh api "repos/$REPO/issues?state=open&per_page=100" \
+            --jq "[.[] | select(.title == \"$TITLE\") | .number][0] // empty")"
+          if [[ "$ALERT" == "true" ]]; then
+            if [[ -n "$number" ]]; then
+              gh api -X POST "repos/$REPO/issues/$number/comments" -F body=@"$report" >/dev/null
+              echo "Alerta atualizado na issue #$number"
+            else
+              python3 -c 'import json,sys; print(json.dumps({"title": sys.argv[1], "body": open(sys.argv[2], encoding="utf-8").read()}))' \
+                "$TITLE" "$report" > "$RUNNER_TEMP/issue.json"
+              gh api -X POST "repos/$REPO/issues" --input "$RUNNER_TEMP/issue.json" --jq '"Alerta aberto: " + .html_url'
+            fi
+          elif [[ -n "$number" ]]; then
+            gh api -X POST "repos/$REPO/issues/$number/comments" -F body=@"$report" >/dev/null
+            gh api -X PATCH "repos/$REPO/issues/$number" -f state=closed -f state_reason=completed >/dev/null
+            echo "Tudo em dia; issue #$number fechada"
+          else
+            echo "Tudo em dia"
+          fi
