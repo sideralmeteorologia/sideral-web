@@ -9,6 +9,7 @@ on:
 permissions:
   contents: write
   actions: read
+  packages: read
 
 concurrency:
   group: wrf-pilot-sudeste5-wrf2-${{ github.ref }}
