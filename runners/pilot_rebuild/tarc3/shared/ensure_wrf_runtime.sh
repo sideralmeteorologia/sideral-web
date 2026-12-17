@@ -42,9 +42,16 @@ GHG_SCENARIOS=(
   CAMtr_volume_mixing_ratio.A2
 )
 
+# Tabelas que já vêm na imagem (run/ completo, sem links). Usadas antes de qualquer download:
+# o restart não copia o run/ da imagem e antes baixava as 20 tabelas do GitHub a cada segmento.
+RUN_TEMPLATE="${WRF_RUN_TEMPLATE:-/comsoftware/wrf/WRF/run}"
+
 fetch_file() {
   local name="$1"
   [[ -s "$RUN_DIR/$name" ]] && return 0
+  if [[ -s "$RUN_TEMPLATE/$name" && "$(cd "$RUN_TEMPLATE" && pwd -P)" != "$(cd "$RUN_DIR" && pwd -P)" ]]; then
+    cp -L "$RUN_TEMPLATE/$name" "$RUN_DIR/$name" && return 0
+  fi
   echo "WRF runtime: baixando $name (${WRF_RELEASE})"
   curl -fL --retry 4 --retry-delay 2 --connect-timeout 20 --max-time 600 \
     -o "$RUN_DIR/$name" "$BASE/$name" || { rm -f "$RUN_DIR/$name"; return 1; }

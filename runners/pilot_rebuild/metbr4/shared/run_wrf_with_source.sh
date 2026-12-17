@@ -11,7 +11,7 @@ set -euo pipefail
 : "$SOURCE_VTABLE"
 : "${WRF_BOUNDARY_END_HOUR:-$WRF_END_HOUR}"
 
-IMAGE="${SIDERAL_WRF_IMAGE:-ghcr.io/sideralmeteorologia/wrf-wps:v4.8.0-wpsv4.7.0}"
+IMAGE="${SIDERAL_WRF_IMAGE:-ghcr.io/sideralmeteorologia/wrf-wps@sha256:aca94fdc9ced03d11defe4fdc905bf8856923d192b4653ff40343700d97d2bb3}"
 ROOT="$GITHUB_WORKSPACE"
 RUNNER_DIR="$ROOT/runners/pilot_rebuild/$WRF_PRODUCT_ID"
 WORK="$ROOT/wrf_work"
