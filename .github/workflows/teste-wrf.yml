@@ -11,6 +11,7 @@ on:
 permissions:
   contents: write
   actions: read
+  packages: read
 
 concurrency:
   group: teste-wrf-sul-4km-${{ github.sha }}
@@ -35,7 +36,7 @@ env:
   WRF_REF_LON: '-53.5'
   WRF_STAND_LON: '-53.5'
   WRF_PRODUCT_MODEL: 'WRF SIDERAL SUL 4 KM'
-  SIDERAL_WRF_IMAGE: 'dtcenter/wps_wrf@sha256:418e36889e469a1038bf343986116a056f7a4744be4306091ef3d7e44881be63'
+  SIDERAL_WRF_IMAGE: 'ghcr.io/sideralmeteorologia/wrf-wps@sha256:aca94fdc9ced03d11defe4fdc905bf8856923d192b4653ff40343700d97d2bb3'
 
 jobs:
   seg00:
@@ -64,8 +65,10 @@ jobs:
           bash -n runners/sul/icon/run_sul_icon_wrf.sh
           python3 -m py_compile runners/shared/fetch_gfs_land_support.py runners/sul/shared/sul_grid.py runners/sul/shared/test_sul_grid.py runners/sul/shared/sul_artifact_bundle.py runners/sul/shared/test_sul_artifact_bundle.py runners/sul/shared/sul_postprocess.py runners/sul/shared/merge_sul_products.py
           python3 -m unittest discover -s runners/sul/shared -p 'test_*.py'
-      - name: Pull pinned WRF 4.3 image
-        run: docker pull "$SIDERAL_WRF_IMAGE"
+      - name: Pull pinned WRF image
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull "$SIDERAL_WRF_IMAGE"
       - name: Ensure ecCodes tools
         shell: bash
         run: |
@@ -143,8 +146,10 @@ jobs:
           test -s sul_restart_input/sul-run.env
           test -s sul_restart_input/sul-boundary-4km-wrfbdy_d01
           find sul_restart_input -maxdepth 1 -type f -name 'sul-restart-3-*' -size +0c -print -quit | grep -q .
-      - name: Pull pinned WRF 4.3 image
-        run: docker pull "$SIDERAL_WRF_IMAGE"
+      - name: Pull pinned WRF image
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull "$SIDERAL_WRF_IMAGE"
       - name: Ensure ecCodes tools
         shell: bash
         run: |
