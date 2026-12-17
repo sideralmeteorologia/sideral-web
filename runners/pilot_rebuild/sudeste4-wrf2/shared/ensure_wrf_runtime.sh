@@ -1,25 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# SIDERAL SUL WRF 4.3 runtime support. The DTCenter image contains the normal
-# WRF run/ tables, but its WRF 4.3 build can be compiled with CLWRFGHG.
-# In that case CAMtr_volume_mixing_ratio is a real runtime dependency and
-# must exist in the WRF working directory. Do not disable physics to hide it.
+# Confere as tabelas de execução do WRF no diretório de trabalho. A imagem
+# ghcr.io/.../wrf-wps traz o run/ completo da versão compilada; este script só
+# baixa o que faltar, da MESMA versão do WRF da imagem (WRF_VERSION_TAG).
 
 RUN_DIR="${1:?WRF run directory required}"
 mkdir -p "$RUN_DIR"
 
-WRF_RELEASE="${WRF_RUNTIME_RELEASE:-v4.3}"
+WRF_RELEASE="${WRF_RUNTIME_RELEASE:-${WRF_VERSION_TAG:-v4.8.0}}"
 BASE="https://raw.githubusercontent.com/wrf-model/WRF/${WRF_RELEASE}/run"
 
-# Files required by the SIDERAL SUL namelist/physics path. Existing files from the
-# official WRF image are retained; only missing files are downloaded.
+# Tabelas lidas pela física do namelist dos produtos Sideral (Noah, sf_surface_physics=2).
+# O Noah-MP só é usado com sf_surface_physics=4; na 4.8 a tabela dele é NoahmpTable.TBL. Arquivos que já
+# existem são mantidos; só os ausentes são baixados.
 REQUIRED=(
   VEGPARM.TBL
   LANDUSE.TBL
   GENPARM.TBL
   SOILPARM.TBL
-  MPTABLE.TBL
   URBPARM.TBL
   RRTMG_LW_DATA
   RRTMG_SW_DATA
@@ -33,8 +32,8 @@ REQUIRED=(
   aerosol_plev.formatted
 )
 
-# WRF 4.3/CLWRFGHG uses the pre-4.4 AR5 scenario files. RCP8.5 is the
-# historical default used by WRF when the generic CAMtr file is linked.
+# Cenários de gases de efeito estufa (CAM). Dependem de como o WRF foi compilado,
+# então são opcionais: se existirem no run/, o RCP8.5 vira o arquivo genérico.
 GHG_SCENARIOS=(
   CAMtr_volume_mixing_ratio.RCP4.5
   CAMtr_volume_mixing_ratio.RCP6
@@ -43,40 +42,28 @@ GHG_SCENARIOS=(
   CAMtr_volume_mixing_ratio.A2
 )
 
-fetch_missing() {
+fetch_file() {
   local name="$1"
-  if [[ -s "$RUN_DIR/$name" ]]; then
-    return 0
-  fi
-  echo "SIDERAL SUL runtime support missing: $name"
+  [[ -s "$RUN_DIR/$name" ]] && return 0
+  echo "WRF runtime: baixando $name (${WRF_RELEASE})"
   curl -fL --retry 4 --retry-delay 2 --connect-timeout 20 --max-time 600 \
-    -o "$RUN_DIR/$name" "$BASE/$name"
-  test -s "$RUN_DIR/$name" || {
-    echo "Downloaded runtime file is empty: $name" >&2
-    exit 71
-  }
+    -o "$RUN_DIR/$name" "$BASE/$name" || { rm -f "$RUN_DIR/$name"; return 1; }
+  [[ -s "$RUN_DIR/$name" ]] || { rm -f "$RUN_DIR/$name"; return 1; }
 }
 
 for file in "${REQUIRED[@]}"; do
-  fetch_missing "$file"
+  fetch_file "$file" || { echo "WRF runtime: falta $file e o download falhou" >&2; exit 71; }
 done
 for file in "${GHG_SCENARIOS[@]}"; do
-  fetch_missing "$file"
+  fetch_file "$file" || echo "WRF runtime: $file indisponível nesta versão (opcional)"
 done
 
-# The WRF 4.3 CLWRFGHG code reads the unqualified filename. Keep an actual
-# file (not a broken symlink) in the run directory for portable Docker runs.
-cp -f "$RUN_DIR/CAMtr_volume_mixing_ratio.RCP8.5" \
-      "$RUN_DIR/CAMtr_volume_mixing_ratio"
+# Mantém um arquivo real (não link) para execuções em Docker, se o cenário existir.
+if [[ -s "$RUN_DIR/CAMtr_volume_mixing_ratio.RCP8.5" && ! -s "$RUN_DIR/CAMtr_volume_mixing_ratio" ]]; then
+  cp -f "$RUN_DIR/CAMtr_volume_mixing_ratio.RCP8.5" "$RUN_DIR/CAMtr_volume_mixing_ratio"
+fi
 
-# Fail before real.exe/wrf.exe if an active runtime dependency is absent.
-# This prevents the old "one missing table per run" failure pattern.
-for file in "${REQUIRED[@]}" "${GHG_SCENARIOS[@]}" CAMtr_volume_mixing_ratio; do
-  test -s "$RUN_DIR/$file" || {
-    echo "SIDERAL SUL WRF runtime support validation failed: $file" >&2
-    exit 72
-  }
+for file in "${REQUIRED[@]}"; do
+  test -s "$RUN_DIR/$file" || { echo "WRF runtime: validação falhou para $file" >&2; exit 72; }
 done
-
-printf 'SIDERAL SUL WRF runtime support validated: %s files + generic CAMtr_volume_mixing_ratio\n' \
-  "$(( ${#REQUIRED[@]} + ${#GHG_SCENARIOS[@]} ))"
+printf 'WRF runtime validado: %s tabelas obrigatórias (%s)\n' "${#REQUIRED[@]}" "$WRF_RELEASE"

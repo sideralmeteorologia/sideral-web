@@ -6,7 +6,7 @@ END_H="$2"
 RESTART_DIR="$3"
 ROOT="$GITHUB_WORKSPACE"
 RUNNER_DIR="$ROOT/runners/pilot_rebuild/$WRF_PRODUCT_ID"
-IMAGE="${SIDERAL_WRF_IMAGE:-dtcenter/wps_wrf@sha256:418e36889e469a1038bf343986116a056f7a4744be4306091ef3d7e44881be63}"
+IMAGE="${SIDERAL_WRF_IMAGE:-ghcr.io/sideralmeteorologia/wrf-wps:v4.8.0-wpsv4.7.0}"
 WORK="$ROOT/$WRF_PRODUCT_ID"_restart_work
 OUTPUT="$ROOT/$WRF_PRODUCT_ID"_segment_output
 MPI_PROCS="$WRF_MPI_PROCS"
@@ -49,6 +49,15 @@ pairs = {
  'restart':'.true.','restart_interval':(end_h-start_h)*60,'override_restart_timers':'.true.','history_interval':hist,'nwp_diagnostics':1,
  'time_step':int(os.environ.get('WRF_TIME_STEP','24')),'time_step_fract_num':0,'time_step_fract_den':1,
 }
+if os.environ.get('WRF_ADAPTIVE_DT','1') == '1':
+    dt0 = int(os.environ.get('WRF_TIME_STEP','24'))
+    dx_km = max(1, int(os.environ.get('WRF_DX_METERS','4000')) // 1000)
+    dtmax = max(dt0, int(os.environ.get('WRF_MAX_TIME_STEP', 8*dx_km)))
+    dtmin = min(dt0, int(os.environ.get('WRF_MIN_TIME_STEP', 3*dx_km)))
+    pairs.update({'use_adaptive_time_step':'.true.','step_to_output_time':'.true.','target_cfl':1.2,'target_hcfl':0.84,
+                  'max_step_increase_pct':5,'starting_time_step':dt0,'max_time_step':dtmax,'min_time_step':dtmin,'adaptation_domain':1})
+else:
+    pairs['use_adaptive_time_step'] = '.false.'
 for key, value in pairs.items():
     pat=rf'(?m)^\s*{re.escape(key)}\s*=.*$'
     rep=f' {key} = {value},'
@@ -75,7 +84,7 @@ test -s "$RUNTIME_HELPER" || { echo "Runtime helper local ausente: $RUNTIME_HELP
 chmod +x "$RUNTIME_HELPER"
 docker run --rm --entrypoint /bin/bash -v "$WORK/run:/run" -v "$RUNTIME_HELPER:/ensure_runtime.sh:ro" "$IMAGE" -lc 'set -e; /bin/bash /ensure_runtime.sh /run'
 
-for name in VEGPARM.TBL LANDUSE.TBL GENPARM.TBL SOILPARM.TBL MPTABLE.TBL URBPARM.TBL RRTMG_LW_DATA RRTMG_SW_DATA ozone.formatted ozone_lat.formatted ozone_plev.formatted aerosol.formatted aerosol_lat.formatted aerosol_plev.formatted; do
+for name in VEGPARM.TBL LANDUSE.TBL GENPARM.TBL SOILPARM.TBL URBPARM.TBL RRTMG_LW_DATA RRTMG_SW_DATA ozone.formatted ozone_lat.formatted ozone_plev.formatted aerosol.formatted aerosol_lat.formatted aerosol_plev.formatted; do
   test -s "$WORK/run/$name" || { echo "Tabela WRF ausente: $name" >&2; exit 12; }
 done
 
@@ -121,6 +130,8 @@ if (( STATUS != 0 )); then
 fi
 
 grep -q "SUCCESS COMPLETE WRF" "$WORK/run/rsl.error.0000" || { echo "WRF restart terminou sem SUCCESS COMPLETE WRF" >&2; report_rsl_failure; exit 43; }
+# Resumo de desempenho: passos integrados e custo médio por passo (para comparar dt fixo x adaptativo).
+awk '/Timing for main/ {n++; for(i=1;i<=NF;i++) if($i=="elapsed") s+=$(i-1)} END {if(n) printf "WRF desempenho: %d passos, %.2f s/passo, %.1f min integrando\n", n, s/n, s/60}' "$WORK/run/rsl.error.0000" || true
 EXPECTED_NEXT_RST="$(cat "$WORK/run/.expected_next_restart")"
 test -s "$WORK/run/$EXPECTED_NEXT_RST" || { echo "Restart de saida esperado ausente: $EXPECTED_NEXT_RST" >&2; ls -lh "$WORK/run"/wrfrst_d01_* >&2 || true; exit 44; }
 OUT_COUNT="$(find "$WORK/run" -maxdepth 1 -type f -name 'wrfout_d01_*' -size +0c | wc -l)"
