@@ -30,7 +30,10 @@ RUN git clone --depth 1 --branch "${JASPER_TAG}" https://github.com/jasper-softw
 # WRF espera $NETCDF/{include,lib} com C e Fortran juntos.
 RUN mkdir -p /opt/netcdf \
  && ln -s /usr/include /opt/netcdf/include \
- && ln -s /usr/lib/x86_64-linux-gnu /opt/netcdf/lib
+ && ln -s /usr/lib/x86_64-linux-gnu /opt/netcdf/lib \
+ && ln -s /usr/bin /opt/netcdf/bin
+# Sem $NETCDF/bin/nc-config o configure do WRF compila sem NetCDF-4 e os wrfout/wrfrst saem
+# sem compressão (3-4x maiores que na imagem antiga).
 ENV NETCDF=/opt/netcdf WRF_EM_CORE=1 WRF_NMM_CORE=0
 
 WORKDIR /comsoftware/wrf
@@ -48,6 +51,8 @@ RUN cd WRF \
  && printf '%s\n1\n' "${opt}" | ./configure \
  && sed -i -E "s|^FCOPTIM[[:space:]]*=.*|FCOPTIM = ${WRF_FCOPTIM}|" configure.wrf \
  && grep -nE '^(FCOPTIM|FCBASEOPTS|CFLAGS_LOCAL|DM_FC)' configure.wrf \
+ && grep -nE 'NETCDF4|nc4|NETCDFPAR' configure.wrf | head -n 5 \
+ && grep -qE -- '-DUSE_NETCDF4_FEATURES|-DNETCDF4' configure.wrf || { echo 'WRF configurado sem NetCDF-4 (sem compressão)'; exit 1; } \
  && ( ./compile -j "${JOBS}" em_real > compile.log 2>&1 || { tail -n 150 compile.log; exit 1; } ) \
  && ls -l main/wrf.exe main/real.exe
 

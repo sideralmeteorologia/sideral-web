@@ -327,4 +327,8 @@ if [[ "${WRF_BOUNDARY_ONLY:-0}" != "1" ]]; then
   test -s "$EXPECTED_RESTART" || { echo "WRF nao produziu o checkpoint esperado: $EXPECTED_RESTART" >&2; ls -lh "$WORK/run"/wrfrst_d01_* >&2 || true; exit 52; }
   # Resumo de desempenho: passos integrados e custo médio por passo (dt fixo x adaptativo).
   awk '/Timing for main/ {n++; for(i=1;i<=NF;i++) if($i=="elapsed") s+=$(i-1)} END {if(n) printf "WRF desempenho: %d passos, %.2f s/passo, %.1f min integrando\n", n, s/n, s/60}' "$WORK/run/rsl.error.0000" || true
+  # Benchmark opcional (só quando WRF_BENCH_IMAGES vem do workflow); nunca derruba o segmento.
+  if [[ -n "${WRF_BENCH_IMAGES:-}" ]]; then
+    bash "$RUNNER_DIR/shared/bench_wrf_images.sh" "$WORK" "$RUNTIME_HELPER" || echo "Benchmark falhou (o segmento não é afetado)"
+  fi
 fi

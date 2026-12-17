@@ -31,6 +31,11 @@ on:
         required: false
         default: '0'
         type: string
+      bench_images:
+        description: Imagens WRF para benchmark na mesma máquina ao fim do cold start ("atual" = imagem do segmento)
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -53,6 +58,7 @@ jobs:
       SEGMENT_INDEX: ${{ inputs.segment_index }}
       PREVIOUS_HOUR: ${{ inputs.previous_hour }}
       COLD_START_FLAG: ${{ inputs.cold_start && '1' || '0' }}
+      WRF_BENCH_IMAGES: ${{ inputs.bench_images }}
       SIDERAL_WRF_IMAGE: ghcr.io/sideralmeteorologia/wrf-wps@sha256:6478a8840cf7638c723117492277911c19df043f44d24e23b2273df1bd562470
     steps:
       - name: Restore preceding portable checkpoint

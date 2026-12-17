@@ -27,6 +27,8 @@ jobs:
       segment_index: 0
       cold_start: true
       previous_hour: 0
+      # WRF 4.8 (imagem nova) x WRF 4.3 (dtcenter, a de produção hoje), mesmo runner.
+      bench_images: "atual dtcenter/wps_wrf@sha256:418e36889e469a1038bf343986116a056f7a4744be4306091ef3d7e44881be63"
 
   restart:
     name: CBR 4 km true restart F003-F006
