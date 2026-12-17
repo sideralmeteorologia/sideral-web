@@ -59,7 +59,7 @@ jobs:
       PREVIOUS_HOUR: ${{ inputs.previous_hour }}
       COLD_START_FLAG: ${{ inputs.cold_start && '1' || '0' }}
       WRF_BENCH_IMAGES: ${{ inputs.bench_images }}
-      SIDERAL_WRF_IMAGE: ghcr.io/sideralmeteorologia/wrf-wps@sha256:6478a8840cf7638c723117492277911c19df043f44d24e23b2273df1bd562470
+      SIDERAL_WRF_IMAGE: ghcr.io/sideralmeteorologia/wrf-wps@sha256:aca94fdc9ced03d11defe4fdc905bf8856923d192b4653ff40343700d97d2bb3
     steps:
       - name: Restore preceding portable checkpoint
         if: ${{ !inputs.cold_start }}
