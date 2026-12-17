@@ -157,7 +157,7 @@ EOF
   fi
 
   # Last resort for WRF jobs that already use the official DTC WPS/WRF container.
-  image="${SIDERAL_WRF_IMAGE:-dtcenter/wps_wrf@sha256:418e36889e469a1038bf343986116a056f7a4744be4306091ef3d7e44881be63}"
+  image="${SIDERAL_WRF_IMAGE:-ghcr.io/sideralmeteorologia/wrf-wps@sha256:aca94fdc9ced03d11defe4fdc905bf8856923d192b4653ff40343700d97d2bb3}"
   if command -v docker >/dev/null 2>&1; then
     echo "apt indisponível; verificando ecCodes dentro da imagem WRF: $image"
     if docker pull "$image" && docker run --rm --entrypoint sh "$image" -c 'command -v grib_set && command -v grib_copy && command -v grib_count' >/dev/null 2>&1; then
