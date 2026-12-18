@@ -4,7 +4,7 @@ name: Build WRF image
 # (ou à mão, para trocar de versão). Os runners usam a imagem pelo digest, não pela tag.
 on:
   push:
-    branches: [main, wrf-4.8]
+    branches: [main]
     paths:
       - docker/wrf/**
       - .github/workflows/build-wrf-image.yml
