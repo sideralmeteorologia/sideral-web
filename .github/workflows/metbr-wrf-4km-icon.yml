@@ -34,6 +34,7 @@ jobs:
       segment_index: 0
       cold_start: true
       previous_hour: 0
+      publish_partial: true
   seg01:
     needs: seg00
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -46,6 +47,7 @@ jobs:
       segment_index: 1
       cold_start: false
       previous_hour: 3
+      publish_partial: true
   seg02:
     needs: seg01
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -58,6 +60,7 @@ jobs:
       segment_index: 2
       cold_start: false
       previous_hour: 6
+      publish_partial: true
   seg03:
     needs: seg02
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -70,6 +73,7 @@ jobs:
       segment_index: 3
       cold_start: false
       previous_hour: 9
+      publish_partial: true
   seg04:
     needs: seg03
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -82,6 +86,7 @@ jobs:
       segment_index: 4
       cold_start: false
       previous_hour: 12
+      publish_partial: true
   seg05:
     needs: seg04
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -94,6 +99,7 @@ jobs:
       segment_index: 5
       cold_start: false
       previous_hour: 15
+      publish_partial: true
   seg06:
     needs: seg05
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -106,6 +112,7 @@ jobs:
       segment_index: 6
       cold_start: false
       previous_hour: 18
+      publish_partial: true
   seg07:
     needs: seg06
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -118,6 +125,7 @@ jobs:
       segment_index: 7
       cold_start: false
       previous_hour: 21
+      publish_partial: true
   seg08:
     needs: seg07
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -130,6 +138,7 @@ jobs:
       segment_index: 8
       cold_start: false
       previous_hour: 24
+      publish_partial: true
   seg09:
     needs: seg08
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -142,6 +151,7 @@ jobs:
       segment_index: 9
       cold_start: false
       previous_hour: 27
+      publish_partial: true
   seg10:
     needs: seg09
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -154,6 +164,7 @@ jobs:
       segment_index: 10
       cold_start: false
       previous_hour: 30
+      publish_partial: true
   seg11:
     needs: seg10
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -166,6 +177,7 @@ jobs:
       segment_index: 11
       cold_start: false
       previous_hour: 33
+      publish_partial: true
   seg12:
     needs: seg11
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -178,6 +190,7 @@ jobs:
       segment_index: 12
       cold_start: false
       previous_hour: 36
+      publish_partial: true
   seg13:
     needs: seg12
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -190,6 +203,7 @@ jobs:
       segment_index: 13
       cold_start: false
       previous_hour: 39
+      publish_partial: true
   publish:
     name: Merge F000-F042 and publish JSON Release
     runs-on: ubuntu-22.04

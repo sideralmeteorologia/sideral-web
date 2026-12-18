@@ -31,6 +31,11 @@ on:
         required: false
         default: '0'
         type: string
+      publish_partial:
+        description: Publica no site os horários prontos ao fim deste segmento (só produtos de produção)
+        required: false
+        default: false
+        type: boolean
       bench_images:
         description: Imagens WRF para benchmark na mesma máquina ao fim do cold start ("atual" = imagem do segmento)
         required: false
@@ -228,6 +233,53 @@ jobs:
           if-no-files-found: error
           # The final merge needs every segment, including seg00 from days ago.
           retention-days: 5
+
+      # Publicação parcial: o site recebe os horários prontos a cada segmento, sem esperar
+      # as 48 h. Só envia os arquivos novos e só troca o que está no ar se for mais longe.
+      # Nunca derruba o segmento (continue-on-error).
+      - name: Download this run's segment products for partial publication
+        id: partial_download
+        if: ${{ inputs.publish_partial && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wrf-${{ inputs.product_id }}-products-*-${{ github.run_id }}
+          path: ${{ runner.temp }}/partial-products
+          merge-multiple: false
+
+      - name: Publish partial forecast to the site
+        if: ${{ inputs.publish_partial && github.ref == 'refs/heads/main' && steps.partial_download.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_WORKFLOW_NAME: ${{ github.workflow }}
+          SOURCE_WORKFLOW_REF: ${{ github.workflow_ref }}
+          SOURCE_COMMIT_SHA: ${{ github.sha }}
+          SOURCE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          SOURCE_MODEL: icon
+        shell: bash
+        run: |
+          set -euo pipefail
+          FH="$(sed -n 's/^WRF_FORECAST_HOURS=//p' "runners/pilot_rebuild/$WRF_PRODUCT_ID/profile.env" | tr -d "'\"")"
+          if (( SEGMENT_END_HOUR >= FH )); then
+            echo "Último segmento: a publicação final da rodada cuida do site."
+            exit 0
+          fi
+          free_gb=$(( $(df --output=avail -k "$RUNNER_TEMP" | tail -n 1) / 1024 / 1024 ))
+          if (( free_gb < 5 )); then
+            echo "::warning::Só ${free_gb} GB livres; publicação parcial deste segmento pulada."
+            exit 0
+          fi
+          ref="${SOURCE_WORKFLOW_REF#*/*/}"
+          export SOURCE_WORKFLOW_PATH="${ref%@*}"
+          python3 "runners/pilot_rebuild/$WRF_PRODUCT_ID/shared/merge_products.py" --partial \
+            --artifacts-root "$RUNNER_TEMP/partial-products" --output-dir "$RUNNER_TEMP/partial-merged"
+          python3 .github/scripts/publish_partial_release.py "$RUNNER_TEMP/partial-merged"
+          rm -rf "$RUNNER_TEMP/partial-products" "$RUNNER_TEMP/partial-merged" "$RUNNER_TEMP/partial-publish-"* || true
 
       - name: Package diagnostics on failure
         if: failure()

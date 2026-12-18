@@ -18,6 +18,8 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--artifacts-root",required=True)
     ap.add_argument("--output-dir",default="model-products")
+    ap.add_argument("--partial",action="store_true",
+                    help="Aceita só os segmentos já prontos (0..k, contíguos) para publicação parcial")
     args=ap.parse_args()
     root,p,c,runner=cfg()
     artifacts=Path(args.artifacts_root).resolve()
@@ -29,6 +31,13 @@ def main():
     expected_count=int(c["WRF_FORECAST_HOURS"])+1
     expected_segments=(int(c["WRF_FORECAST_HOURS"])+2)//3
     metas=sorted(artifacts.rglob(f"{p}-products-*.json"))
+    total_segments=expected_segments
+    if args.partial:
+        indices=sorted(int(m.stem.rsplit("-",1)[-1]) for m in metas)
+        if not indices or indices!=list(range(len(indices))):
+            raise SystemExit(f"{p}: segmentos parciais devem ser contíguos a partir do 0; encontrados {indices}")
+        expected_segments=len(indices)
+        expected_count=min(3*expected_segments,int(c["WRF_FORECAST_HOURS"]))+1
     if len(metas)!=expected_segments:
         raise SystemExit(f"{p}: esperados {expected_segments} JSONs de segmento; encontrados {len(metas)}")
     frames=[]; seen=set(); severe_methods={}; severe_frames_by_time={}; severe_available_times={}; severe_field_names=set(); products={}
@@ -60,7 +69,11 @@ def main():
             seen.add(stamp)
             target=frames_dir/src.name
             if target.exists(): raise SystemExit(f"Colisão de NPZ: {target.name}")
-            shutil.copy2(src,target)
+            if args.partial:
+                try: os.link(src,target)  # parcial: sem duplicar NPZ no disco do runner
+                except OSError: shutil.copy2(src,target)
+            else:
+                shutil.copy2(src,target)
             item=dict(frame); item["product"]="frames/"+target.name
             frames.append(item)
         severe=meta.get("severeDiagnostics") or {}
@@ -112,6 +125,11 @@ def main():
            "frameCount":len(frames),"frames":frames,"domain":domain,
            "severeDiagnostics":severe,"products":products,
            "verticalProfile":{"file":"vertical-f000.npz","grid":"grid.json","forecastHour":0,"levels":"all native WRF mass levels"}}
+    if args.partial and expected_segments<total_segments:
+        final["partial"]=True
+        final["availableForecastHours"]=expected_count-1
+        final["segmentsAvailable"]=expected_segments
+        final["segmentsTotal"]=total_segments
     (out/"metadata.json").write_text(json.dumps(final,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(f"{p}: {len(frames)} horários, {expected_segments} segmentos, grade {e_we}x{e_sn}, Release pronta em {out}")
 if __name__=="__main__": main()

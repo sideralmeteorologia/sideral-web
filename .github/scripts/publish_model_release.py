@@ -480,6 +480,23 @@ def cleanup_stale_raw_shards(repo: str, root_branch: str, keep_branches: set[str
             command(["git", "push", f"https://github.com/{repo}.git", "--delete", branch])
 
 
+def cleanup_live_branches(repo: str, root_branch: str) -> None:
+    """Remove as branches da publicação parcial (publish_partial_release.py); a final as substitui."""
+    prefix = f"{root_branch}-live-"
+    result = subprocess.run(
+        ["git", "ls-remote", "--heads", f"https://github.com/{repo}.git", f"refs/heads/{prefix}*"],
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    if result.returncode != 0:
+        print(f"::warning::Could not list partial (live) branches: {result.stderr.strip()}")
+        return
+    for line in result.stdout.splitlines():
+        fields = line.split()
+        if len(fields) == 2 and fields[1].removeprefix("refs/heads/").startswith(prefix):
+            subprocess.run(["git", "push", f"https://github.com/{repo}.git", "--delete",
+                            fields[1].removeprefix("refs/heads/")])
+
+
 def run() -> int:
     repo = get("SOURCE_REPOSITORY", get("GITHUB_REPOSITORY"))
     run_id = get("SOURCE_RUN_ID")
@@ -695,6 +712,7 @@ def run() -> int:
 
     cleanup_stale_release_shards(repo, tag, keep_release_tags)
     cleanup_stale_raw_shards(repo, branch, keep_raw_branches)
+    cleanup_live_branches(repo, branch)
 
     print(
         f"Published {key}: {len(records)} logical files, {len(release_assets)} assets, "
