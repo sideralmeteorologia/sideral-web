@@ -1,0 +1,19 @@
+{
+  "schema": "sideral-global-nwp-model-status-v1",
+  "model_key": "hgefs",
+  "status": "partial",
+  "run_utc": "2026-12-19T00:00:00+00:00",
+  "message": "2 regiões preparadas; 2628 campos GRIB convertidos para JSON; 10 ocorrências de coleta/regrade registradas.",
+  "errors": [
+    "F150 hgefs/pres: RuntimeError: hgefs/pres F150 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F150.",
+    "F162 hgefs/sfc: RuntimeError: hgefs/sfc F162 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F162.",
+    "F162 hgefs/pres: RuntimeError: hgefs/pres F162 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F162.",
+    "F156 hgefs/sfc: RuntimeError: hgefs/sfc F156 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F156.",
+    "F156 hgefs/sfc: RuntimeError: hgefs/sfc F156 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F156.",
+    "F156 hgefs/pres: RuntimeError: hgefs/pres F156 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/pres F156.",
+    "F168 hgefs/sfc: RuntimeError: hgefs/sfc F168 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F168.",
+    "F168 hgefs/sfc: RuntimeError: hgefs/sfc F168 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F168.",
+    "F174 hgefs/sfc: RuntimeError: hgefs/sfc F174 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para hgefs/sfc F174.",
+    "F216 hgefs/pres: RuntimeError: hgefs/pres F216 falhou após 1 tentativa(s): ValueError: 🦨 GRIB2 file not found: self.model='hgefs' self.date=Timestamp('2026-12-19 00:00:00') self.fxx=216"
+  ]
+}
