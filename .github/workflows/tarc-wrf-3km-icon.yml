@@ -1,9 +1,9 @@
 name: SIDERAL | TARC WRF 3 km | ICON | WRF
 
 on:
-  # Diário; escalonado entre os 16 WRF para não disparar tudo no mesmo minuto.
+  # 4x ao dia (ciclos 00Z, 06Z, 12Z e 18Z do ICON); escalonado entre os 16 WRF para não disparar tudo no mesmo minuto.
   schedule:
-    - cron: "27 5 * * *"
+    - cron: "27 5,11,17,23 * * *"
   workflow_dispatch:
 
 permissions:
