@@ -65,6 +65,7 @@ jobs:
             "cim-wrf-4km-icon.yml","cim-wrf-4km-wrf2-icon.yml",
             "cim-wrf-5km-icon.yml","cim-wrf-5km-wrf2-icon.yml",
             "cim-wrf-8km-icon.yml","cim-wrf-8km-wrf2-icon.yml",
+            "sudeste-wrf-4km-06z-icon.yml","sudeste-wrf-4km-12z-icon.yml","sudeste-wrf-4km-18z-icon.yml",
             "teste-wrf.yml"
           }
           actual={p.name for p in root.glob("*.yml") if "wrf" in p.name.lower() and p.name not in {"wrf-pilot-segment.yml","wrf-pilot-smoke-test.yml","wrf-pilot-smoke-restart.yml","wrf-pilot-smoke-chain.yml","build-wrf-image.yml"}}
@@ -79,6 +80,9 @@ jobs:
             "cim-wrf-4km-icon.yml":("cim4",42),
             "cim-wrf-5km-icon.yml":("cim5",42),
             "cim-wrf-8km-icon.yml":("cim8",42),
+            "sudeste-wrf-4km-06z-icon.yml":("sudeste4",48),
+            "sudeste-wrf-4km-12z-icon.yml":("sudeste4",48),
+            "sudeste-wrf-4km-18z-icon.yml":("sudeste4",48),
           }
           for filename in sorted(expected-{"teste-wrf.yml"}):
               cfg=yaml.load((root/filename).read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
