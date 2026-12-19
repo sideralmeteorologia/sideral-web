@@ -1,9 +1,9 @@
 name: SIDERAL | Sudeste WRF 4 km | ICON | WRF
 
 on:
-  # 4x ao dia (ciclos 00Z, 06Z, 12Z e 18Z do ICON); escalonado entre os 16 WRF para não disparar tudo no mesmo minuto.
+  # Diário; escalonado entre os 16 WRF para não disparar tudo no mesmo minuto.
   schedule:
-    - cron: "11 5,11,17,23 * * *"
+    - cron: "11 5 * * *"
   workflow_dispatch:
 
 permissions:

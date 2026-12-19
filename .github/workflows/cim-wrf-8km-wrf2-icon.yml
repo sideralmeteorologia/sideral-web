@@ -1,9 +1,9 @@
 name: SIDERAL | CIM WRF 8 km | ICON | WRF2
 
 on:
-  # 4x ao dia (ciclos 00Z, 06Z, 12Z e 18Z do ICON); escalonado entre os 16 WRF para não disparar tudo no mesmo minuto.
+  # Diário; escalonado entre os 16 WRF para não disparar tudo no mesmo minuto.
   schedule:
-    - cron: "59 4,10,16,22 * * *"
+    - cron: "59 4 * * *"
   workflow_dispatch:
 
 permissions:
