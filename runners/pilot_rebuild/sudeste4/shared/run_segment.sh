@@ -84,6 +84,10 @@ now = dt.datetime.now(dt.timezone.utc)
 scheduled = os.environ.get("WRF_SCHEDULED_CYCLE", "")
 if scheduled in {"00", "06", "12", "18"}:
     run = now.replace(hour=int(scheduled), minute=0, second=0, microsecond=0)
+    # O disparo das 23h11 do ciclo 18Z pode atrasar e passar da meia-noite:
+    # o ciclo fixado é sempre o mais recente com aquela hora, nunca um futuro.
+    if run > now:
+        run -= dt.timedelta(days=1)
 else:
     run = now.replace(hour=(now.hour // 6) * 6, minute=0, second=0, microsecond=0)
 if os.environ.get("WRF2_TOMORROW", "0") == "1":
