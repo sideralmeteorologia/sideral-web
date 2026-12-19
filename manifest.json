@@ -1,0 +1,763 @@
+{
+  "schema": "sideral-model-release-v1",
+  "publisherVersion": 2,
+  "productId": "metbr-wrf-4km-icon",
+  "partial": true,
+  "availableUntil": "2026-12-20_06:00:00",
+  "availableForecastHours": 30,
+  "segmentsAvailable": 10,
+  "segmentsTotal": 14,
+  "releaseTag": "sideral-data-metbr-wrf-4km-icon-latest",
+  "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/tag/sideral-data-metbr-wrf-4km-icon-latest",
+  "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest",
+  "rawManifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest/manifest.json",
+  "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest/manifest.json",
+  "rawBaseUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest",
+  "storage": "raw.githubusercontent.com",
+  "releaseShards": [],
+  "rawShards": [
+    {
+      "index": 1,
+      "branch": "sideral-data-metbr-wrf-4km-icon-latest",
+      "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest/manifest.json"
+    },
+    {
+      "index": 2,
+      "branch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+      "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/manifest.json"
+    },
+    {
+      "index": 3,
+      "branch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2",
+      "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2/manifest.json"
+    },
+    {
+      "index": 4,
+      "branch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s07",
+      "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s07/manifest.json"
+    },
+    {
+      "index": 5,
+      "branch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s08",
+      "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s08/manifest.json"
+    },
+    {
+      "index": 6,
+      "branch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09",
+      "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09/manifest.json"
+    }
+  ],
+  "workflow": {
+    "name": "SIDERAL | METBR WRF 4 km | ICON | WRF",
+    "path": ".github/workflows/metbr-wrf-4km-icon.yml",
+    "runId": "50449152913",
+    "runUrl": "https://github.com/sideralmeteorologia/sideral-web/actions/runs/50449152913",
+    "branch": "main",
+    "commit": "1394ab1187fa4314c468aa41b31da553a7a8e1ca",
+    "completedAt": "2026-12-19T15:04:45Z"
+  },
+  "publishedAt": "2026-12-19T15:04:45.700129+00:00",
+  "fileCount": 36,
+  "assetCount": 41,
+  "files": [
+    {
+      "path": "frames/20261219_000000.npz",
+      "size": 11749278,
+      "sha256": "a35d51ad5b38d6f96c312101358c1c9288d210da497acddedb5b9dd498b1df3e",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_000000-db09866246.npz",
+          "size": 11749278,
+          "sha256": "a35d51ad5b38d6f96c312101358c1c9288d210da497acddedb5b9dd498b1df3e",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_000000-db09866246.npz"
+        }
+      ],
+      "asset": "frames--20261219_000000-db09866246.npz"
+    },
+    {
+      "path": "frames/20261219_010000.npz",
+      "size": 15810097,
+      "sha256": "d3bc7986629a18d4be1d391d57f49856dc3a84e863e64f27314359e88d072fdf",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_010000-a8e05e7789.npz",
+          "size": 15810097,
+          "sha256": "d3bc7986629a18d4be1d391d57f49856dc3a84e863e64f27314359e88d072fdf",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_010000-a8e05e7789.npz"
+        }
+      ],
+      "asset": "frames--20261219_010000-a8e05e7789.npz"
+    },
+    {
+      "path": "frames/20261219_020000.npz",
+      "size": 16092415,
+      "sha256": "b482864783be90a671ac6af4b73938b25bd3731e0066c7914add4ad9fc6e44c4",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_020000-6344192d03.npz",
+          "size": 16092415,
+          "sha256": "b482864783be90a671ac6af4b73938b25bd3731e0066c7914add4ad9fc6e44c4",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_020000-6344192d03.npz"
+        }
+      ],
+      "asset": "frames--20261219_020000-6344192d03.npz"
+    },
+    {
+      "path": "frames/20261219_030000.npz",
+      "size": 16270895,
+      "sha256": "1e9c228293425f31171f1b9d899d4a87b5db46ce9a8875fa3e4d56e38ce49b24",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_030000-c66bc226f7.npz",
+          "size": 16270895,
+          "sha256": "1e9c228293425f31171f1b9d899d4a87b5db46ce9a8875fa3e4d56e38ce49b24",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_030000-c66bc226f7.npz"
+        }
+      ],
+      "asset": "frames--20261219_030000-c66bc226f7.npz"
+    },
+    {
+      "path": "frames/20261219_040000.npz",
+      "size": 16413787,
+      "sha256": "7a0d6f5a9415bb292c5b44f04de3546e01a6f7a6b5bec6ec5f29ad41d5925e36",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_040000-33e5560b6f.npz",
+          "size": 16413787,
+          "sha256": "7a0d6f5a9415bb292c5b44f04de3546e01a6f7a6b5bec6ec5f29ad41d5925e36",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_040000-33e5560b6f.npz"
+        }
+      ],
+      "asset": "frames--20261219_040000-33e5560b6f.npz"
+    },
+    {
+      "path": "frames/20261219_050000.npz",
+      "size": 16598051,
+      "sha256": "9ce1b166a0ccc22dd217a07efb95f33ba62acb866ec76b396d48645f6db2403a",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_050000-eced570f8b.npz",
+          "size": 16598051,
+          "sha256": "9ce1b166a0ccc22dd217a07efb95f33ba62acb866ec76b396d48645f6db2403a",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_050000-eced570f8b.npz"
+        }
+      ],
+      "asset": "frames--20261219_050000-eced570f8b.npz"
+    },
+    {
+      "path": "frames/20261219_060000.npz",
+      "size": 16768602,
+      "sha256": "76bb814b78a5d0d8ff97a577e537a4c0724300ea1b5c412961489ce14f6d17cf",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_060000-ee02626183.npz",
+          "size": 16768602,
+          "sha256": "76bb814b78a5d0d8ff97a577e537a4c0724300ea1b5c412961489ce14f6d17cf",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_060000-ee02626183.npz"
+        }
+      ],
+      "asset": "frames--20261219_060000-ee02626183.npz"
+    },
+    {
+      "path": "frames/20261219_070000.npz",
+      "size": 16925169,
+      "sha256": "3bf2aad2c1285f68626e9849f8588d9797f5f6ce92f80a7212529be1f5717b6a",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_070000-764ea31736.npz",
+          "size": 16925169,
+          "sha256": "3bf2aad2c1285f68626e9849f8588d9797f5f6ce92f80a7212529be1f5717b6a",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_070000-764ea31736.npz"
+        }
+      ],
+      "asset": "frames--20261219_070000-764ea31736.npz"
+    },
+    {
+      "path": "frames/20261219_080000.npz",
+      "size": 17055012,
+      "sha256": "ff8cbe10a69991b52b8da257265570ec38d4b095523d6f59ac361b1f1eac3f64",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_080000-9a1af1ff59.npz",
+          "size": 17055012,
+          "sha256": "ff8cbe10a69991b52b8da257265570ec38d4b095523d6f59ac361b1f1eac3f64",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_080000-9a1af1ff59.npz"
+        }
+      ],
+      "asset": "frames--20261219_080000-9a1af1ff59.npz"
+    },
+    {
+      "path": "frames/20261219_090000.npz",
+      "size": 17135878,
+      "sha256": "fd52e7fd5dd00fe6c71c7c18485faf2631fc71dee0fffe7d06dc42a1c7dec54f",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_090000-e492712eda.npz",
+          "size": 17135878,
+          "sha256": "fd52e7fd5dd00fe6c71c7c18485faf2631fc71dee0fffe7d06dc42a1c7dec54f",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_090000-e492712eda.npz"
+        }
+      ],
+      "asset": "frames--20261219_090000-e492712eda.npz"
+    },
+    {
+      "path": "frames/20261219_100000.npz",
+      "size": 17166095,
+      "sha256": "c2050bafa276e23ea20569dae588ade5bc5f840b8da2e1924be1e14ca3c5bb6c",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_100000-bd60a429c4.npz",
+          "size": 17166095,
+          "sha256": "c2050bafa276e23ea20569dae588ade5bc5f840b8da2e1924be1e14ca3c5bb6c",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_100000-bd60a429c4.npz"
+        }
+      ],
+      "asset": "frames--20261219_100000-bd60a429c4.npz"
+    },
+    {
+      "path": "frames/20261219_110000.npz",
+      "size": 17104181,
+      "sha256": "ed87575d598b14b21afc23b0818e5f310b9fff932428b4d3291b8a40d26e1191",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_110000-6e0df6af73.npz",
+          "size": 17104181,
+          "sha256": "ed87575d598b14b21afc23b0818e5f310b9fff932428b4d3291b8a40d26e1191",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_110000-6e0df6af73.npz"
+        }
+      ],
+      "asset": "frames--20261219_110000-6e0df6af73.npz"
+    },
+    {
+      "path": "frames/20261219_120000.npz",
+      "size": 17031534,
+      "sha256": "cc2c709d166ba1e9dcc15c1ec7506a16a40db7af2d264332cbbf262efd0085fb",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_120000-75bb94e98b.npz",
+          "size": 17031534,
+          "sha256": "cc2c709d166ba1e9dcc15c1ec7506a16a40db7af2d264332cbbf262efd0085fb",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_120000-75bb94e98b.npz"
+        }
+      ],
+      "asset": "frames--20261219_120000-75bb94e98b.npz"
+    },
+    {
+      "path": "frames/20261219_130000.npz",
+      "size": 16976973,
+      "sha256": "e5e70ef949378ca082d9d1f642cb8a0f0257e29d0b0fcc0498994eb233e5253e",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_130000-a379950bf4.npz",
+          "size": 16976973,
+          "sha256": "e5e70ef949378ca082d9d1f642cb8a0f0257e29d0b0fcc0498994eb233e5253e",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_130000-a379950bf4.npz"
+        }
+      ],
+      "asset": "frames--20261219_130000-a379950bf4.npz"
+    },
+    {
+      "path": "frames/20261219_140000.npz",
+      "size": 16959575,
+      "sha256": "f9fb0376deb7f52a9425708027f70f018f9b90a09b2562f930a8de449b5ad007",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_140000-08b1f8c7d8.npz",
+          "size": 16959575,
+          "sha256": "f9fb0376deb7f52a9425708027f70f018f9b90a09b2562f930a8de449b5ad007",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_140000-08b1f8c7d8.npz"
+        }
+      ],
+      "asset": "frames--20261219_140000-08b1f8c7d8.npz"
+    },
+    {
+      "path": "frames/20261219_150000.npz",
+      "size": 16989722,
+      "sha256": "1e6ae3b2e8d72e62038abdac30c9d3d960152df70832b2a465a65a7da0e1fc94",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_150000-9d30534096.npz",
+          "size": 16989722,
+          "sha256": "1e6ae3b2e8d72e62038abdac30c9d3d960152df70832b2a465a65a7da0e1fc94",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_150000-9d30534096.npz"
+        }
+      ],
+      "asset": "frames--20261219_150000-9d30534096.npz"
+    },
+    {
+      "path": "frames/20261219_160000.npz",
+      "size": 17087609,
+      "sha256": "f272b6a62fb8724d1455fbab8d30af63e72bd53982af02e498bc149d19889675",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_160000-0b3f59d653.npz",
+          "size": 17087609,
+          "sha256": "f272b6a62fb8724d1455fbab8d30af63e72bd53982af02e498bc149d19889675",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_160000-0b3f59d653.npz"
+        }
+      ],
+      "asset": "frames--20261219_160000-0b3f59d653.npz"
+    },
+    {
+      "path": "frames/20261219_170000.npz",
+      "size": 17172607,
+      "sha256": "9af6ca5cafaf7e765d44954b53f38ba464e10fd702a755bfc1ef5b0d5d2fd8e4",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_170000-49ed2abe00.npz",
+          "size": 17172607,
+          "sha256": "9af6ca5cafaf7e765d44954b53f38ba464e10fd702a755bfc1ef5b0d5d2fd8e4",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_170000-49ed2abe00.npz"
+        }
+      ],
+      "asset": "frames--20261219_170000-49ed2abe00.npz"
+    },
+    {
+      "path": "frames/20261219_180000.npz",
+      "size": 17257535,
+      "sha256": "4363e6dfbe5a5ecb74ffc9038db2ebf87ba2fc6dc0486221665559b38c5e026f",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_180000-1810d8a75f.npz",
+          "size": 17257535,
+          "sha256": "4363e6dfbe5a5ecb74ffc9038db2ebf87ba2fc6dc0486221665559b38c5e026f",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_180000-1810d8a75f.npz"
+        }
+      ],
+      "asset": "frames--20261219_180000-1810d8a75f.npz"
+    },
+    {
+      "path": "frames/20261219_190000.npz",
+      "size": 17278577,
+      "sha256": "7ba76d354ab43d0fc6f5c9e0e4768fa0e8c5118ccf5a36b6d8d3431b02539ffd",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_190000-a07bf1a25b.npz",
+          "size": 17278577,
+          "sha256": "7ba76d354ab43d0fc6f5c9e0e4768fa0e8c5118ccf5a36b6d8d3431b02539ffd",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_190000-a07bf1a25b.npz"
+        }
+      ],
+      "asset": "frames--20261219_190000-a07bf1a25b.npz"
+    },
+    {
+      "path": "frames/20261219_200000.npz",
+      "size": 17288603,
+      "sha256": "39a88ffd0ccf0ea6ac107e0aa61e310d6a7911bb11c8f535efb2b2908f5b56ad",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_200000-e79be1e6f6.npz",
+          "size": 17288603,
+          "sha256": "39a88ffd0ccf0ea6ac107e0aa61e310d6a7911bb11c8f535efb2b2908f5b56ad",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_200000-e79be1e6f6.npz"
+        }
+      ],
+      "asset": "frames--20261219_200000-e79be1e6f6.npz"
+    },
+    {
+      "path": "frames/20261219_210000.npz",
+      "size": 17263858,
+      "sha256": "cd9aae771339eeb77f2bda178aa74568b0190afe6bb7a8035e154ccd7393128b",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_210000-f0a3fd59f2.npz",
+          "size": 17263858,
+          "sha256": "cd9aae771339eeb77f2bda178aa74568b0190afe6bb7a8035e154ccd7393128b",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06/assets/frames--20261219_210000-f0a3fd59f2.npz"
+        }
+      ],
+      "asset": "frames--20261219_210000-f0a3fd59f2.npz"
+    },
+    {
+      "path": "frames/20261219_220000.npz",
+      "size": 17200935,
+      "sha256": "9745a55a3a4299fd7aff44708c1a53fd35bcef7d7616a993efcf29a28b931f76",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_220000-a6b0812bd0.npz",
+          "size": 17200935,
+          "sha256": "9745a55a3a4299fd7aff44708c1a53fd35bcef7d7616a993efcf29a28b931f76",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s07",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s07/assets/frames--20261219_220000-a6b0812bd0.npz"
+        }
+      ],
+      "asset": "frames--20261219_220000-a6b0812bd0.npz"
+    },
+    {
+      "path": "frames/20261219_230000.npz",
+      "size": 17099182,
+      "sha256": "5d67da2afa9264d42f6b280ae3f6dbba49ed02575ffab1be6624cb18842a6507",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261219_230000-f1bad52548.npz",
+          "size": 17099182,
+          "sha256": "5d67da2afa9264d42f6b280ae3f6dbba49ed02575ffab1be6624cb18842a6507",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s07",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s07/assets/frames--20261219_230000-f1bad52548.npz"
+        }
+      ],
+      "asset": "frames--20261219_230000-f1bad52548.npz"
+    },
+    {
+      "path": "frames/20261220_000000.npz",
+      "size": 17014613,
+      "sha256": "b738b4ab034c6c2421cb83cb7c27bc0b601e91496e91e8b6d55a8557817b04d6",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261220_000000-9c45addc46.npz",
+          "size": 17014613,
+          "sha256": "b738b4ab034c6c2421cb83cb7c27bc0b601e91496e91e8b6d55a8557817b04d6",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s07",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s07/assets/frames--20261220_000000-9c45addc46.npz"
+        }
+      ],
+      "asset": "frames--20261220_000000-9c45addc46.npz"
+    },
+    {
+      "path": "frames/20261220_010000.npz",
+      "size": 16942995,
+      "sha256": "7a6517d4d5b01a173dd61caaa63d3c0969a4278843d3af0d2e5d3bbab3765557",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261220_010000-c09541e565.npz",
+          "size": 16942995,
+          "sha256": "7a6517d4d5b01a173dd61caaa63d3c0969a4278843d3af0d2e5d3bbab3765557",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s08",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s08/assets/frames--20261220_010000-c09541e565.npz"
+        }
+      ],
+      "asset": "frames--20261220_010000-c09541e565.npz"
+    },
+    {
+      "path": "frames/20261220_020000.npz",
+      "size": 16925942,
+      "sha256": "fd26857af96f681730c73a2f36afb35f19990738e00539329d0e07880ce92b80",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261220_020000-581f30a2b2.npz",
+          "size": 16925942,
+          "sha256": "fd26857af96f681730c73a2f36afb35f19990738e00539329d0e07880ce92b80",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s08",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s08/assets/frames--20261220_020000-581f30a2b2.npz"
+        }
+      ],
+      "asset": "frames--20261220_020000-581f30a2b2.npz"
+    },
+    {
+      "path": "frames/20261220_030000.npz",
+      "size": 16918073,
+      "sha256": "dd009302f7ae17016756480bdabe623749821ab1ad3aa717ca64a91cc8a856b3",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261220_030000-3d7a514c2e.npz",
+          "size": 16918073,
+          "sha256": "dd009302f7ae17016756480bdabe623749821ab1ad3aa717ca64a91cc8a856b3",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s08",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s08/assets/frames--20261220_030000-3d7a514c2e.npz"
+        }
+      ],
+      "asset": "frames--20261220_030000-3d7a514c2e.npz"
+    },
+    {
+      "path": "frames/20261220_040000.npz",
+      "size": 16942102,
+      "sha256": "1cc2384452653775f86532701f04f0780ee5836a487f93d96dee6ad59ddb2f07",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261220_040000-e45ce08a13.npz",
+          "size": 16942102,
+          "sha256": "1cc2384452653775f86532701f04f0780ee5836a487f93d96dee6ad59ddb2f07",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09/assets/frames--20261220_040000-e45ce08a13.npz"
+        }
+      ],
+      "asset": "frames--20261220_040000-e45ce08a13.npz"
+    },
+    {
+      "path": "frames/20261220_050000.npz",
+      "size": 16947753,
+      "sha256": "c0bd12d8acb71d16c20259f1de53cae5ef419abf49609f0e36d4aa252e4f0fe9",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261220_050000-34a89c80ce.npz",
+          "size": 16947753,
+          "sha256": "c0bd12d8acb71d16c20259f1de53cae5ef419abf49609f0e36d4aa252e4f0fe9",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09/assets/frames--20261220_050000-34a89c80ce.npz"
+        }
+      ],
+      "asset": "frames--20261220_050000-34a89c80ce.npz"
+    },
+    {
+      "path": "frames/20261220_060000.npz",
+      "size": 16993719,
+      "sha256": "c59f1c59078491c0be570cca1b23d0bdd6058861f0c2f1a589f60ab0ab3a3cd1",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "frames--20261220_060000-0d9bdfd31b.npz",
+          "size": 16993719,
+          "sha256": "c59f1c59078491c0be570cca1b23d0bdd6058861f0c2f1a589f60ab0ab3a3cd1",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09/assets/frames--20261220_060000-0d9bdfd31b.npz"
+        }
+      ],
+      "asset": "frames--20261220_060000-0d9bdfd31b.npz"
+    },
+    {
+      "path": "grid.json",
+      "size": 2136456,
+      "sha256": "4161ab606b6e37883bfb558b505625250e0232ed27d3c19153b0ef6dc822a58f",
+      "contentType": "application/json",
+      "parts": [
+        {
+          "name": "grid-94138d2079.json",
+          "size": 2136456,
+          "sha256": "4161ab606b6e37883bfb558b505625250e0232ed27d3c19153b0ef6dc822a58f",
+          "contentType": "application/json",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2/assets/grid-94138d2079.json"
+        }
+      ],
+      "asset": "grid-94138d2079.json"
+    },
+    {
+      "path": "metadata.json",
+      "size": 181317,
+      "sha256": "8f35726e8840c437731115767552062aa5066d191253b6982ca7149d03ccc67a",
+      "contentType": "application/json",
+      "parts": [
+        {
+          "name": "metadata-12e598daec.json",
+          "size": 181317,
+          "sha256": "8f35726e8840c437731115767552062aa5066d191253b6982ca7149d03ccc67a",
+          "contentType": "application/json",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09/assets/metadata-12e598daec.json"
+        }
+      ],
+      "asset": "metadata-12e598daec.json"
+    },
+    {
+      "path": "soundings.bin",
+      "size": 92576370,
+      "sha256": "00897dae97e96b6242212ed0e3318343afce7a1b2373e2aa6083a4b934204707",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "soundings-5e65b0a40f.bin.part001",
+          "size": 47185920,
+          "sha256": "621f943a4ba7ea0b58958bfbcccbf69e6cc22a7eaf62b383e19b97266af60b1f",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09/assets/soundings-5e65b0a40f.bin.part001"
+        },
+        {
+          "name": "soundings-5e65b0a40f.bin.part002",
+          "size": 45390450,
+          "sha256": "32022df505279f961bce6ea865566b7f2d3a0eab0a4abf50996fd3c073e15e26",
+          "contentType": "application/octet-stream",
+          "part": 2,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s09/assets/soundings-5e65b0a40f.bin.part002"
+        }
+      ],
+      "chunked": true,
+      "reassemble": "Concatenate parts in ascending part order to reconstruct the original file."
+    },
+    {
+      "path": "variable_catalog.json",
+      "size": 1769,
+      "sha256": "7180c77ef4aa2ae13b66b1c00465dcbe1d95e1720095559fecca949adabf80f1",
+      "contentType": "application/json",
+      "parts": [
+        {
+          "name": "variable_catalog-6e6ae30337.json",
+          "size": 1769,
+          "sha256": "7180c77ef4aa2ae13b66b1c00465dcbe1d95e1720095559fecca949adabf80f1",
+          "contentType": "application/json",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2/assets/variable_catalog-6e6ae30337.json"
+        }
+      ],
+      "asset": "variable_catalog-6e6ae30337.json"
+    },
+    {
+      "path": "vertical-f000.npz",
+      "size": 192814192,
+      "sha256": "116e77a287583c42513d926fcf492ed67d9dc85e604ba31addf336cffed238d2",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "vertical-f000-807ebefdf7.npz.part001",
+          "size": 47185920,
+          "sha256": "c9369c11b8c70a674fb2d81f7d3bb2039f62d9369b8a5d6590222f2bd5f3c589",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2/assets/vertical-f000-807ebefdf7.npz.part001"
+        },
+        {
+          "name": "vertical-f000-807ebefdf7.npz.part002",
+          "size": 47185920,
+          "sha256": "cafca5105b5b5c61864cbc2bbfbaccbd50c21ef40ba8cb656faed29857e381ac",
+          "contentType": "application/octet-stream",
+          "part": 2,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2/assets/vertical-f000-807ebefdf7.npz.part002"
+        },
+        {
+          "name": "vertical-f000-807ebefdf7.npz.part003",
+          "size": 47185920,
+          "sha256": "ce62ccaa92f2b1f73dd7c192ff54ec490d5155cdf746e1c01166e41ef3fb16c0",
+          "contentType": "application/octet-stream",
+          "part": 3,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2/assets/vertical-f000-807ebefdf7.npz.part003"
+        },
+        {
+          "name": "vertical-f000-807ebefdf7.npz.part004",
+          "size": 47185920,
+          "sha256": "3d975250329614696adc106011c5fb51e531108b5070319fc602bab9fda07d28",
+          "contentType": "application/octet-stream",
+          "part": 4,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2/assets/vertical-f000-807ebefdf7.npz.part004"
+        },
+        {
+          "name": "vertical-f000-807ebefdf7.npz.part005",
+          "size": 4070512,
+          "sha256": "1ad105b62375c5e0938e0d4ed9389b3cfbd2e1bdc9494eb00888539d765fb6d7",
+          "contentType": "application/octet-stream",
+          "part": 5,
+          "rawBranch": "sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-metbr-wrf-4km-icon-latest-live-50449152913-s06-2/assets/vertical-f000-807ebefdf7.npz.part005"
+        }
+      ],
+      "chunked": true,
+      "reassemble": "Concatenate parts in ascending part order to reconstruct the original file."
+    }
+  ],
+  "notes": [
+    "Publicação PARCIAL: rodada ainda em andamento; os horários crescem a cada segmento de 3 h.",
+    "Os dados ficam só nas branches raw (parts[].url). A Release recebe a rodada completa ao final."
+  ]
+}
