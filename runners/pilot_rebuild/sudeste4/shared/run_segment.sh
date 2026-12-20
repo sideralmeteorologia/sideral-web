@@ -10,7 +10,11 @@ COLD_START="$4"
 ROOT="$GITHUB_WORKSPACE"
 PRODUCT_ID="$WRF_PRODUCT_ID"
 RUNNER_DIR="$ROOT/runners/pilot_rebuild/$PRODUCT_ID"
+# profile.env define WRF_SCHEDULED_CYCLE vazio; o ciclo fixado pelo workflow
+# (06Z/12Z/18Z) precisa sobreviver ao source.
+SCHEDULED_CYCLE_FROM_WORKFLOW="${WRF_SCHEDULED_CYCLE:-}"
 source "$RUNNER_DIR/profile.env"
+WRF_SCHEDULED_CYCLE="${SCHEDULED_CYCLE_FROM_WORKFLOW:-${WRF_SCHEDULED_CYCLE:-}}"
 
 : "$MODEL_VARIANT" "$WRF2_TOMORROW" "$WRF_FORECAST_HOURS"
 [[ "$SOURCE_MODEL" == "icon" ]] || { echo "Fonte atmosférica não permitida: $SOURCE_MODEL" >&2; exit 2; }
