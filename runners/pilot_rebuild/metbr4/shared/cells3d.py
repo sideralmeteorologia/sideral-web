@@ -110,13 +110,13 @@ def _cells(dbz: np.ndarray, vol: dict[str, np.ndarray], levels: np.ndarray, lat,
     return out
 
 
-def extract(path: str | Path) -> bytes | None:
+def extract(path: str | Path, dbz: np.ndarray | None = None) -> bytes:
     with Dataset(path) as ds:
         lat, lon = _need(ds, "XLAT"), _need(ds, "XLONG")
         ph = _need(ds, "PH", "PH_2") + _need(ds, "PHB")
         z = 0.5 * (ph[:-1] + ph[1:]) / np.float32(G)
         del ph
-        dbz = _need(ds, "REFL_10CM")
+        dbz = _need(ds, "REFL_10CM") if dbz is None else dbz
         w = _need(ds, "W", "W_2")
         w = 0.5 * (w[:-1] + w[1:])
         u, v = _need(ds, "U", "U_2"), _need(ds, "V", "V_2")

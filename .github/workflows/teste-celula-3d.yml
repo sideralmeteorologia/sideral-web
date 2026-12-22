@@ -22,22 +22,15 @@ jobs:
           mkdir -p saida; : > saida/log.txt
           python3 -c "print('ok')"
           # os 4 checkpoints mais recentes do METBR e 1 do CIM 8 km
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --paginate --jq '.artifacts[]|select(.expired==false)|select(.name|test("^wrf-(metbr4|sudeste4|cim8)-checkpoint"))|[.id,.name,.size_in_bytes]|@tsv' | sort -t$'\t' -k2,2 -u > lista.tsv
-          cat lista.tsv | tee -a saida/log.txt
-          { grep "wrf-metbr4-checkpoint" lista.tsv | tail -n 6; grep "wrf-sudeste4-checkpoint" lista.tsv | tail -n 2; grep "wrf-cim8-checkpoint" lista.tsv | tail -n 2; } > usar.tsv
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --paginate --jq '.artifacts[]|select(.expired==false)|select(.name|test("^wrf-(metbr4|sudeste4|cim8|tarc3)-checkpoint"))|[.created_at,.id,.name]|@tsv' | sort -r > lista.tsv
+          head -60 lista.tsv >> saida/log.txt
+          for k in metbr4:8 sudeste4:4 cim8:3 tarc3:2; do grep "wrf-${k%%:*}-checkpoint" lista.tsv | head -n ${k##*:}; done | cut -f2,3 | sed 's/$/\t0/' > usar.tsv
           while IFS=$'\t' read -r id name size; do
             echo "== $name" | tee -a saida/log.txt
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > ck.zip || continue
             unzip -oq ck.zip -d ck && tar -xf ck/*.tar -C ck
             rst=$(ls ck/*wrfrst_d01_* | head -1); stamp=$(basename "$rst" | sed 's/.*wrfrst_d01_//; s/[:]//g')
-            python3 - "$rst" >> saida/log.txt 2>&1 <<'PY'
-          import sys
-          from netCDF4 import Dataset
-          d=Dataset(sys.argv[1]); v=d.variables
-          print({k:v[k].shape for k in ("REFL_10CM","W_2","PH_2","QCLOUD","QGRAUP","QHAIL","U_2","MAPFAC_M","MAPFAC_MX","HGT","Times") if k in v}, len(v), d.DX)
-          PY
-            /usr/bin/time -v python3 runners/pilot_rebuild/metbr4/shared/cells3d.py "$rst" saida "${name}_${stamp}" >> saida/log.txt 2> err.txt || tail -5 err.txt >> saida/log.txt
-            grep -E "Elapsed|Maximum" err.txt >> saida/log.txt
+            python3 teste_celula3d.py "$rst" saida "${name}_${stamp}" >> saida/log.txt 2>&1 || true
             rm -rf ck ck.zip
           done < usar.tsv
           ls -la saida saida/cells3d >> saida/log.txt || true
