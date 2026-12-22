@@ -66,12 +66,41 @@ def same_grid(a: dict[str, str], b: dict[str, str]) -> None:
 
 
 # ------------------------------------------------------------------ quadros do WRF1
-def rain_base(folder: Path, meta: dict, start: dt.datetime) -> dict[str, np.ndarray]:
-    """Acumulados do WRF1 na hora em que o WRF2 começa."""
-    want = f"{start:%Y-%m-%d_%H:%M:%S}"
-    frame = next((f for f in meta["frames"] if str(f["time"]).replace("T", "_").rstrip("Z") == want), None)
-    if frame is None:
-        raise SystemExit(f"WRF1 sem o quadro de {want}")
+def segment(artifacts: Path, base: str, index: int) -> tuple[Path, dict]:
+    found = list(artifacts.rglob(f"{base}-products-{index}.json"))
+    if len(found) != 1:
+        raise SystemExit(f"Segmento {index} do WRF1: esperado 1 JSON, encontrados {len(found)}")
+    folder = found[0].parent / f"{base}_products_{index}"
+    if not folder.is_dir():
+        raise SystemExit(f"Pasta de produtos do WRF1 ausente: {folder.name}")
+    return folder, json.loads(found[0].read_text(encoding="utf-8"))
+
+
+def add_first_frame(artifacts: Path, base: str, start: dt.datetime, folder: Path, meta: dict) -> dict[str, np.ndarray]:
+    """Traz a hora zero do WRF2 e devolve os acumulados do WRF1 nela.
+
+    O WRF não grava a hora do restart: cada segmento vai de F+1 a F+3, então o quadro de F024
+    está no fim do segmento anterior ao primeiro aproveitado.
+    """
+    stamp = f"{start:%Y-%m-%d_%H:%M:%S}"
+    same = lambda item: str(item.get("time", "")).replace("T", "_").rstrip("Z") == stamp
+    if not any(same(f) for f in meta["frames"]):
+        before, old = segment(artifacts, base, SHIFT // STEP - 1)
+        frame = next((f for f in old["frames"] if same(f)), None)
+        if frame is None:
+            raise SystemExit(f"WRF1 sem o quadro de {stamp}")
+        shutil.copy2(before / frame["product"], folder / frame["product"])
+        extra = [before / "cells3d" / (Path(frame["product"]).stem + ".bin"), before / "soundings" / f"{start:%Y%m%dT%H%M%SZ}.npz"]
+        for src in extra:
+            if src.is_file():
+                (folder / src.parent.name).mkdir(exist_ok=True)
+                shutil.copy2(src, folder / src.parent.name / src.name)
+        meta["frames"].insert(0, frame)
+        diagnostics = [d for d in (old.get("severeDiagnostics") or {}).get("frames") or [] if same(d)]
+        if diagnostics:
+            meta["severeDiagnostics"]["frames"] = diagnostics + (meta["severeDiagnostics"].get("frames") or [])
+        meta["frameCount"] = len(meta["frames"])
+    frame = next(f for f in meta["frames"] if same(f))
     with np.load(folder / frame["product"]) as z:
         return {k: z[k].astype(np.float64) for k in RAIN if k in z.files}
 
@@ -96,16 +125,10 @@ def convert_npz(path: Path, base: dict[str, np.ndarray]) -> None:
 def convert_products(artifacts: Path, out: Path, base: str, product: str, cfg: dict[str, str], start: dt.datetime) -> dict[str, np.ndarray]:
     model, key = cfg["WRF_PRODUCT_MODEL_WRF2"], cfg["WRF_PRODUCT_KEY_WRF2"]
     zero: dict[str, np.ndarray] = {}
-    for index, segment in enumerate(plan(cfg)["base_segments"]):
-        found = list(artifacts.rglob(f"{base}-products-{segment}.json"))
-        if len(found) != 1:
-            raise SystemExit(f"Segmento {segment} do WRF1: esperado 1 JSON, encontrados {len(found)}")
-        meta = json.loads(found[0].read_text(encoding="utf-8"))
-        src = found[0].parent / f"{base}_products_{segment}"
-        if not src.is_dir():
-            raise SystemExit(f"Pasta de produtos do WRF1 ausente: {src.name}")
+    for index, number in enumerate(plan(cfg)["base_segments"]):
+        src, meta = segment(artifacts, base, number)
         if index == 0:
-            zero = rain_base(src, meta, start)
+            zero = add_first_frame(artifacts, base, start, src, meta)
         dst = out / f"{product}_products_{index}"
         shutil.move(src, dst)              # os quadros são grandes: nada de duas cópias no disco do runner
         with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
@@ -116,9 +139,11 @@ def convert_products(artifacts: Path, out: Path, base: str, product: str, cfg: d
         if grid.is_file():
             g = json.loads(grid.read_text(encoding="utf-8"))
             g.update({"model": model, "modelKey": key, "modelVariant": "wrf2"})
+            if index == 0:
+                g["validTime"] = f"{start:%Y-%m-%dT%H:%M:%SZ}"
             grid.write_text(json.dumps(g, separators=(",", ":"), allow_nan=False), encoding="utf-8")
         (out / f"{product}-products-{index}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
-        print(f"{base} F{segment * STEP:03d}-F{segment * STEP + STEP:03d} -> {product} segmento {index} ({len(meta['frames'])} quadros)")
+        print(f"{base} segmento {number} -> {product} segmento {index}: {meta['frames'][0]['time']} a {meta['frames'][-1]['time']} ({len(meta['frames'])} quadros)")
     return zero
 
 
@@ -206,7 +231,7 @@ def main() -> int:
     same_grid(cfg, profile(root, base))
     p = plan(cfg)
     if args.action == "segmentos":
-        print(" ".join(map(str, p["base_segments"])))
+        print(" ".join(map(str, [p["base_segments"][0] - 1, *p["base_segments"]])))      # o anterior traz a hora zero
         return 0
     if args.action == "icon-env":
         env = read_env(Path(args.manifest))

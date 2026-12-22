@@ -42,19 +42,23 @@ class ContinuationTest(unittest.TestCase):
         cfg = W.profile(ROOT, product)
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            for seg in W.plan(cfg)["base_segments"]:
+            segments = [7, *W.plan(cfg)["base_segments"]]
+            for seg in segments:
                 folder = tmp / "in" / f"wrf-{base}-products-{seg}-1" / f"{base}_products_{seg}"
                 (folder / "cells3d").mkdir(parents=True)
+                (folder / "soundings").mkdir()
                 frames = []
-                for hour in range(seg * 3, seg * 3 + 4):
+                for hour in range(seg * 3 + 1, seg * 3 + 4):          # o WRF não grava a hora do restart
                     t = INIT + dt.timedelta(hours=hour)
                     name = f"{t:%Y%m%d_%H%M%S}.npz"
                     np.savez_compressed(folder / name, rainc_mm=np.zeros((NY, NX), np.float32), rainnc_mm=rain(hour), rain_total_mm=rain(hour),
                                         graupelnc_mm=np.zeros((NY, NX), np.float32), t2_c=np.full((NY, NX), hour, np.float32))
                     (folder / "cells3d" / f"{t:%Y%m%d_%H%M%S}.bin").write_bytes(b"x")
+                    (folder / "soundings" / f"{t:%Y%m%dT%H%M%SZ}.npz").write_bytes(b"s")
                     frames.append({"time": f"{t:%Y-%m-%d_%H:%M:%S}", "product": name})
                 (folder / "grid.json").write_text(json.dumps({"model": "METBR WRF 4 KM", "modelKey": "metbr_wrf_4km", "modelVariant": "wrf", "nx": NX}))
-                (folder.parent / f"{base}-products-{seg}.json").write_text(json.dumps({"model": "METBR WRF 4 KM", "modelKey": "metbr_wrf_4km", "modelVariant": "wrf", "frames": frames}))
+                (folder.parent / f"{base}-products-{seg}.json").write_text(json.dumps({"model": "METBR WRF 4 KM", "modelKey": "metbr_wrf_4km", "modelVariant": "wrf", "frames": frames,
+                                                                                     "severeDiagnostics": {"frames": [{"time": f["time"]} for f in frames]}}))
             end = INIT + dt.timedelta(hours=42)
             restart = tmp / f"{base}-restart-42-wrfrst_d01_{end:%Y-%m-%d_%H:%M:%S}"
             with Dataset(restart, "w") as ds:
@@ -76,7 +80,13 @@ class ContinuationTest(unittest.TestCase):
             out = tmp / "out"
             first = json.loads((out / f"{product}-products-0.json").read_text())
             self.assertEqual((first["model"], first["modelKey"], first["modelVariant"]), ("METBR WRF2 4 KM", "metbr_wrf2_4km", "wrf2"))
+            self.assertEqual([f["time"][-8:-6] for f in first["frames"]], ["06", "07", "08", "09"])
             self.assertEqual(first["frames"][0]["time"], "2026-12-23_06:00:00")
+            self.assertEqual([d["time"] for d in first["severeDiagnostics"]["frames"]], [f["time"] for f in first["frames"]])
+            self.assertTrue((out / f"{product}_products_0" / "soundings" / "20261223T060000Z.npz").is_file())
+            self.assertTrue((out / f"{product}_products_0" / "cells3d" / "20261223_060000.bin").is_file())
+            total = sum(len(json.loads(p.read_text())["frames"]) for p in out.glob(f"{product}-products-*.json"))
+            self.assertEqual(total, W.plan(cfg)["start"] + 1)
             self.assertEqual(json.loads((out / f"{product}_products_0" / "grid.json").read_text())["modelKey"], "metbr_wrf2_4km")
             self.assertEqual(len(list(out.glob(f"{product}-products-*.json"))), 6)
             self.assertFalse(list(out.rglob("*.tmp.npz")))

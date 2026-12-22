@@ -1,4 +1,4 @@
-# TEMPORÁRIO (só nesta branch): prova a continuação WRF1 -> WRF2 com o CIM 8 km antes do PR.
+# TEMPORÁRIO (só nesta branch): prova a continuação WRF1 -> WRF2 com o CIM 8 km antes do PR. Tentativa 2.
 name: SIDERAL | Teste da continuação WRF1 → WRF2 (temporário)
 on:
   push:
@@ -9,11 +9,6 @@ permissions:
   actions: read
   packages: read
 jobs:
-  icon:
-    uses: ./.github/workflows/wrf-continuacao-icon.yml
-    with:
-      product_id: cim8-wrf2
-      base_run_id: "51054144230"
   cache:
     runs-on: ubuntu-22.04
     env: {GH_TOKEN: "${{ github.token }}"}
