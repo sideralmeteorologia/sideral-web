@@ -574,6 +574,19 @@ jobs:
           python3 - <<'PY'
           import json
           from pathlib import Path
+          # Precisão da chuva: 3 casas servem para °C, hPa e m/s, mas a taxa do GDPS vem em
+          # kg/m²/s (0,001 = 3,6 mm/h) e o acumulado do IFS em metros (0,001 = 1 mm).
+          engine_path = Path(".sideral_embedded/nwp-engine/global-nwp/collect.py")
+          engine = engine_path.read_text(encoding="utf-8")
+          old = "rounded_values = np.round(selected_values, 3)"
+          if engine.count(old) != 1:
+              raise SystemExit("collect.py mudou: revise o ajuste de precisão da chuva")
+          engine_path.write_text(engine.replace(
+              old,
+              "rounded_values = np.round(selected_values, "
+              "{\"kg m**-2 s**-1\": 7, \"m\": 6}.get(str(meta.get(\"units\")), 3))"
+          ), encoding="utf-8")
+
           catalog_path = Path(".sideral_embedded/nwp-engine/global-nwp/catalog.json")
           catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
           catalog["output"] = catalog.get("output", "").replace(
