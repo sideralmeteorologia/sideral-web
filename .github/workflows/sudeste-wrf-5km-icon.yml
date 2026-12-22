@@ -35,6 +35,12 @@ jobs:
       cold_start: true
       previous_hour: 0
       publish_partial: true
+  # Horas do ICON depois de F048, para o WRF2 continuar esta rodada (não atrasa nem derruba o WRF1).
+  icon_wrf2:
+    needs: seg00
+    uses: ./.github/workflows/wrf-continuacao-icon.yml
+    with:
+      product_id: sudeste5-wrf2
   seg01:
     needs: seg00
     uses: ./.github/workflows/wrf-pilot-segment.yml

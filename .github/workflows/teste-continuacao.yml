@@ -1,0 +1,82 @@
+# TEMPORÁRIO (só nesta branch): prova a continuação WRF1 -> WRF2 com o CIM 8 km antes do PR.
+name: SIDERAL | Teste da continuação WRF1 → WRF2 (temporário)
+on:
+  push:
+    branches: [wrf2-continua-wrf1]
+    paths: [".github/workflows/teste-continuacao.yml"]
+permissions:
+  contents: write
+  actions: read
+  packages: read
+jobs:
+  icon:
+    uses: ./.github/workflows/wrf-continuacao-icon.yml
+    with:
+      product_id: cim8-wrf2
+      base_run_id: "51054144230"
+  cache:
+    runs-on: ubuntu-22.04
+    env: {GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - run: |
+          set -euo pipefail
+          gh run download 50801668727 -R "$GITHUB_REPOSITORY" -n wrf-cim8-wrf2-icon-cache-50801668727 -D velho
+          cat velho/icon-cache.env
+          python3 - <<'PY'
+          import pathlib,shutil
+          v=pathlib.Path("velho"); n=pathlib.Path("novo"); n.mkdir()
+          e=dict(l.split("=",1) for l in (v/"icon-cache.env").read_text().split())
+          d=int(e["ICON_OFFSET_HOURS"])-24
+          out=[f"ICON_SOURCE_DATE={e['ICON_SOURCE_DATE']}",f"ICON_SOURCE_CYCLE={e['ICON_SOURCE_CYCLE']}","ICON_OFFSET_HOURS=24"]
+          for h in range(18,43,3):
+              shutil.copy(v/f"icon_f{h-d:03d}.grib2",n/f"icon_f{h:03d}.grib2"); out.append(f"SHA256_F{h:03d}={e[f'SHA256_F{h-d:03d}']}")
+          (n/"icon-cache.env").write_text("\n".join(out)+"\n"); print("\n".join(out))
+          PY
+      - uses: actions/upload-artifact@v4
+        with: {name: wrf-cim8-wrf2-icon-cache-50800010622, path: novo/, retention-days: 2}
+  ponte:
+    needs: cache
+    uses: ./.github/workflows/wrf-continuacao-ponte.yml
+    with:
+      product_id: cim8-wrf2
+      base_workflow: cim-wrf-8km-icon.yml
+      base_run_id: "50800010622"
+      icon_run_id: "${{ github.run_id }}"
+      base_last_hour: 42
+      first_new_hour: 18
+  seg06:
+    needs: ponte
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with: {product_id: cim8-wrf2, model_variant: wrf2, wrf2_tomorrow: '1', start_hour: 18, end_hour: 21, segment_index: 6, cold_start: false, previous_hour: 18, publish_partial: false}
+  seg07:
+    needs: seg06
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with: {product_id: cim8-wrf2, model_variant: wrf2, wrf2_tomorrow: '1', start_hour: 21, end_hour: 24, segment_index: 7, cold_start: false, previous_hour: 21, publish_partial: false}
+  conferir:
+    needs: seg07
+    runs-on: ubuntu-22.04
+    env: {GH_TOKEN: "${{ github.token }}", WRF_PRODUCT_ID: cim8-wrf2}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q -r runners/requirements-wrf.txt
+      - uses: actions/download-artifact@v4
+        with: {pattern: "wrf-cim8-wrf2-products-*-${{ github.run_id }}", path: novo}
+      - run: |
+          set -euo pipefail
+          python3 runners/pilot_rebuild/cim8-wrf2/shared/merge_products.py --partial --artifacts-root novo --output-dir junto
+          for s in 0 1 2 3 4 5; do gh run download 50801668727 -R "$GITHUB_REPOSITORY" -n wrf-cim8-wrf2-products-$s-50801668727 -D antigo/$s; done
+          python3 - <<'PY'
+          import json,glob,os,numpy as np
+          m=json.load(open("junto/metadata.json")); print({k:m[k] for k in("model","modelKey","modelVariant","frameCount")},m["frames"][0]["time"],m["frames"][-1]["time"],sorted(m))
+          F={os.path.basename(p):p for p in glob.glob("antigo/**/*.npz",recursive=True) if "soundings" not in p and "vertical" not in p}
+          ant=None
+          for f in m["frames"]:
+              z=np.load("junto/"+f["product"]); r=z["rain_total_mm"]; t=z["t2_c"]; q=z["reflectivity_composite_dbz"]
+              l=f"{f['time']} chuva max {r.max():7.1f} media {r.mean():6.3f} min_inc {0 if ant is None else (r-ant).min():.3f} t2 {t.mean():.2f} dbz {q.max():.0f}"
+              o=F.get(os.path.basename(f["product"]))
+              if o:
+                  y=np.load(o); l+=f" | WRF2 antigo: dif t2 rms {np.sqrt(((y['t2_c']-t)**2).mean()):.2f} max {abs(y['t2_c']-t).max():.1f}; vento rms {np.sqrt(((y['wind10_ms']-z['wind10_ms'])**2).mean()):.2f}; area>35dBZ {(q>35).sum()} x {(y['reflectivity_composite_dbz']>35).sum()} juntos {((q>35)&(y['reflectivity_composite_dbz']>35)).sum()}"
+              print(l); ant=r
+          PY
