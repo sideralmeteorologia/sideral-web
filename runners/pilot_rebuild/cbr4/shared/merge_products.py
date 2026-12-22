@@ -40,7 +40,7 @@ def main():
         expected_count=min(3*expected_segments,int(c["WRF_FORECAST_HOURS"]))+1
     if len(metas)!=expected_segments:
         raise SystemExit(f"{p}: esperados {expected_segments} JSONs de segmento; encontrados {len(metas)}")
-    frames=[]; seen=set(); severe_methods={}; severe_frames_by_time={}; severe_available_times={}; severe_field_names=set(); products={}
+    frames=[]; seen=set(); severe_methods={}; severe_frames_by_time={}; severe_available_times={}; severe_field_names=set(); products={}; cells3d=[]
     model=key=variant=source=None; vertical_copied=False
     for meta_path in metas:
         meta=json.loads(meta_path.read_text(encoding="utf-8"))
@@ -75,6 +75,15 @@ def main():
             else:
                 shutil.copy2(src,target)
             item=dict(frame); item["product"]="frames/"+target.name
+            # volume 3D das tempestades (opcional): vai junto do quadro que foi aproveitado
+            volume=folder/"cells3d"/(src.stem+".bin")
+            try:
+                if volume.is_file() and volume.stat().st_size:
+                    (out/"cells3d").mkdir(exist_ok=True)
+                    shutil.copy2(volume,out/"cells3d"/volume.name)
+                    cells3d.append({"time":stamp,"file":"cells3d/"+volume.name,"bytes":volume.stat().st_size})
+            except OSError as exc:
+                print(f"::warning::{p}: volume 3D de {stamp} não copiado: {exc}")
             frames.append(item)
         severe=meta.get("severeDiagnostics") or {}
         severe_fields=severe.get("fields") or {}
@@ -141,6 +150,7 @@ def main():
            "frameCount":len(frames),"frames":frames,"domain":domain,
            "severeDiagnostics":severe,"products":products,
            "verticalProfile":{"file":"vertical-f000.npz","grid":"grid.json","forecastHour":0,"levels":"all native WRF mass levels"}}
+    if cells3d: final["cells3d"]={"format":"C3D1","frames":sorted(cells3d,key=lambda x:x["time"])}
     if soundings: final["soundings"]=soundings
     if args.partial and expected_segments<total_segments:
         final["partial"]=True
