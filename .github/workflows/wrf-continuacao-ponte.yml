@@ -80,14 +80,16 @@ jobs:
               gh run download "${3:-$BASE_RUN}" -R "$GITHUB_REPOSITORY" -n "$1" -D "$2" && return 0
               echo "::warning::$1 não baixou (tentativa $n/3)"; sleep $((n * 20))
             done
-            echo "::error::Artefato do WRF1 indisponível: $1"; return 1
+            echo "::warning::Artefato indisponível: $1"; return 1
           }
           get "wrf-$base-checkpoint-$LAST_HOUR-$BASE_RUN" "$RUNNER_TEMP/base-checkpoint"
           for s in $(python3 .github/scripts/wrf_continuacao.py segmentos --product "$WRF_PRODUCT_ID"); do
             get "wrf-$base-products-$s-$BASE_RUN" "$RUNNER_TEMP/base-products/$s"
           done
-          # Sem o cache o WRF2 ainda tenta o DWD, que só guarda a rodada por cerca de um dia.
-          get "wrf-$WRF_PRODUCT_ID-icon-cache-$BASE_RUN" "$RUNNER_TEMP/icon-cache" "${ICON_RUN:-$BASE_RUN}" || echo "::warning::ICON da continuação não foi guardado pelo WRF1"
+          # O WRF1 guarda o ICON logo no começo; se faltar, tenta agora (o DWD mantém a rodada por cerca de um dia).
+          get "wrf-$WRF_PRODUCT_ID-icon-cache-$BASE_RUN" "$RUNNER_TEMP/icon-cache" "${ICON_RUN:-$BASE_RUN}" \
+            || bash .github/scripts/icon_continuacao.sh "$WRF_PRODUCT_ID" "$BASE_RUN" "$RUNNER_TEMP/icon-cache" \
+            || { echo "::warning::ICON da continuação indisponível; cada segmento vai tentar o DWD"; rm -rf "$RUNNER_TEMP/icon-cache"; }
           df -h "$RUNNER_TEMP" | tail -1
 
       - name: Montar o WRF2

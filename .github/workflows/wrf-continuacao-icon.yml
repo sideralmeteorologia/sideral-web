@@ -44,29 +44,8 @@ jobs:
       - name: Install scientific dependencies
         run: python -m pip install --disable-pip-version-check -r runners/requirements-wrf.txt
 
-      - name: Ensure ecCodes
-        shell: bash
-        run: |
-          set -euo pipefail
-          source "runners/pilot_rebuild/$WRF_PRODUCT_ID/shared/ensure_eccodes_tools.sh"
-          for tool in grib_set grib_copy grib_count; do command -v "$tool" >/dev/null; done
-
       - name: Baixar e regradear as horas da continuação
-        shell: bash
-        run: |
-          set -euo pipefail
-          base="${WRF_PRODUCT_ID%-wrf2}"
-          gh run download "$BASE_RUN" -R "$GITHUB_REPOSITORY" -n "wrf-$base-icon-cache-$BASE_RUN" -D "$RUNNER_TEMP/icon-base"
-          python3 .github/scripts/wrf_continuacao.py icon-env --product "$WRF_PRODUCT_ID" \
-            --manifest "$RUNNER_TEMP/icon-base/icon-cache.env" > "$RUNNER_TEMP/icon.env"
-          cat "$RUNNER_TEMP/icon.env"
-          set -a
-          source "runners/pilot_rebuild/$WRF_PRODUCT_ID/profile.env"
-          source "$RUNNER_TEMP/icon.env"
-          set +a
-          export ICON_CACHE_DIR="$GITHUB_WORKSPACE/${WRF_PRODUCT_ID}_icon_cache"
-          bash "runners/pilot_rebuild/$WRF_PRODUCT_ID/icon/run_icon_wrf.sh"
-          ls -la "$ICON_CACHE_DIR"
+        run: bash .github/scripts/icon_continuacao.sh "$WRF_PRODUCT_ID" "$BASE_RUN" "$GITHUB_WORKSPACE/${WRF_PRODUCT_ID}_icon_cache"
 
       - name: Guardar para o WRF2
         uses: actions/upload-artifact@v4
