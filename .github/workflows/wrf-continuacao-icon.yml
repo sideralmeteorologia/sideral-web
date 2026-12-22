@@ -1,0 +1,57 @@
+name: SIDERAL | Guardar o ICON das 24 h seguintes ao WRF1
+
+# O WRF2 continua o WRF1 a partir da última hora dele. Quando o WRF1 termina (de 6 a 30 h
+# depois), o DWD já apagou a rodada do ICON; por isso as horas seguintes são baixadas
+# logo depois do primeiro segmento e ficam guardadas até o WRF2 precisar.
+# Roda em paralelo com o WRF1 e nunca derruba a rodada dele.
+
+on:
+  workflow_call:
+    inputs:
+      product_id:
+        description: Produto WRF2 que vai usar estes horários (por exemplo metbr4-wrf2)
+        required: true
+        type: string
+      base_run_id:
+        description: Rodada do WRF1 (vazio = esta execução)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  icon:
+    name: ICON da continuação · ${{ inputs.product_id }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    continue-on-error: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WRF_PRODUCT_ID: ${{ inputs.product_id }}
+      BASE_RUN: ${{ inputs.base_run_id != '' && inputs.base_run_id || github.run_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install scientific dependencies
+        run: python -m pip install --disable-pip-version-check -r runners/requirements-wrf.txt
+
+      - name: Baixar e regradear as horas da continuação
+        run: bash .github/scripts/icon_continuacao.sh "$WRF_PRODUCT_ID" "$BASE_RUN" "$GITHUB_WORKSPACE/${WRF_PRODUCT_ID}_icon_cache"
+
+      - name: Guardar para o WRF2
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-${{ inputs.product_id }}-icon-cache-${{ inputs.base_run_id != '' && inputs.base_run_id || github.run_id }}
+          path: ${{ inputs.product_id }}_icon_cache/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 5

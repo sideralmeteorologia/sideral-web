@@ -268,6 +268,13 @@ EOF
   fi
 fi
 
+# Continuação (WRF2): o WRF1 guarda já no início as horas que o WRF2 vai usar depois,
+# porque o DWD apaga a rodada do ICON antes de o WRF1 terminar. Aqui só o cache interessa.
+if [[ "${WRF_ICON_FETCH_ONLY:-0}" == "1" ]]; then
+  [[ "$CACHE_HIT" == "0" && -s "${ICON_CACHE_MANIFEST:-/nonexistent}" ]] || { echo "Cache ICON da continuação não foi gravado" >&2; exit 25; }
+  exit 0
+fi
+
 # WPS receives only the steps of this segment's boundary window.
 WINDOW_DIR="$REG_DIR/window"
 rm -rf "$WINDOW_DIR"

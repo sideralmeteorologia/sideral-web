@@ -1,0 +1,133 @@
+name: SIDERAL | Passar o estado do WRF1 para o WRF2
+
+# Primeiro passo do WRF2: pega o estado final e os quadros do WRF1 e deixa tudo com o
+# nome e as horas do WRF2 (ver .github/scripts/wrf_continuacao.py).
+
+on:
+  workflow_call:
+    inputs:
+      product_id:
+        description: Produto WRF2 (por exemplo metbr4-wrf2)
+        required: true
+        type: string
+      base_workflow:
+        description: Arquivo do workflow do WRF1, para achar a última rodada quando base_run_id vier vazio
+        required: true
+        type: string
+      base_run_id:
+        required: false
+        default: ''
+        type: string
+      icon_run_id:
+        description: Execução que guardou o ICON da continuação (vazio = a do WRF1)
+        required: false
+        default: ''
+        type: string
+      base_last_hour:
+        description: Última hora do WRF1 (é também o horizonte do WRF2)
+        required: true
+        type: number
+      first_new_hour:
+        description: Primeira hora calculada pelo WRF2
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  ponte:
+    name: ${{ inputs.product_id }} · estado do WRF1
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WRF_PRODUCT_ID: ${{ inputs.product_id }}
+      BASE_RUN: ${{ inputs.base_run_id }}
+      BASE_WORKFLOW: ${{ inputs.base_workflow }}
+      ICON_RUN: ${{ inputs.icon_run_id }}
+      LAST_HOUR: ${{ inputs.base_last_hour }}
+      FIRST_HOUR: ${{ inputs.first_new_hour }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install scientific dependencies
+        run: python -m pip install --disable-pip-version-check -r runners/requirements-wrf.txt
+
+      - name: Testar a continuação
+        run: python3 .github/scripts/test_wrf_continuacao.py
+
+      - name: Baixar a rodada do WRF1
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="${WRF_PRODUCT_ID%-wrf2}"
+          if [[ -z "$BASE_RUN" ]]; then
+            BASE_RUN="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$BASE_WORKFLOW/runs?status=success&branch=main&per_page=1" --jq '.workflow_runs[0].id')"
+          fi
+          [[ "$BASE_RUN" =~ ^[0-9]+$ ]] || { echo "::error::Nenhuma rodada concluída de $BASE_WORKFLOW"; exit 1; }
+          echo "WRF1 de origem: https://github.com/$GITHUB_REPOSITORY/actions/runs/$BASE_RUN"
+          get() {
+            for n in 1 2 3; do
+              rm -rf "$2"
+              gh run download "${3:-$BASE_RUN}" -R "$GITHUB_REPOSITORY" -n "$1" -D "$2" && return 0
+              echo "::warning::$1 não baixou (tentativa $n/3)"; sleep $((n * 20))
+            done
+            echo "::warning::Artefato indisponível: $1"; return 1
+          }
+          get "wrf-$base-checkpoint-$LAST_HOUR-$BASE_RUN" "$RUNNER_TEMP/base-checkpoint"
+          for s in $(python3 .github/scripts/wrf_continuacao.py segmentos --product "$WRF_PRODUCT_ID"); do
+            get "wrf-$base-products-$s-$BASE_RUN" "$RUNNER_TEMP/base-products/$s"
+          done
+          # O WRF1 guarda o ICON logo no começo; se faltar, tenta agora (o DWD mantém a rodada por cerca de um dia).
+          get "wrf-$WRF_PRODUCT_ID-icon-cache-$BASE_RUN" "$RUNNER_TEMP/icon-cache" "${ICON_RUN:-$BASE_RUN}" \
+            || bash .github/scripts/icon_continuacao.sh "$WRF_PRODUCT_ID" "$BASE_RUN" "$RUNNER_TEMP/icon-cache" \
+            || { echo "::warning::ICON da continuação indisponível; cada segmento vai tentar o DWD"; rm -rf "$RUNNER_TEMP/icon-cache"; }
+          df -h "$RUNNER_TEMP" | tail -1
+
+      - name: Montar o WRF2
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="${WRF_PRODUCT_ID%-wrf2}"
+          python3 .github/scripts/wrf_continuacao.py montar --product "$WRF_PRODUCT_ID" \
+            --artifacts "$RUNNER_TEMP/base-products" --checkpoint "$RUNNER_TEMP/base-checkpoint/$base-checkpoint-f$LAST_HOUR.tar" \
+            --output-dir "$RUNNER_TEMP/wrf2"
+          test -s "$RUNNER_TEMP/wrf2/$WRF_PRODUCT_ID-checkpoint-f$FIRST_HOUR.tar"
+
+      - name: Estado inicial do WRF2
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-${{ inputs.product_id }}-checkpoint-${{ inputs.first_new_hour }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/wrf2/${{ inputs.product_id }}-checkpoint-f${{ inputs.first_new_hour }}.tar
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 2
+
+      - name: Horas em comum, copiadas do WRF1
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-${{ inputs.product_id }}-products-base-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/wrf2/${{ inputs.product_id }}-products-*.json
+            ${{ runner.temp }}/wrf2/${{ inputs.product_id }}_products_*/
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 5
+
+      - name: ICON da continuação
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-${{ inputs.product_id }}-icon-cache-${{ github.run_id }}
+          path: ${{ runner.temp }}/icon-cache/
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 5

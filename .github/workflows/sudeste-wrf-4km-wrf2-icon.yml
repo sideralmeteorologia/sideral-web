@@ -1,18 +1,28 @@
 name: SIDERAL | Sudeste WRF 4 km | ICON | WRF2
 
+# Continuação do WRF1: quando ele termina, este workflow pega o estado final (F048) e segue
+# por mais 24 h, em vez de partir do zero do ICON. O WRF2 começa 24 h depois do WRF1; as horas
+# que os dois têm em comum (F000-F024 daqui, F024-F048 de lá) são os quadros do próprio WRF1.
 on:
-  # Diário; escalonado entre os 16 WRF para não disparar tudo no mesmo minuto.
-  schedule:
-    - cron: "15 5 * * *"
+  workflow_run:
+    workflows:
+      - "SIDERAL | Sudeste WRF 4 km | ICON | WRF"
+    types: [completed]
   workflow_dispatch:
+    inputs:
+      wrf1_run_id:
+        description: "Rodada do WRF1 a continuar (vazio = a última concluída)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
   actions: read
   packages: read
 
+# WRF1 que falhou não entra na fila: não pode tirar da espera a continuação de uma rodada boa.
 concurrency:
-  group: wrf-pilot-sudeste4-wrf2-${{ github.ref }}
+  group: wrf-pilot-sudeste4-wrf2-${{ github.ref }}${{ github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_branch != 'main') && format('-ignorada-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 env:
@@ -23,111 +33,17 @@ env:
   WRF_PRODUCT_ID: sudeste4-wrf2
 
 jobs:
-  seg00:
-    uses: ./.github/workflows/wrf-pilot-segment.yml
+  ponte:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    uses: ./.github/workflows/wrf-continuacao-ponte.yml
     with:
       product_id: sudeste4-wrf2
-      model_variant: wrf2
-      wrf2_tomorrow: '1'
-      start_hour: 0
-      end_hour: 3
-      segment_index: 0
-      cold_start: true
-      previous_hour: 0
-      publish_partial: true
-  seg01:
-    needs: seg00
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: sudeste4-wrf2
-      model_variant: wrf2
-      wrf2_tomorrow: '1'
-      start_hour: 3
-      end_hour: 6
-      segment_index: 1
-      cold_start: false
-      previous_hour: 3
-      publish_partial: true
-  seg02:
-    needs: seg01
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: sudeste4-wrf2
-      model_variant: wrf2
-      wrf2_tomorrow: '1'
-      start_hour: 6
-      end_hour: 9
-      segment_index: 2
-      cold_start: false
-      previous_hour: 6
-      publish_partial: true
-  seg03:
-    needs: seg02
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: sudeste4-wrf2
-      model_variant: wrf2
-      wrf2_tomorrow: '1'
-      start_hour: 9
-      end_hour: 12
-      segment_index: 3
-      cold_start: false
-      previous_hour: 9
-      publish_partial: true
-  seg04:
-    needs: seg03
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: sudeste4-wrf2
-      model_variant: wrf2
-      wrf2_tomorrow: '1'
-      start_hour: 12
-      end_hour: 15
-      segment_index: 4
-      cold_start: false
-      previous_hour: 12
-      publish_partial: true
-  seg05:
-    needs: seg04
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: sudeste4-wrf2
-      model_variant: wrf2
-      wrf2_tomorrow: '1'
-      start_hour: 15
-      end_hour: 18
-      segment_index: 5
-      cold_start: false
-      previous_hour: 15
-      publish_partial: true
-  seg06:
-    needs: seg05
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: sudeste4-wrf2
-      model_variant: wrf2
-      wrf2_tomorrow: '1'
-      start_hour: 18
-      end_hour: 21
-      segment_index: 6
-      cold_start: false
-      previous_hour: 18
-      publish_partial: true
-  seg07:
-    needs: seg06
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: sudeste4-wrf2
-      model_variant: wrf2
-      wrf2_tomorrow: '1'
-      start_hour: 21
-      end_hour: 24
-      segment_index: 7
-      cold_start: false
-      previous_hour: 21
-      publish_partial: true
+      base_workflow: sudeste-wrf-4km-icon.yml
+      base_run_id: "${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.wrf1_run_id }}"
+      base_last_hour: 48
+      first_new_hour: 24
   seg08:
-    needs: seg07
+    needs: ponte
     uses: ./.github/workflows/wrf-pilot-segment.yml
     with:
       product_id: sudeste4-wrf2
@@ -233,7 +149,7 @@ jobs:
   publish:
     name: Merge F000-F048 and publish JSON Release
     runs-on: ubuntu-22.04
-    needs: [seg00, seg01, seg02, seg03, seg04, seg05, seg06, seg07, seg08, seg09, seg10, seg11, seg12, seg13, seg14, seg15]
+    needs: [ponte, seg08, seg09, seg10, seg11, seg12, seg13, seg14, seg15]
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}

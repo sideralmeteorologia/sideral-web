@@ -68,7 +68,7 @@ jobs:
             "sudeste-wrf-4km-06z-icon.yml","sudeste-wrf-4km-12z-icon.yml","sudeste-wrf-4km-18z-icon.yml",
             "teste-wrf.yml"
           }
-          actual={p.name for p in root.glob("*.yml") if "wrf" in p.name.lower() and p.name not in {"wrf-pilot-segment.yml","wrf-pilot-smoke-test.yml","wrf-pilot-smoke-restart.yml","wrf-pilot-smoke-chain.yml","build-wrf-image.yml"}}
+          actual={p.name for p in root.glob("*.yml") if "wrf" in p.name.lower() and p.name not in {"wrf-continuacao-icon.yml","wrf-continuacao-ponte.yml","wrf-pilot-segment.yml","wrf-pilot-smoke-test.yml","wrf-pilot-smoke-restart.yml","wrf-pilot-smoke-chain.yml","build-wrf-image.yml"}}
           assert actual==expected, (sorted(expected-actual),sorted(actual-expected))
 
           profiles={
@@ -93,15 +93,30 @@ jobs:
               assert env.get("MODEL_VARIANT","").lower()==variant,filename
               assert env.get("WRF2_TOMORROW")==tomorrow,filename
               assert "workflow_dispatch" in (cfg.get("on") or {})
-              sched=(cfg.get("on") or {}).get("schedule") or []
-              assert len(sched)==1 and len(sched[0].get("cron","").split())==5 and sched[0]["cron"].split()[2:]==["*","*","*"],(filename,sched)
               base=filename.replace("-wrf2-icon.yml","-icon.yml")
+              triggers=cfg.get("on") or {}
+              if variant=="wrf2":
+                  # O WRF2 continua o WRF1: só começa quando ele termina, nunca por horário.
+                  base_name=yaml.load((root/base).read_text(encoding="utf-8"),Loader=yaml.BaseLoader)["name"]
+                  assert "schedule" not in triggers and triggers["workflow_run"]=={"workflows":[base_name],"types":["completed"]},(filename,triggers)
+              else:
+                  sched=triggers.get("schedule") or []
+                  assert len(sched)==1 and len(sched[0].get("cron","").split())==5 and sched[0]["cron"].split()[2:]==["*","*","*"],(filename,sched)
               profile,hours=profiles[base]
               product=profile+("-wrf2" if variant=="wrf2" else "")
               assert env.get("WRF_PRODUCT_ID")==product
               jobs=cfg["jobs"]
               total=hours//3
-              for i in range(total):
+              first=(hours-24)//3 if variant=="wrf2" else 0
+              if variant=="wrf2":
+                  bridge=jobs["ponte"]
+                  assert bridge["uses"]=="./.github/workflows/wrf-continuacao-ponte.yml" and "conclusion == 'success'" in bridge["if"],filename
+                  assert (bridge["with"]["product_id"],bridge["with"]["base_workflow"],int(bridge["with"]["base_last_hour"]),int(bridge["with"]["first_new_hour"]))==(product,base,hours,hours-24),filename
+              elif "z-icon" not in filename:
+                  extra=jobs["icon_wrf2"]
+                  assert extra["uses"]=="./.github/workflows/wrf-continuacao-icon.yml" and extra["needs"]=="seg00" and extra["with"]=={"product_id":profile+"-wrf2"},filename
+              assert {j for j in jobs if j.startswith("seg")}=={"seg"+str(i).zfill(2) for i in range(first,total)},filename
+              for i in range(first,total):
                   jid="seg"+str(i).zfill(2)
                   job=jobs[jid]
                   assert job.get("uses")=="./.github/workflows/wrf-pilot-segment.yml"
@@ -113,8 +128,8 @@ jobs:
                   assert int(arg["segment_index"])==i
                   assert arg["cold_start"]==("true" if i==0 else "false")
                   assert int(arg["previous_hour"])==i*3
-                  if i: assert job.get("needs")=="seg"+str(i-1).zfill(2)
-              assert set(jobs["publish"]["needs"])=={"seg"+str(i).zfill(2) for i in range(total)}
+                  if i: assert job.get("needs")==("ponte" if variant=="wrf2" and i==first else "seg"+str(i-1).zfill(2))
+              assert set(jobs["publish"]["needs"])=={"seg"+str(i).zfill(2) for i in range(first,total)}|({"ponte"} if variant=="wrf2" else set())
 
           reusable=yaml.load((root/"wrf-pilot-segment.yml").read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
           inputs=reusable["on"]["workflow_call"]["inputs"]
@@ -146,6 +161,10 @@ jobs:
                   assert not present,filename
           print("Validated 8 independent regional products, WRF1/WRF2, all 3-hour sequential segments.")
           PY
+      - name: Testar a continuação WRF1 -> WRF2
+        run: |
+          python -m pip install --disable-pip-version-check -r runners/requirements-wrf.txt
+          python3 .github/scripts/test_wrf_continuacao.py
       - name: Verify no legacy runtime in pilot clones
         shell: bash
         run: |
