@@ -13,6 +13,11 @@ from netCDF4 import Dataset
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_wrf_severe_core import FIELDS as SEVERE_FIELDS, METHODS as SEVERE_METHODS, compute as compute_severe
 from wrf_vertical_profile import write_profile_outputs
+try:
+    from cells3d import write_hour as write_cells_hour
+except Exception as exc:  # o volume 3D nunca pode derrubar a publicação
+    write_cells_hour = None
+    print(f"[celulas3d] modulo indisponivel: {exc}", file=sys.stderr)
 
 EPS = 0.622
 
@@ -170,6 +175,11 @@ def main():
             safe = stamp.replace("-", "").replace(":", "").replace(".", "_")
             output = out / (safe + ".npz")
             np.savez_compressed(output, **variables)
+            if write_cells_hour is not None:
+                try:
+                    write_cells_hour(path, out, safe)
+                except Exception as exc:  # opcional: o quadro sai sem o volume 3D, nunca falha
+                    print(f"[celulas3d] {path}: {exc}", file=sys.stderr)
             index.append({
                 "file": os.path.basename(path),
                 "time": stamp,

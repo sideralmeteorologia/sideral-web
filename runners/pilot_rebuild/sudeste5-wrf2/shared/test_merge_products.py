@@ -85,6 +85,10 @@ class WRFSegmentMergeIntegrationTest(unittest.TestCase):
                         lv_v=np.full((nz, npts), -20, np.int16),
                         sf_ps=np.full(npts, 9600, np.int16), sf_zs=np.full(npts, 400, np.int16),
                     )
+                    # Volume 3D (opcional): só os horários pares, para conferir que a falta não atrapalha.
+                    if hour % 2 == 0:
+                        (products_dir / "cells3d").mkdir(exist_ok=True)
+                        (products_dir / "cells3d" / f"frame_{hour:03d}.bin").write_bytes(b"C3D1" + bytes([hour]))
                     segment_frames.append({
                         "file": f"wrfout_d01_{stamp}",
                         "time": stamp,
@@ -162,6 +166,10 @@ class WRFSegmentMergeIntegrationTest(unittest.TestCase):
             self.assertTrue((output / "grid.json").is_file())
             self.assertTrue((output / "vertical-f000.npz").is_file())
             self.assertTrue((output / "variable_catalog.json").is_file())
+            volumes = manifest["cells3d"]["frames"]
+            self.assertEqual(manifest["cells3d"]["format"], "C3D1")
+            self.assertEqual(len(volumes), len(range(0, expected_frames, 2)))
+            self.assertEqual((output / volumes[1]["file"]).read_bytes(), b"C3D1" + bytes([2]))
             self.assertTrue((output / "soundings.bin").is_file())
             self.assertEqual(manifest["soundings"]["hours"], list(range(expected_frames)))
             self.assertEqual(manifest["soundings"]["npoints"], 6)
