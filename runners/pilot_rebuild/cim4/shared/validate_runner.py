@@ -5,7 +5,7 @@ from pathlib import Path
 
 BASE=Path(__file__).resolve().parents[1]
 REQUIRED=[
- "profile.env","icon/run_icon_wrf.sh","icon/fetch_icon_wrf_step.py","icon/select_icon_run.py","icon/Vtable.ICONp",
+ "profile.env","icon/run_icon_wrf.sh","icon/icon_model_levels.py","shared/test_icon_model_levels.py","icon/select_icon_run.py","icon/Vtable.ICONp",
  "shared/run_segment.sh","shared/run_wrf_with_source.sh","shared/run_restart_segment.sh","shared/postprocess.py",
  "shared/artifact_bundle.py","shared/merge_products.py","shared/grid.py","shared/ensure_eccodes_tools.sh",
  "shared/ensure_wrf_runtime.sh","shared/fetch_gfs_land_support.py","shared/Vtable.GFS_SOIL",

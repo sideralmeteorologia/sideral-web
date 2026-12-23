@@ -35,7 +35,7 @@ rm -f "$WORK/use_wps_gfs_vtable" "$WORK/Vtable.source" "$WORK"/GRIBFILE.* "$WORK
 
 echo "$WRF_PRODUCT_ID: F$WRF_START_HOUR-F$WRF_END_HOUR; LBC ate F$BOUNDARY_END_HOUR; grid=$WRF_E_WE x $WRF_E_SN; DX/DY=$WRF_DX_METERS m; dt=$WRF_TIME_STEP s"
 
-find "$SOURCE_DIR" -maxdepth 1 -type f -name '*.grib2' -print | sort > "$DIAG/source-files.txt"
+find "$SOURCE_DIR" -maxdepth 1 -type f \( -name '*.grib2' -o -name '*.wps.gz' \) -print | sort > "$DIAG/source-files.txt"
 test -s "$DIAG/source-files.txt"
 while IFS= read -r f; do ln -f "$f" "$WORK/source/$(basename "$f")"; done < "$DIAG/source-files.txt"
 if [[ "$SOURCE_VTABLE" == "__WPS_GFS__" ]]; then
@@ -44,6 +44,13 @@ else
   cp -f "$SOURCE_VTABLE" "$WORK/Vtable.source"
 fi
 cp -f "$RUNNER_DIR/shared/Vtable.GFS_SOIL" "$WORK/Vtable.soil"
+ICON_READY=0
+if grep -q '[.]wps[.]gz$' "$DIAG/source-files.txt"; then
+  # Níveis do modelo já no formato do WPS: o ungrib só trata o solo do GFS, e o terreno de
+  # origem passa a ser o do ICON (o do GFS corrigia a pressão do ICON com o terreno errado).
+  ICON_READY=1
+  sed -i '/ SOILHGT /d' "$WORK/Vtable.soil"
+fi
 
 python3 "$RUNNER_DIR/shared/fetch_gfs_land_support.py" --date "$RUN_DATE" --cycle "$RUN_CYCLE" --start-hour "$WRF_START_HOUR" --max-hour "$BOUNDARY_END_HOUR" --output-dir "$WORK/soil"
 
@@ -74,12 +81,17 @@ else
   curl -fL --retry 6 --retry-all-errors --retry-delay 15 --connect-timeout 30 --max-time 1200 -o "$GEOG_TAR" https://www2.mmm.ucar.edu/wrf/src/wps_files/geog_low_res_mandatory.tar.gz
 fi
 tar -xzf "$GEOG_TAR" -C "$WORK/geog_extract"
+# Relevo, uso do solo e tipo de solo de ~1 km. Sem eles o WRF usa ~9 km e alisa as serras; por
+# isso a falta é erro: todos os segmentos de uma rodada precisam do mesmo terreno.
+: "${WPS_GEOG30_TARBALL:?geografia de 30 segundos não informada}"
+test -s "$WPS_GEOG30_TARBALL"
 TOPO_INDEX="$(find "$WORK/geog_extract" -type f -path '*/topo_gmted2010_5m/index' -print -quit)"
 test -n "$TOPO_INDEX"
 GEOG_ROOT="$(dirname "$(dirname "$TOPO_INDEX")")"
 cp -a "$GEOG_ROOT/." "$WORK/WPS_GEOG/"
+tar -xzf "$WPS_GEOG30_TARBALL" -C "$WORK/WPS_GEOG"
 
-for d in topo_gmted2010_5m modis_landuse_20class_5m_with_lakes soiltype_top_5m soiltype_bot_5m greenfrac_fpar_modis_5m soiltemp_1deg albedo_modis maxsnowalb_modis lai_modis_10m; do
+for d in topo_gmted2010_5m modis_landuse_20class_5m_with_lakes soiltype_top_5m soiltype_bot_5m greenfrac_fpar_modis_5m topo_gmted2010_30s modis_landuse_20class_30s_with_lakes soiltype_top_30s soiltype_bot_30s varsso soiltemp_1deg albedo_modis maxsnowalb_modis lai_modis_10m; do
   test -f "$WORK/WPS_GEOG/$d/index" || { echo "GEOG AUSENTE: $d" >&2; exit 31; }
 done
 
@@ -122,7 +134,7 @@ cat > "$WORK/namelist.wps" <<EOF
  j_parent_start=1,
  e_we=$WRF_E_WE,
  e_sn=$WRF_E_SN,
- geog_data_res='lowres',
+ geog_data_res='gmted2010_30s+modis_30s_lake+30s+lowres',
  dx=$WRF_DX_METERS,
  dy=$WRF_DY_METERS,
  map_proj='lambert',
@@ -247,12 +259,18 @@ $ADAPTIVE_NML
 /
 EOF
 
+if [[ "$ICON_READY" == "1" ]]; then
+  while IFS= read -r f; do
+    FH="$(basename "$f" .wps.gz)"; FH="$((10#${FH#icon_f}))"
+    gzip -dc "$f" > "$WORK/SRC:$(date -u -d "$RUN_DATE $RUN_CYCLE:00 UTC +$FH hours" +%Y-%m-%d_%H)"
+  done < "$DIAG/source-files.txt"
+fi
 chmod -R a+rwX "$WORK"
 
 RUNTIME_HELPER="$RUNNER_DIR/shared/ensure_wrf_runtime.sh"
 test -s "$RUNTIME_HELPER" || { echo "Runtime helper ausente: $RUNTIME_HELPER" >&2; exit 12; }
 
-docker run --rm --entrypoint /bin/bash -e LOCAL_USER_ID="$HOST_UID" -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 -e WRF_BOUNDARY_ONLY="${WRF_BOUNDARY_ONLY:-0}" -e WRF_PRODUCT_ID="$WRF_PRODUCT_ID" -v "$WORK:/work" -v "$RUNTIME_HELPER:/ensure_runtime.sh:ro" "$IMAGE" -lc '
+docker run --rm --entrypoint /bin/bash -e LOCAL_USER_ID="$HOST_UID" -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 -e WRF_BOUNDARY_ONLY="${WRF_BOUNDARY_ONLY:-0}" -e WRF_PRODUCT_ID="$WRF_PRODUCT_ID" -e ICON_READY="$ICON_READY" -v "$WORK:/work" -v "$RUNTIME_HELPER:/ensure_runtime.sh:ro" "$IMAGE" -lc '
 set -euo pipefail
 cd /work
 echo "$WRF_PRODUCT_ID: WRF_BOUNDARY_ONLY=${WRF_BOUNDARY_ONLY:-0}"
@@ -275,9 +293,9 @@ fi
 echo "=== GEOGRID ==="
 /comsoftware/wrf/WPS/geogrid.exe 2>&1 | tee geogrid.stdout || { cat geogrid.stdout; cat geogrid.log 2>/dev/null || true; exit 41; }
 test -f geo_em.d01.nc || { cat geogrid.stdout; exit 41; }
-echo "=== UNGRIB ATMOSFERA ==="
-/comsoftware/wrf/WPS/ungrib.exe 2>&1 | tee ungrib-source.stdout || { cat ungrib-source.stdout; cat ungrib.log 2>/dev/null || true; exit 43; }
-ls -lh SRC:* || { cat ungrib-source.stdout; cat ungrib.log 2>/dev/null || true; exit 43; }
+echo "=== ATMOSFERA (ICON) ==="
+test "$ICON_READY" = 1 || /comsoftware/wrf/WPS/ungrib.exe 2>&1 | tee ungrib-source.stdout || { cat ungrib-source.stdout; cat ungrib.log 2>/dev/null || true; exit 43; }
+ls -lh SRC:* || { cat ungrib-source.stdout 2>/dev/null || true; cat ungrib.log 2>/dev/null || true; exit 43; }
 
 sed -i -E "s/^[[:space:]]*prefix[[:space:]]*=.*/ prefix = \"SOIL\",/" namelist.wps
 IDX=0

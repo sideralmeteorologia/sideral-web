@@ -36,13 +36,16 @@ ICON_VALIDATE_END_HOUR="${WRF_ICON_VALIDATE_END_HOUR:-$SOURCE_END_HOUR}"
 }
 
 # The cold start downloads and regrids every ICON step of the forecast once and
-# stores the small regional GRIBs in ICON_CACHE_DIR. Restart segments reuse that
+# stores the small regional files in ICON_CACHE_DIR. Restart segments reuse that
 # cache instead of contacting DWD hours later, when the pinned source run may no
 # longer be published (all failed restarts of 2026-12-01 died in the same
 # wall-clock window, at different segments, before reaching WPS).
 ICON_CACHE_DIR="${ICON_CACHE_DIR:-}"
 ICON_CACHE_MANIFEST="${ICON_CACHE_DIR:+$ICON_CACHE_DIR/icon-cache.env}"
 CACHE_HIT=0
+# Rodadas iniciadas antes de 23/12/2026 guardaram GRIB em níveis de pressão.
+ICON_EXT="wps.gz"
+if [[ -n "$ICON_CACHE_DIR" ]] && compgen -G "$ICON_CACHE_DIR/icon_f*.grib2" >/dev/null; then ICON_EXT="grib2"; fi
 if [[ "${WRF_BOUNDARY_ONLY:-0}" == "1" && -n "$ICON_CACHE_DIR" && -s "${ICON_CACHE_MANIFEST:-/nonexistent}" && -n "${ICON_SOURCE_DATE:-}" ]]; then
   CACHE_SOURCE_DATE="$(sed -n 's/^ICON_SOURCE_DATE=//p' "$ICON_CACHE_MANIFEST")"
   CACHE_SOURCE_CYCLE="$(sed -n 's/^ICON_SOURCE_CYCLE=//p' "$ICON_CACHE_MANIFEST")"
@@ -52,7 +55,7 @@ if [[ "${WRF_BOUNDARY_ONLY:-0}" == "1" && -n "$ICON_CACHE_DIR" && -s "${ICON_CAC
     for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
       printf -v FH "%03d" "$H"
       EXPECTED_SHA="$(sed -n "s/^SHA256_F${FH}=//p" "$ICON_CACHE_MANIFEST")"
-      CACHED="$ICON_CACHE_DIR/icon_f${FH}.grib2"
+      CACHED="$ICON_CACHE_DIR/icon_f${FH}.$ICON_EXT"
       if [[ -z "$EXPECTED_SHA" || ! -s "$CACHED" ]] || [[ "$(sha256sum "$CACHED" | cut -d' ' -f1)" != "$EXPECTED_SHA" ]]; then
         echo "Cache ICON sem F$FH válido; usando download pinado do DWD" >&2
         CACHE_HIT=0
@@ -193,47 +196,21 @@ if [[ "${WRF_BOUNDARY_ONLY:-0}" == "0" && -n "$ICON_CACHE_DIR" ]]; then
 fi
 
 fetch_and_regrid_step() {
-  local H="$1" FH RAW SIMPLE OUT FI HGT0 HGT CHECK COUNT SOURCE_H
+  local H="$1" FH
   printf -v FH "%03d" "$H"
-  RAW="$RAW_DIR/icon_f${FH}_raw.grib2"
-  SIMPLE="$RAW_DIR/icon_f${FH}_simple.grib2"
-  OUT="$REG_DIR/icon_f${FH}.grib2"
-  FI="$RAW_DIR/icon_f${FH}_fi.grib2"
-  HGT0="$RAW_DIR/icon_f${FH}_hgt0.grib2"
-  HGT="$RAW_DIR/icon_f${FH}_hgt.grib2"
-  CHECK="$RAW_DIR/icon_f${FH}_hgt_check.grib2"
-  SOURCE_H=$((H+ICON_OFFSET))
-
-  python3 "$RUNNER_DIR/icon/fetch_icon_wrf_step.py" --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --step "$SOURCE_H" --output "$RAW"
-  test -s "$RAW" || { echo "GRIB ICON F$FH ausente após download" >&2; exit 22; }
-
-  grib_set -r -s packingType=grid_simple "$RAW" "$SIMPLE"
-  docker run --rm --user "$HOST_UID:$HOST_UID" \
-    -v "$RAW_DIR:/input" -v "$REG_DIR:/output" -v "$REGRID_DIR:/weights" \
-    "$ICON_REGRID_IMAGE" cdo -f grb2 remap,/weights/target_grid.txt,/weights/icon_weights.nc \
-    "/input/$(basename "$SIMPLE")" "/output/$(basename "$OUT")"
-
-  grib_copy -w discipline=0,parameterCategory=3,parameterNumber=4 "$OUT" "$FI" || true
-  test -s "$FI" || { echo "FI do ICON nao encontrado em F$FH" >&2; exit 23; }
-  docker run --rm --user "$HOST_UID:$HOST_UID" -v "$RAW_DIR:/input" "$ICON_REGRID_IMAGE" \
-    cdo -f grb2 divc,9.80665 "/input/$(basename "$FI")" "/input/$(basename "$HGT0")"
-  grib_set -r -s discipline=0,parameterCategory=3,parameterNumber=5,typeOfFirstFixedSurface=100 "$HGT0" "$HGT"
-  test -s "$HGT"
-  cat "$HGT" >> "$OUT"
-  grib_copy -w discipline=0,parameterCategory=3,parameterNumber=5 "$OUT" "$CHECK" || true
-  COUNT=0
-  [[ -s "$CHECK" ]] && COUNT=$(grib_count "$CHECK")
-  test "$COUNT" -ge 17 || { echo "Poucos niveis HGT no ICON F$FH: $COUNT" >&2; exit 24; }
-  # Global raw fields are large; drop them as soon as the regional file exists.
-  rm -f "$RAW" "$SIMPLE" "$FI" "$HGT0" "$HGT" "$CHECK"
+  python3 "$RUNNER_DIR/icon/icon_model_levels.py" --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --step "$((H+ICON_OFFSET))" \
+    --weights "$REGRID_DIR/icon_weights.nc" --hhl-cache "$REGRID_DIR/hhl.npy" \
+    --grid "$ICON_SOURCE_XSIZE,$ICON_SOURCE_YSIZE,$ICON_SOURCE_XFIRST,$ICON_SOURCE_YFIRST,$ICON_SOURCE_XINC,$ICON_SOURCE_YINC" \
+    --output "$REG_DIR/icon_f${FH}.wps.gz"
 }
 
 if [[ "$CACHE_HIT" == "1" ]]; then
   for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
     printf -v FH "%03d" "$H"
-    cp -f "$ICON_CACHE_DIR/icon_f${FH}.grib2" "$REG_DIR/icon_f${FH}.grib2"
+    cp -f "$ICON_CACHE_DIR/icon_f${FH}.$ICON_EXT" "$REG_DIR/icon_f${FH}.$ICON_EXT"
   done
 else
+  ICON_EXT="wps.gz"
   cat > "$REGRID_DIR/target_grid.txt" <<EOF
 gridtype = lonlat
 xsize = $ICON_SOURCE_XSIZE
@@ -260,8 +237,8 @@ EOF
       printf 'ICON_SOURCE_DATE=%s\nICON_SOURCE_CYCLE=%s\nICON_OFFSET_HOURS=%s\n' "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET"
       for H in $(seq "$WRF_START_HOUR" 3 "$FETCH_END_HOUR"); do
         printf -v FH "%03d" "$H"
-        cp -f "$REG_DIR/icon_f${FH}.grib2" "$ICON_CACHE_DIR/icon_f${FH}.grib2"
-        printf 'SHA256_F%s=%s\n' "$FH" "$(sha256sum "$ICON_CACHE_DIR/icon_f${FH}.grib2" | cut -d' ' -f1)"
+        cp -f "$REG_DIR/icon_f${FH}.wps.gz" "$ICON_CACHE_DIR/icon_f${FH}.wps.gz"
+        printf 'SHA256_F%s=%s\n' "$FH" "$(sha256sum "$ICON_CACHE_DIR/icon_f${FH}.wps.gz" | cut -d' ' -f1)"
       done
     } > "$ICON_CACHE_MANIFEST.tmp"
     mv -f "$ICON_CACHE_MANIFEST.tmp" "$ICON_CACHE_MANIFEST"
@@ -282,8 +259,8 @@ rm -rf "$WINDOW_DIR"
 mkdir -p "$WINDOW_DIR"
 for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
   printf -v FH "%03d" "$H"
-  test -s "$REG_DIR/icon_f${FH}.grib2" || { echo "GRIB regional ICON F$FH ausente para o WPS" >&2; exit 22; }
-  ln -f "$REG_DIR/icon_f${FH}.grib2" "$WINDOW_DIR/icon_f${FH}.grib2"
+  test -s "$REG_DIR/icon_f${FH}.$ICON_EXT" || { echo "Arquivo regional ICON F$FH ausente para o WPS" >&2; exit 22; }
+  ln -f "$REG_DIR/icon_f${FH}.$ICON_EXT" "$WINDOW_DIR/icon_f${FH}.$ICON_EXT"
 done
 
 export SOURCE_MODEL=icon RUN_DATE RUN_CYCLE WRF_START_HOUR WRF_END_HOUR WRF_BOUNDARY_END_HOUR="$SOURCE_END_HOUR"
