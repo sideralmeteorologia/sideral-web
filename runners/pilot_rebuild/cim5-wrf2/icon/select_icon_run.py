@@ -12,28 +12,15 @@ import requests
 
 BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon"
 UA = "Sideral-TARC-run-selector/1.0"
-PRESSURE_LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100, 50]
-PRESSURE_FIELDS = {"t": "T", "u": "U", "v": "V", "relhum": "RELHUM", "fi": "FI"}
+# Amostra dos níveis do modelo (o download confere todos): perto do chão, meio e topo.
+PROBE_LEVELS = [120, 110, 95, 75, 46]
+PROBE_FIELDS = ("T", "U", "V", "QV", "P")
 SURFACE_FIELDS = {"t_2m": "T_2M", "relhum_2m": "RELHUM_2M", "u_10m": "U_10M", "v_10m": "V_10M", "ps": "PS", "pmsl": "PMSL"}
 
 
 def run_stamp(date: str, cycle: str) -> str:
     parsed = dt.datetime.strptime(date + cycle.zfill(2), "%Y%m%d%H")
     return parsed.strftime("%Y-%m-%dT%H") + "%3A00"
-
-
-def pressure_url(date: str, cycle: str, step: int, folder: str, level: int, token: str) -> str:
-    return (
-        f"{BASE}/p/{token}/lvt1/100/lv1/{level * 100}/r/{run_stamp(date, cycle)}"
-        f"/s/PT{step:03d}H00M.grib2"
-    )
-
-
-def surface_url(date: str, cycle: str, step: int, folder: str, token: str) -> str:
-    return (
-        f"{BASE}/p/{token}/r/{run_stamp(date, cycle)}"
-        f"/s/PT{step:03d}H00M.grib2"
-    )
 
 
 def exists(url: str) -> bool:
@@ -74,10 +61,10 @@ def check_run(date: str, cycle: str, steps: list[int]) -> tuple[bool, str]:
     urls: list[str] = []
     stamp = run_stamp(date, cycle)
     for step in steps:
-        for token in PRESSURE_FIELDS.values():
-            for level in PRESSURE_LEVELS:
+        for token in PROBE_FIELDS:
+            for level in PROBE_LEVELS:
                 urls.append(
-                    f"{BASE}/p/{token}/lvt1/100/lv1/{level * 100}/r/{stamp}/s/PT{step:03d}H00M.grib2"
+                    f"{BASE}/p/{token}/lvt1/150/lv1/{level}/r/{stamp}/s/PT{step:03d}H00M.grib2"
                 )
         for token in SURFACE_FIELDS.values():
             urls.append(f"{BASE}/p/{token}/r/{stamp}/s/PT{step:03d}H00M.grib2")
