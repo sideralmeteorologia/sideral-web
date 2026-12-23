@@ -12,7 +12,7 @@ import requests
 
 BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon"
 UA = "Sideral-TARC-run-selector/1.0"
-PRESSURE_LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100, 50]
+PRESSURE_LEVELS = [1000, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200, 150, 100, 70, 50]
 PRESSURE_FIELDS = {"t": "T", "u": "U", "v": "V", "relhum": "RELHUM", "fi": "FI"}
 SURFACE_FIELDS = {"t_2m": "T_2M", "relhum_2m": "RELHUM_2M", "u_10m": "U_10M", "v_10m": "V_10M", "ps": "PS", "pmsl": "PMSL"}
 

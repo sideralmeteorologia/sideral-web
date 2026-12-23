@@ -196,7 +196,7 @@ $ADAPTIVE_NML
 /
 &physics
  physics_suite='CONUS',
- mp_physics=8,
+ mp_physics=${WRF_MP_PHYSICS:-8},
  do_radar_ref=1,
  cu_physics=0,
  ra_lw_physics=4,

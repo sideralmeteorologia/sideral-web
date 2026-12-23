@@ -14,7 +14,8 @@ import requests
 # DWD ICON Global v1: uncompressed GRIB2, one field per file.
 BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon"
 UA = "SideralMeteorologia-WRF/2.0"
-PRESSURE_LEVELS_HPA = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100, 50]
+# Todos os níveis de pressão que o DWD publica até o topo do WRF (50 hPa).
+PRESSURE_LEVELS_HPA = [1000, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200, 150, 100, 70, 50]
 PRESSURE_FIELDS = ("T", "U", "V", "RELHUM", "FI")
 SURFACE_FIELDS = ("T_2M", "RELHUM_2M", "U_10M", "V_10M", "PS", "PMSL")
 MAX_ATTEMPTS = 5
