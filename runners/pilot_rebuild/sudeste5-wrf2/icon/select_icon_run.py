@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime as dt
+import threading
 import time
 from pathlib import Path
 
@@ -15,6 +16,25 @@ UA = "Sideral-TARC-run-selector/1.0"
 PRESSURE_LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100, 50]
 PRESSURE_FIELDS = {"t": "T", "u": "U", "v": "V", "relhum": "RELHUM", "fi": "FI"}
 SURFACE_FIELDS = {"t_2m": "T_2M", "relhum_2m": "RELHUM_2M", "u_10m": "U_10M", "v_10m": "V_10M", "ps": "PS", "pmsl": "PMSL"}
+
+
+# Endereços seguidos sem nenhuma resposta (nem 404) até concluir que a máquina está
+# sem conexão com o DWD. Em 22/12/2026 uma ficou assim e gastou 6 h testando rodadas.
+MAX_SEM_RESPOSTA = 24
+_sem_resposta = 0
+_trava = threading.Lock()
+
+
+class SemConexao(SystemExit):
+    pass
+
+
+def _respondeu(sim: bool) -> None:
+    global _sem_resposta
+    with _trava:
+        _sem_resposta = 0 if sim else _sem_resposta + 1
+        if _sem_resposta >= MAX_SEM_RESPOSTA:
+            raise SemConexao(f"DWD sem conexão nesta máquina: {_sem_resposta} endereços seguidos sem resposta")
 
 
 def run_stamp(date: str, cycle: str) -> str:
@@ -38,11 +58,14 @@ def surface_url(date: str, cycle: str, step: int, folder: str, token: str) -> st
 
 def exists(url: str) -> bool:
     for attempt in range(1, 5):
+        if _sem_resposta >= MAX_SEM_RESPOSTA:  # outra conexão já concluiu que não há rede
+            raise SemConexao("DWD sem conexão nesta máquina")
         try:
             with requests.Session() as session:
                 session.headers.update({"User-Agent": UA, "Cache-Control": "no-cache"})
                 with session.get(url, headers={"Range": "bytes=0-0"}, timeout=20, stream=True) as response:
                     status = response.status_code
+                    _respondeu(True)
                     if status in (200, 206):
                         return True
                     if status in (401, 403, 404, 410):
@@ -55,6 +78,7 @@ def exists(url: str) -> bool:
             if attempt < 4:
                 time.sleep(attempt * 2)
                 continue
+            _respondeu(False)
             return False
         except requests.RequestException:
             return False
@@ -64,9 +88,13 @@ def exists(url: str) -> bool:
 def check_urls(urls: list[str], workers: int = 16) -> list[str]:
     missing: list[str] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        for url, ok in zip(urls, pool.map(exists, urls)):
-            if not ok:
-                missing.append(url)
+        try:
+            for url, ok in zip(urls, pool.map(exists, urls)):
+                if not ok:
+                    missing.append(url)
+        except SemConexao:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
     return missing
 
 
