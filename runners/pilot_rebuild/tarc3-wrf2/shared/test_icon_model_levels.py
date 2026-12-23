@@ -33,7 +33,7 @@ def read(blob):
 def fake_load(url, param, grid):
     level = int(url.split("/lv1/")[1].split("/")[0]) if "/lv1/" in url else 120
     z = (120 - level) * 300.0
-    value = {"T": 300 - z / 200, "U": 5, "V": -3, "QV": 0.015 * np.exp(-z / 2500), "P": 99000 * np.exp(-z / 8000),
+    value = {"T": 300 - z / 200, "U": 5, "V": -3, "QV": 0.015 * np.exp(-z / 2500), "P": 99000 * np.exp(-z / 6500),
              "T_2M": 301, "RELHUM_2M": 60, "U_10M": 2, "V_10M": 1, "PS": 100000, "PMSL": 101300}[param]
     return np.full(grid.shape, float(value))
 
