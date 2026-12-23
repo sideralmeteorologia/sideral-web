@@ -3,6 +3,7 @@ on:
   push:
     branches: [icon-entrada-completa]
     paths: [".github/workflows/teste-fisica-completa.yml"]
+# Entrada completa: 75 níveis do ICON.
 permissions:
   contents: read
   packages: read

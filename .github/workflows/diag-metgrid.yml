@@ -56,13 +56,14 @@ jobs:
           ICON_SOURCE_XINC=0.125 ICON_SOURCE_YINC=0.125 ICON_SOURCE_XSIZE=113 ICON_SOURCE_YSIZE=113
           WPS_GEOG30_TARBALL="$RUNNER_TEMP/wps-geog30/geog30.tar.gz"
           FORCE_RUN_DATE=$RODADA_DATA FORCE_RUN_CYCLE=$RODADA_HORA RUN_DATE=$RODADA_DATA RUN_CYCLE=$RODADA_HORA
-          WRF_START_HOUR=0 WRF_END_HOUR=3 WRF_BOUNDARY_END_HOUR=3 WRF_BOUNDARY_ONLY=1
+          WRF_START_HOUR=0 WRF_END_HOUR=3 WRF_BOUNDARY_END_HOUR=3 WRF_BOUNDARY_ONLY=0
           G="$RUNNER_TEMP/wps-geog/geog_low_res_mandatory.tar.gz"
           if [ -s "$G" ]; then WPS_GEOG_TARBALL="$G"; fi
           set +a
           bash $R/icon/run_icon_wrf.sh && echo RES REAL OK || echo RES REAL FALHOU
           sudo chmod -R a+rwX wrf_work
           grep -rhiE "p_top_requested|allowable" wrf_work/run/rsl.* | sed 's/^/RES /' || true
+          python3 .github/scripts/resumo_teste_fisica.py wrf_work/run /tmp/x.npz || true
           python3 - <<'PY'
           import glob, struct, numpy as np
           from netCDF4 import Dataset

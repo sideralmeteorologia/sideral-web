@@ -57,7 +57,7 @@ class ModelLevelsTest(unittest.TestCase):
             self.assertEqual(by[name], {M.SFC, *map(float, M.LEVELS)})
         for name in ("GHT", "PRESSURE"):
             self.assertEqual(by[name], set(map(float, M.LEVELS)))
-        self.assertEqual(len(M.LEVELS), 71)
+        self.assertEqual(len(M.LEVELS), 75)
 
     def test_arquivo_do_wps(self):
         v = np.arange(12.0).reshape(3, 4)
@@ -68,6 +68,10 @@ class ModelLevelsTest(unittest.TestCase):
 
     def test_niveis_trocados_sao_recusados(self):
         with mock.patch.object(M, "LEVELS", list(reversed(M.LEVELS))), self.assertRaises(RuntimeError):
+            self.fields()
+
+    def test_topo_baixo_demais_e_recusado(self):
+        with mock.patch.object(M, "LEVELS", M.LEVELS[:60]), self.assertRaises(RuntimeError):
             self.fields()
 
     def test_umidade_da_superficie(self):

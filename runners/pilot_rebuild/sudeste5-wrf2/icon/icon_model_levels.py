@@ -23,7 +23,8 @@ import requests
 BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon/p"
 UA = "SideralMeteorologia-WRF/3.0"
 HALF_LEVELS = 121                       # HHL tem um nível a mais; o último é o terreno
-LEVELS = list(range(120, 49, -1))       # todos do chão (120) até ~40 hPa; o topo do WRF é 50 hPa
+LEVELS = list(range(120, 45, -1))       # todos do chão (120) até ~35 hPa; o topo do WRF é 50 hPa
+WRF_TOP = 5000.0
 FIELDS = {"T": "TT", "U": "UU", "V": "VV", "QV": "SPECHUMD", "P": "PRESSURE"}
 UNITS = {"TT": "K", "UU": "m s-1", "VV": "m s-1", "SPECHUMD": "kg kg-1", "PRESSURE": "Pa", "GHT": "m",
          "PSFC": "Pa", "PMSL": "Pa", "SOILHGT": "m"}
@@ -142,6 +143,8 @@ def records(run, step, grid, hhl, workers):
     p = np.stack([got["P", k] for k in LEVELS])
     if not (np.diff(p, axis=0) < 0).all() or not (got["PS", 0] > p[0]).all():
         raise RuntimeError("Pressão do ICON não diminui com a altura; níveis trocados?")
+    if p[-1].max() >= WRF_TOP:
+        raise RuntimeError(f"O último nível do ICON ({p[-1].max():.0f} Pa) fica abaixo do topo do WRF ({WRF_TOP:.0f} Pa)")
     t2, ps = got["T_2M", 0], got["PS", 0]
     yield "TT", SFC, t2
     yield "UU", SFC, got["U_10M", 0]

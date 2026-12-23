@@ -13,7 +13,7 @@ import requests
 BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon"
 UA = "Sideral-TARC-run-selector/1.0"
 # Amostra dos níveis do modelo (o download confere todos): perto do chão, meio e topo.
-PROBE_LEVELS = [120, 110, 95, 75, 50]
+PROBE_LEVELS = [120, 110, 95, 75, 46]
 PROBE_FIELDS = ("T", "U", "V", "QV", "P")
 SURFACE_FIELDS = {"t_2m": "T_2M", "relhum_2m": "RELHUM_2M", "u_10m": "U_10M", "v_10m": "V_10M", "ps": "PS", "pmsl": "PMSL"}
 
