@@ -1,0 +1,89 @@
+name: SIDERAL | Teste de solo, bordas de 1 h e ECMWF 9 km (temporário)
+on:
+  push:
+    branches: [entrada-solo-ecmwf]
+    paths: [".github/workflows/teste-entrada-ecmwf.yml"]
+permissions:
+  contents: read
+  packages: read
+env:
+  RODADA_HORA: "06"
+jobs:
+  rodar:
+    name: ${{ matrix.regiao }} · ${{ matrix.entrada }} · ${{ matrix.data }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        regiao: [sul, sudeste]
+        entrada: [atual, solo, solo-hora, ecmwf]
+        data: ["20261224"]
+        include:
+          - {regiao: sul, entrada: ecmwf, data: "20261223"}
+          - {regiao: sudeste, entrada: ecmwf, data: "20261223"}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SIDERAL_WRF_IMAGE: ghcr.io/sideralmeteorologia/wrf-wps@sha256:aca94fdc9ced03d11defe4fdc905bf8856923d192b4653ff40343700d97d2bb3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q -r runners/requirements-wrf.txt
+      - run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for i in 1 2 3; do docker pull -q "$SIDERAL_WRF_IMAGE" && break; sleep 30; done
+          source runners/pilot_rebuild/sudeste4/shared/ensure_eccodes_tools.sh
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wps-geog
+          key: wps-geog-low-res-mandatory-v1
+      - run: python .github/scripts/wps_geog_30s.py "$RUNNER_TEMP/wps-geog30/geog30.tar.gz"
+      - name: Rodar 24 h
+        env:
+          REGIAO: ${{ matrix.regiao }}
+          ENTRADA: ${{ matrix.entrada }}
+          WRF_MP_PHYSICS: 8
+          RODADA_DATA: ${{ matrix.data }}
+        run: |
+          set -euo pipefail
+          R=runners/pilot_rebuild/sudeste4
+          set -a
+          source $R/profile.env
+          WRF_PRODUCT_ID=sudeste4 SOURCE_MODEL=icon MODEL_VARIANT=wrf WRF2_TOMORROW=0
+          WRF_E_WE=221 WRF_E_SN=221 WRF_TIME_STEP=20 WRF_HISTORY_INTERVAL_MINUTES=30 WRF_FORECAST_HOURS=24
+          if [ "$REGIAO" = sul ]; then LA=-30.5; LO=-53.5; else LA=-22; LO=-45.5; fi
+          WRF_REF_LAT=$LA WRF_REF_LON=$LO WRF_STAND_LON=$LO
+          ICON_SOURCE_XFIRST=$(python3 -c "print(round($LO-7))") ICON_SOURCE_YFIRST=$(python3 -c "print(round($LA-7))")
+          ICON_SOURCE_XINC=0.125 ICON_SOURCE_YINC=0.125 ICON_SOURCE_XSIZE=113 ICON_SOURCE_YSIZE=113
+          WPS_GEOG30_TARBALL="$RUNNER_TEMP/wps-geog30/geog30.tar.gz"
+          FORCE_RUN_DATE=$RODADA_DATA FORCE_RUN_CYCLE=$RODADA_HORA RUN_DATE=$RODADA_DATA RUN_CYCLE=$RODADA_HORA
+          WRF_START_HOUR=0 WRF_END_HOUR=24 WRF_BOUNDARY_END_HOUR=24 WRF_BOUNDARY_ONLY=0
+          G="$RUNNER_TEMP/wps-geog/geog_low_res_mandatory.tar.gz"
+          if [ -s "$G" ]; then WPS_GEOG_TARBALL="$G"; fi
+          set +a
+          case "$ENTRADA" in
+            atual) export WRF_SOURCE_SOIL=0 ICON_LBC_HOURS=3;;
+            solo) export ICON_LBC_HOURS=3;;
+            solo-hora) export ICON_LBC_HOURS=1;;
+          esac
+          if [ "$ENTRADA" = ecmwf ]; then
+            export RUN_DATE=$RODADA_DATA RUN_CYCLE=$RODADA_HORA SOURCE_DIR="$RUNNER_TEMP/ecmwf" SOURCE_VTABLE="$PWD/$R/icon/Vtable.ICONp"
+            python3 .github/scripts/ecmwf_wps.py --run "$RODADA_DATA$RODADA_HORA" --end 24 --window "141,141,$ICON_SOURCE_XFIRST,$ICON_SOURCE_YFIRST" --output "$SOURCE_DIR"
+            bash $R/shared/run_wrf_with_source.sh
+          else
+            bash $R/icon/run_icon_wrf.sh
+          fi
+          grep -E "num_metgrid_levels|mp_physics" wrf_work/run/namelist.input | sed 's/^/RES /'
+          grep "^ICON_SOURCE" sudeste4-icon-run.env | sed "s/^/RES /" || true
+          awk '/Timing for main/ {n++; for(i=1;i<=NF;i++) if($i=="elapsed") s+=$(i-1)} END {printf "RES %d passos, %.2f s/passo, %.1f min\n", n, s/n, s/60}' wrf_work/run/rsl.error.0000
+          lscpu | grep "Model name" | sed 's/^/RES /'
+          python3 .github/scripts/resumo_teste_fisica.py wrf_work/run "$RUNNER_TEMP/$REGIAO-$ENTRADA-$RODADA_DATA.npz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: teste-${{ matrix.regiao }}-${{ matrix.entrada }}-${{ matrix.data }}
+          path: ${{ runner.temp }}/*.npz
+          retention-days: 14
+      - if: failure()
+        run: tail -60 wrf_work/run/rsl.error.0000 wrf_work/*.stdout 2>/dev/null || true

@@ -43,6 +43,13 @@ ICON_VALIDATE_END_HOUR="${WRF_ICON_VALIDATE_END_HOUR:-$SOURCE_END_HOUR}"
 ICON_CACHE_DIR="${ICON_CACHE_DIR:-}"
 ICON_CACHE_MANIFEST="${ICON_CACHE_DIR:+$ICON_CACHE_DIR/icon-cache.env}"
 CACHE_HIT=0
+# Intervalo das bordas. Uma rodada em andamento segue com o intervalo do cache dela.
+ICON_LBC_HOURS="${ICON_LBC_HOURS:-3}"
+if [[ "${WRF_BOUNDARY_ONLY:-0}" == "1" && -s "${ICON_CACHE_MANIFEST:-/nonexistent}" ]]; then
+  ICON_LBC_HOURS="$(sed -n 's/^ICON_LBC_HOURS=//p' "$ICON_CACHE_MANIFEST")"
+  ICON_LBC_HOURS="${ICON_LBC_HOURS:-3}"
+fi
+[[ "$ICON_LBC_HOURS" == "1" || "$ICON_LBC_HOURS" == "3" ]] || { echo "ICON_LBC_HOURS deve ser 1 ou 3" >&2; exit 2; }
 # Rodadas iniciadas antes de 23/12/2026 guardaram GRIB em níveis de pressão.
 ICON_EXT="wps.gz"
 if [[ -n "$ICON_CACHE_DIR" ]] && compgen -G "$ICON_CACHE_DIR/icon_f*.grib2" >/dev/null; then ICON_EXT="grib2"; fi
@@ -52,7 +59,7 @@ if [[ "${WRF_BOUNDARY_ONLY:-0}" == "1" && -n "$ICON_CACHE_DIR" && -s "${ICON_CAC
   CACHE_OFFSET_HOURS="$(sed -n 's/^ICON_OFFSET_HOURS=//p' "$ICON_CACHE_MANIFEST")"
   if [[ "$CACHE_SOURCE_DATE" == "$ICON_SOURCE_DATE" && "$CACHE_SOURCE_CYCLE" == "$ICON_SOURCE_CYCLE" && "$CACHE_OFFSET_HOURS" == "${ICON_OFFSET_HOURS:-}" ]]; then
     CACHE_HIT=1
-    for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
+    for H in $(seq "$WRF_START_HOUR" "$ICON_LBC_HOURS" "$SOURCE_END_HOUR"); do
       printf -v FH "%03d" "$H"
       EXPECTED_SHA="$(sed -n "s/^SHA256_F${FH}=//p" "$ICON_CACHE_MANIFEST")"
       CACHED="$ICON_CACHE_DIR/icon_f${FH}.$ICON_EXT"
@@ -199,13 +206,13 @@ fetch_and_regrid_step() {
   local H="$1" FH
   printf -v FH "%03d" "$H"
   python3 "$RUNNER_DIR/icon/icon_model_levels.py" --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --step "$((H+ICON_OFFSET))" \
-    --weights "$REGRID_DIR/icon_weights.nc" --hhl-cache "$REGRID_DIR/hhl.npy" \
+    --weights "$REGRID_DIR/icon_weights.nc" --hhl-cache "$REGRID_DIR/hhl.npy" --land-cache "$REGRID_DIR/land.npy" \
     --grid "$ICON_SOURCE_XSIZE,$ICON_SOURCE_YSIZE,$ICON_SOURCE_XFIRST,$ICON_SOURCE_YFIRST,$ICON_SOURCE_XINC,$ICON_SOURCE_YINC" \
     --output "$REG_DIR/icon_f${FH}.wps.gz"
 }
 
 if [[ "$CACHE_HIT" == "1" ]]; then
-  for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
+  for H in $(seq "$WRF_START_HOUR" "$ICON_LBC_HOURS" "$SOURCE_END_HOUR"); do
     printf -v FH "%03d" "$H"
     cp -f "$ICON_CACHE_DIR/icon_f${FH}.$ICON_EXT" "$REG_DIR/icon_f${FH}.$ICON_EXT"
   done
@@ -226,7 +233,7 @@ EOF
 
   # Nothing reaches WPS until every step of FETCH_END_HOUR is present and valid.
   echo "ICON $WRF_PRODUCT_ID: baixando e regradeando F$WRF_START_HOUR-F$FETCH_END_HOUR antes do WPS"
-  for H in $(seq "$WRF_START_HOUR" 3 "$FETCH_END_HOUR"); do
+  for H in $(seq "$WRF_START_HOUR" "$ICON_LBC_HOURS" "$FETCH_END_HOUR"); do
     fetch_and_regrid_step "$H"
   done
 
@@ -234,8 +241,8 @@ EOF
     rm -rf "$ICON_CACHE_DIR"
     mkdir -p "$ICON_CACHE_DIR"
     {
-      printf 'ICON_SOURCE_DATE=%s\nICON_SOURCE_CYCLE=%s\nICON_OFFSET_HOURS=%s\n' "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET"
-      for H in $(seq "$WRF_START_HOUR" 3 "$FETCH_END_HOUR"); do
+      printf 'ICON_SOURCE_DATE=%s\nICON_SOURCE_CYCLE=%s\nICON_OFFSET_HOURS=%s\nICON_LBC_HOURS=%s\n' "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET" "$ICON_LBC_HOURS"
+      for H in $(seq "$WRF_START_HOUR" "$ICON_LBC_HOURS" "$FETCH_END_HOUR"); do
         printf -v FH "%03d" "$H"
         cp -f "$REG_DIR/icon_f${FH}.wps.gz" "$ICON_CACHE_DIR/icon_f${FH}.wps.gz"
         printf 'SHA256_F%s=%s\n' "$FH" "$(sha256sum "$ICON_CACHE_DIR/icon_f${FH}.wps.gz" | cut -d' ' -f1)"
@@ -257,12 +264,13 @@ fi
 WINDOW_DIR="$REG_DIR/window"
 rm -rf "$WINDOW_DIR"
 mkdir -p "$WINDOW_DIR"
-for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
+for H in $(seq "$WRF_START_HOUR" "$ICON_LBC_HOURS" "$SOURCE_END_HOUR"); do
   printf -v FH "%03d" "$H"
   test -s "$REG_DIR/icon_f${FH}.$ICON_EXT" || { echo "Arquivo regional ICON F$FH ausente para o WPS" >&2; exit 22; }
   ln -f "$REG_DIR/icon_f${FH}.$ICON_EXT" "$WINDOW_DIR/icon_f${FH}.$ICON_EXT"
 done
 
+export ICON_LBC_HOURS
 export SOURCE_MODEL=icon RUN_DATE RUN_CYCLE WRF_START_HOUR WRF_END_HOUR WRF_BOUNDARY_END_HOUR="$SOURCE_END_HOUR"
 export WRF_HISTORY_INTERVAL_MINUTES="${WRF_HISTORY_INTERVAL_MINUTES:-60}"
 export WRF_DX_METERS="${WRF_DX_METERS:-4000}" WRF_DY_METERS="${WRF_DY_METERS:-4000}" WRF_E_WE="${WRF_E_WE:-271}" WRF_E_SN="${WRF_E_SN:-335}" WRF_TIME_STEP="${WRF_TIME_STEP:-24}"

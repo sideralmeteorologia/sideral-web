@@ -77,6 +77,33 @@ class ModelLevelsTest(unittest.TestCase):
     def test_umidade_da_superficie(self):
         self.assertAlmostEqual(float(M.specific_humidity(np.array(303.15), np.array(100.0), np.array(101325.0))), 0.0264, places=3)
 
+    def test_solo_nas_camadas_do_noah(self):
+        w = {k: np.full((2, 2), 0.3) for k in M.SOIL_W}
+        for v in M.noah_water(M.SOIL_W, w).values():
+            np.testing.assert_allclose(v, 0.3)
+        w["0.09"] = np.full((2, 2), 0.1)
+        np.testing.assert_allclose(M.noah_water(M.SOIL_W, w)["SM000010"], 0.28)
+        z = [float(k) for k in M.SOIL_T]
+        for (name, v), c in zip(M.noah_temperature(z, [np.full((2, 2), 300 - d) for d in z]).items(), (0.05, 0.25, 0.7, 1.5)):
+            np.testing.assert_allclose(v, 300 - c, err_msg=name)
+
+    def test_solo_nao_mistura_mar(self):
+        g = M.Regrid.__new__(M.Regrid)
+        g.shape, g.source_size = (1, 3), 4
+        g.cells, g.index = np.arange(4), np.array([0, 1, 2, 3])
+        g.dst, g.w = np.array([0, 0, 1, 2]), np.array([0.6, 0.4, 1.0, 1.0])
+        field = {"FR_LAND": [1, 0, 0, 1], "W_SO": [3, 0, 0, 3], "T_SO": [310, 295, 295, 310], "T_G": [320, 295, 295, 320], "W_SNOW": [0] * 4, "FR_ICE": [0] * 4}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(M, "fetch", lambda u: u), \
+                mock.patch.object(M, "decode", lambda u: np.array(field[u[len(M.BASE) + 1:].split("/")[0]], float)):
+            got = {n: v for n, _, v in M.soil(RUN, 3, g, Path(tmp) / "l.npy", 2)}
+        np.testing.assert_allclose(got["LANDSEA"], [[1, 0, 1]])
+        np.testing.assert_allclose(got["SKINTEMP"], [[320, 295, 320]])
+        np.testing.assert_allclose(got["ST000010"][0, [0, 2]], 310)
+        self.assertGreater(got["SM000010"][0, 0], 0)
+        self.assertAlmostEqual(got["SM000010"][0, 0], got["SM000010"][0, 2])
+        self.assertEqual(got["SM000010"][0, 1], 0)
+        self.assertEqual(set(got), {"LANDSEA", "SKINTEMP", "SNOW", "SEAICE", *(p + k for p in ("ST", "SM") for k in M.NOAH)})
+
     def test_regrade_faz_media_ponderada(self):
         from netCDF4 import Dataset
         with tempfile.TemporaryDirectory() as tmp:

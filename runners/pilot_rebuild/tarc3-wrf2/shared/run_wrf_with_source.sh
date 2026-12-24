@@ -51,8 +51,16 @@ if grep -q '[.]wps[.]gz$' "$DIAG/source-files.txt"; then
   ICON_READY=1
   sed -i '/ SOILHGT /d' "$WORK/Vtable.soil"
 fi
+# Solo do mesmo modelo da atmosfera, quando o arquivo traz; senão, o do GFS.
+SOURCE_SOIL=0
+if [[ "$ICON_READY" == "1" && "${WRF_SOURCE_SOIL:-1}" == "1" ]]; then
+  SOURCE_SOIL="$(python3 -c 'import gzip, sys; print(int(all(b"ST000010" in gzip.open(f).read(1 << 25) for f in sys.argv[1:])))' "$SOURCE_DIR"/*.wps.gz)"
+fi
+FG_NAME="'SRC','SOIL'"
+if [[ "$SOURCE_SOIL" == "1" ]]; then FG_NAME="'SRC'"; fi
+echo "$WRF_PRODUCT_ID: solo da mesma fonte da atmosfera=$SOURCE_SOIL; bordas a cada ${ICON_LBC_HOURS:-3} h"
 
-python3 "$RUNNER_DIR/shared/fetch_gfs_land_support.py" --date "$RUN_DATE" --cycle "$RUN_CYCLE" --start-hour "$WRF_START_HOUR" --max-hour "$BOUNDARY_END_HOUR" --output-dir "$WORK/soil"
+[[ "$SOURCE_SOIL" == "1" ]] || python3 "$RUNNER_DIR/shared/fetch_gfs_land_support.py" --date "$RUN_DATE" --cycle "$RUN_CYCLE" --start-hour "$WRF_START_HOUR" --max-hour "$BOUNDARY_END_HOUR" --output-dir "$WORK/soil"
 
 START_ISO="$(date -u -d "$RUN_DATE $RUN_CYCLE:00 UTC +$WRF_START_HOUR hours" +%Y-%m-%d_%H:%M:%S)"
 END_ISO="$(date -u -d "$RUN_DATE $RUN_CYCLE:00 UTC +$WRF_END_HOUR hours" +%Y-%m-%d_%H:%M:%S)"
@@ -124,7 +132,7 @@ cat > "$WORK/namelist.wps" <<EOF
  max_dom=1,
  start_date='$START_ISO',
  end_date='$BOUNDARY_END_ISO',
- interval_seconds=10800,
+ interval_seconds=$(( 3600 * ${ICON_LBC_HOURS:-3} )),
  io_form_geogrid=2,
 /
 &geogrid
@@ -151,7 +159,7 @@ cat > "$WORK/namelist.wps" <<EOF
  prefix='SRC',
 /
 &metgrid
- fg_name='SRC','SOIL',
+ fg_name=$FG_NAME,
  io_form_metgrid=2,
  opt_metgrid_tbl_path='/comsoftware/wrf/WPS/metgrid/',
 /
@@ -171,7 +179,7 @@ cat > "$WORK/namelist.input" <<EOF
  end_month=$END_M,
  end_day=$END_D,
  end_hour=$END_H,
- interval_seconds=10800,
+ interval_seconds=$(( 3600 * ${ICON_LBC_HOURS:-3} )),
  input_from_file=.true.,
  history_interval=$WRF_HISTORY_INTERVAL_MINUTES,
  nwp_diagnostics=1,
@@ -270,7 +278,7 @@ chmod -R a+rwX "$WORK"
 RUNTIME_HELPER="$RUNNER_DIR/shared/ensure_wrf_runtime.sh"
 test -s "$RUNTIME_HELPER" || { echo "Runtime helper ausente: $RUNTIME_HELPER" >&2; exit 12; }
 
-docker run --rm --entrypoint /bin/bash -e LOCAL_USER_ID="$HOST_UID" -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 -e WRF_BOUNDARY_ONLY="${WRF_BOUNDARY_ONLY:-0}" -e WRF_PRODUCT_ID="$WRF_PRODUCT_ID" -e ICON_READY="$ICON_READY" -v "$WORK:/work" -v "$RUNTIME_HELPER:/ensure_runtime.sh:ro" "$IMAGE" -lc '
+docker run --rm --entrypoint /bin/bash -e LOCAL_USER_ID="$HOST_UID" -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 -e WRF_BOUNDARY_ONLY="${WRF_BOUNDARY_ONLY:-0}" -e WRF_PRODUCT_ID="$WRF_PRODUCT_ID" -e ICON_READY="$ICON_READY" -e SOURCE_SOIL="$SOURCE_SOIL" -v "$WORK:/work" -v "$RUNTIME_HELPER:/ensure_runtime.sh:ro" "$IMAGE" -lc '
 set -euo pipefail
 cd /work
 echo "$WRF_PRODUCT_ID: WRF_BOUNDARY_ONLY=${WRF_BOUNDARY_ONLY:-0}"
@@ -297,6 +305,7 @@ echo "=== ATMOSFERA (ICON) ==="
 test "$ICON_READY" = 1 || /comsoftware/wrf/WPS/ungrib.exe 2>&1 | tee ungrib-source.stdout || { cat ungrib-source.stdout; cat ungrib.log 2>/dev/null || true; exit 43; }
 ls -lh SRC:* || { cat ungrib-source.stdout 2>/dev/null || true; cat ungrib.log 2>/dev/null || true; exit 43; }
 
+if [ "$SOURCE_SOIL" != 1 ]; then
 sed -i -E "s/^[[:space:]]*prefix[[:space:]]*=.*/ prefix = \"SOIL\",/" namelist.wps
 IDX=0
 rm -f GRIBFILE.* Vtable
@@ -310,6 +319,7 @@ ln -sf /work/Vtable.soil Vtable
 echo "=== UNGRIB SOLO GFS ==="
 /comsoftware/wrf/WPS/ungrib.exe 2>&1 | tee ungrib-soil.stdout || { cat ungrib-soil.stdout; cat ungrib.log 2>/dev/null || true; exit 45; }
 ls -lh SOIL:* || { cat ungrib-soil.stdout; cat ungrib.log 2>/dev/null || true; exit 45; }
+fi
 
 echo "=== METGRID ==="
 /comsoftware/wrf/WPS/metgrid.exe 2>&1 | tee metgrid.stdout || { cat metgrid.stdout; cat metgrid.log 2>/dev/null || true; exit 46; }

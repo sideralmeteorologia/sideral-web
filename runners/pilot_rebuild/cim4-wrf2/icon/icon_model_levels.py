@@ -11,6 +11,7 @@ import argparse
 import concurrent.futures
 import datetime as dt
 import gzip
+import itertools
 import os
 import random
 import struct
@@ -27,11 +28,17 @@ LEVELS = list(range(120, 45, -1))       # todos do chão (120) até ~35 hPa; o t
 WRF_TOP = 5000.0
 FIELDS = {"T": "TT", "U": "UU", "V": "VV", "QV": "SPECHUMD", "P": "PRESSURE"}
 UNITS = {"TT": "K", "UU": "m s-1", "VV": "m s-1", "SPECHUMD": "kg kg-1", "PRESSURE": "Pa", "GHT": "m",
-         "PSFC": "Pa", "PMSL": "Pa", "SOILHGT": "m"}
+         "PSFC": "Pa", "PMSL": "Pa", "SOILHGT": "m", "SKINTEMP": "K", "LANDSEA": "proprtn", "SNOW": "kg m-2", "SEAICE": "proprtn"}
+# Solo: camadas do Noah (cm) e do ICON (m). A água do ICON vem em kg/m2 por camada.
+NOAH = {"000010": (0.0, 0.10), "010040": (0.10, 0.40), "040100": (0.40, 1.00), "100200": (1.00, 2.00)}
+SOIL_T = ("0.02", "0.06", "0.18", "0.54", "1.62", "4.86")
+SOIL_W = {"0.0": (0.0, 0.01), "0.01": (0.01, 0.03), "0.03": (0.03, 0.09), "0.09": (0.09, 0.27), "0.27": (0.27, 0.81), "0.81": (0.81, 2.43)}
+UNITS.update({f"ST{k}": "K" for k in NOAH} | {f"SM{k}": "fraction" for k in NOAH})
 SURFACE = ("T_2M", "RELHUM_2M", "U_10M", "V_10M", "PS", "PMSL")
 SFC, MSL = 200100.0, 201300.0
 ATTEMPTS = 6
 VALID = {"T": (150, 340), "U": (-200, 200), "V": (-200, 200), "QV": (-1e-4, 0.05), "P": (500, 112000), "HHL": (-600, 90000),
+         "T_SO": (180, 345), "W_SO": (0, 1700), "T_G": (180, 350), "FR_LAND": (0, 1), "W_SNOW": (0, 20000), "FR_ICE": (0, 1),
          "T_2M": (180, 340), "RELHUM_2M": (0, 130), "U_10M": (-120, 120), "V_10M": (-120, 120), "PS": (40000, 112000), "PMSL": (85000, 112000)}
 
 
@@ -45,6 +52,10 @@ def level_url(run: dt.datetime, step: int, param: str, level: int) -> str:
 
 def surface_url(run: dt.datetime, step: int, param: str) -> str:
     return f"{BASE}/{param}/r/{stamp(run)}/s/PT{step:03d}H00M.grib2"
+
+
+def soil_url(run: dt.datetime, step: int, param: str, level: str) -> str:
+    return f"{BASE}/{param}/lvt1/106/lv1/{level}/r/{stamp(run)}/s/PT{step:03d}H00M.grib2"
 
 
 def fetch(url: str) -> bytes:
@@ -83,11 +94,22 @@ class Regrid:
             raise SystemExit("Pesos do ICON não cobrem a janela inteira")
         self.w = w / total[dst]
 
-    def __call__(self, values: np.ndarray) -> np.ndarray:
+    def _sum(self, v: np.ndarray) -> np.ndarray:
+        return np.bincount(self.dst, v * self.w, minlength=self.shape[0] * self.shape[1]).reshape(self.shape)
+
+    def pick(self, values: np.ndarray) -> np.ndarray:
         if values.size != self.source_size:
             raise RuntimeError(f"Malha do ICON mudou: {values.size} pontos, esperado {self.source_size}")
-        v = values[self.cells][self.index]
-        return np.bincount(self.dst, v * self.w, minlength=self.shape[0] * self.shape[1]).reshape(self.shape)
+        return values[self.cells][self.index]
+
+    def __call__(self, values: np.ndarray, only: np.ndarray | None = None) -> np.ndarray:
+        """Média pela área; com `only`, só das células marcadas (terra ou água). Sem nenhuma, NaN."""
+        v = self.pick(values)
+        if only is None:
+            return self._sum(v)
+        share = self._sum(only.astype("f8"))
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return np.where(share > 1e-6, self._sum(np.where(only, v, 0.0)) / share, np.nan)
 
 
 def decode(data: bytes) -> np.ndarray:
@@ -120,6 +142,70 @@ def heights(run: dt.datetime, grid: Regrid, cache: Path, workers: int) -> np.nda
             out[k - 1] = v
     np.save(cache, out)
     return out
+
+
+def noah_water(layers: dict, values: dict) -> dict:
+    """Água do solo (m3/m3) nas camadas do Noah: média ponderada pela espessura em comum."""
+    out = {}
+    for name, (a, b) in NOAH.items():
+        parts = [(min(b, hi) - max(a, lo), values[k]) for k, (lo, hi) in layers.items() if min(b, hi) > max(a, lo)]
+        out[f"SM{name}"] = sum(d * v for d, v in parts) / sum(d for d, _ in parts)
+    return out
+
+
+def noah_temperature(depths, values) -> dict:
+    """Temperatura no meio de cada camada do Noah, interpolada na profundidade."""
+    z, v = np.asarray(depths, float), np.stack(values)
+    out = {}
+    for name, (a, b) in NOAH.items():
+        c = (a + b) / 2
+        i = int(np.clip(np.searchsorted(z, c) - 1, 0, len(z) - 2))
+        f = (c - z[i]) / (z[i + 1] - z[i])
+        out[f"ST{name}"] = v[i] * (1 - f) + v[i + 1] * f
+    return out
+
+
+def soil(run, step, grid, land_cache: Path, workers: int):
+    """Solo, máscara de terra e temperatura da pele do próprio ICON, sem misturar terra com mar."""
+    if land_cache.is_file():
+        land = np.load(land_cache)
+    else:
+        land = grid.pick(decode(fetch(surface_url(run, 0, "FR_LAND"))))
+        np.save(land_cache, land)
+    is_land = land >= 0.5
+    mask = (grid._sum(land) >= 0.5).astype("f8")
+    jobs = {("T_SO", k): soil_url(run, step, "T_SO", k) for k in SOIL_T}
+    jobs.update({("W_SO", k): soil_url(run, step, "W_SO", k) for k in SOIL_W})
+    jobs.update({(p, ""): surface_url(run, step, p) for p in ("T_G", "W_SNOW", "FR_ICE")})
+
+    def one(item):
+        (param, _), url = item
+        raw = decode(fetch(url))
+        lo, hi = VALID[param]
+        v = grid.pick(raw)
+        if not np.isfinite(v).all() or v.min() < lo or v.max() > hi:
+            raise RuntimeError(f"{param} fora da faixa ({v.min()} a {v.max()}): {url}")
+        return raw
+
+    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+        got = dict(zip(jobs, pool.map(one, jobs.items())))
+
+    def on_land(v, sea):
+        g = grid(v, is_land)
+        return np.where((mask > 0) & np.isfinite(g), g, sea)
+
+    skin_sea = grid(got["T_G", ""], ~is_land)
+    skin_all = grid(got["T_G", ""])
+    yield "LANDSEA", SFC, mask
+    yield "SKINTEMP", SFC, on_land(got["T_G", ""], np.where(np.isfinite(skin_sea), skin_sea, skin_all))
+    yield "SNOW", SFC, on_land(got["W_SNOW", ""], 0.0)
+    yield "SEAICE", SFC, np.where(mask > 0, 0.0, grid(got["FR_ICE", ""]))
+    water = {k: on_land(got["W_SO", k] / (1000 * (hi - lo)), 0.0) for k, (lo, hi) in SOIL_W.items()}
+    for name, v in noah_water(SOIL_W, water).items():
+        yield name, SFC, v
+    warm = [on_land(got["T_SO", k], skin_all) for k in SOIL_T]
+    for name, v in noah_temperature([float(k) for k in SOIL_T], warm).items():
+        yield name, SFC, v
 
 
 def specific_humidity(t: np.ndarray, rh: np.ndarray, p: np.ndarray) -> np.ndarray:
@@ -184,6 +270,7 @@ def main() -> None:
     a.add_argument("--weights", required=True, type=Path)
     a.add_argument("--grid", required=True, help="nx,ny,lon0,lat0,dlon,dlat")
     a.add_argument("--hhl-cache", required=True, type=Path)
+    a.add_argument("--land-cache", required=True, type=Path)
     a.add_argument("--output", required=True, type=Path)
     a.add_argument("--workers", type=int, default=12)
     o = a.parse_args()
@@ -194,7 +281,8 @@ def main() -> None:
     valid, t0, n = run + dt.timedelta(hours=o.step), time.time(), 0
     part = o.output.with_name(o.output.name + ".part")
     with gzip.open(part, "wb", compresslevel=2) as f:
-        for name, level, values in records(run, o.step, grid, hhl, o.workers):
+        # O solo vai primeiro: run_wrf_with_source.sh olha o começo do arquivo para saber se ele existe.
+        for name, level, values in itertools.chain(soil(run, o.step, grid, o.land_cache, o.workers), records(run, o.step, grid, hhl, o.workers)):
             f.write(wps_field(name, level, values, valid, o.step, lon0, lat0, dlon, dlat))
             n += 1
     os.replace(part, o.output)
