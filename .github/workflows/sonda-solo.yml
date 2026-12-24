@@ -1,0 +1,62 @@
+name: SIDERAL | Solo do ICON e ECMWF 9 km (temporário)
+on:
+  push:
+    branches: [entrada-solo-ecmwf]
+    paths: [".github/workflows/sonda-solo.yml"]
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q eccodes==2.50.1 numpy==1.26.4 requests
+      - run: |
+          python - <<'PY'
+          import re, json, requests, collections, numpy as np, eccodes as ec
+          B = "https://opendata.dwd.de/weather/nwp/v1/m/icon/p/"
+          def ls(p, b=B):
+              r = requests.get(b + p, timeout=60)
+              return [x for x in re.findall(r'href="([^"?]+)"', r.text) if not x.startswith(("..", "/", "http"))] if r.ok else [f"HTTP {r.status_code}"]
+          print("RES params", " ".join(x.strip("/") for x in ls("")))
+          run = "2026-12-24T06%3A00"
+          def val(u, rng=None):
+              r = requests.get(u, headers={"Range": rng} if rng else {}, timeout=90); r.raise_for_status(); h = ec.codes_new_from_message(r.content); v = ec.codes_get_values(h)
+              bm = ec.codes_get(h, "bitmapPresent"); m = ec.codes_get(h, "missingValue"); ok = v != m
+              return (v.size, "bitmap", bm, "faltando", int((~ok).sum()), "min", float(v[ok].min()), "max", float(v[ok].max()), ec.codes_get(h, "units"), ec.codes_get(h, "typeOfLevel"), ec.codes_get(h, "topLevel"), ec.codes_get(h, "bottomLevel"), ec.codes_get(h, "scaledValueOfFirstFixedSurface", str), ec.codes_get(h, "scaleFactorOfFirstFixedSurface", str), ec.codes_get(h, "scaledValueOfSecondFixedSurface", str))
+          def desce(p, n=0):
+              x = ls(p)
+              if n > 7 or not x: return
+              if any(q.startswith("r/") for q in x) or x[0].startswith("20"):
+                  q = p if x[0].startswith("20") else p + "r/"
+                  rs = ls(q); s = ls(q + rs[-1] + "s/"); print("RES  ", p, "rodadas", len(rs), rs[-1], "passos", len(s), s[:2])
+                  try: print("RES     ", val(B + q + rs[-1] + "s/" + s[0]))
+                  except Exception as e: print("RES     ", type(e).__name__, str(e)[:100])
+                  return
+              print("RES  ", p, x[:14])
+              for y in (x if len(x) < 12 else x[:3]):
+                  if y.endswith("/"): desce(p + y, n + 1)
+          for p in ("T_SO", "W_SO", "SMI", "T_G", "FR_LAND", "FR_ICE", "W_SNOW", "H_SNOW", "SOILTYP", "HSURF"): desce(p + "/")
+          E = "https://data.ecmwf.int/forecasts/"
+          for d in ("20261224", "20261223"):
+              for c in ("06z", "12z", "00z"):
+                  for t in ("oper", "scda"):
+                      x = requests.get(f"{E}{d}/{c}/ifs/0p10/{t}/", timeout=60)
+                      f = re.findall(r'href="[^"]*?/([^/"]+\.(?:grib2|index))"', x.text); print("RES EC", d, c, t, x.status_code, len(f), f[:4], f[-2:])
+          for d, c in (("20261223", "06z"), ("20261224", "00z")):
+              for t in ("oper", "scda"):
+                  for k in ("pl", "sfc"):
+                      for u in (f"{E}{d}/{c}/ifs/0p10/{t}/{d}{c[:2]}0000-3h-{t}-fc-{k}.index", f"{E}{d}/{c}/ifs/0p10/{t}/{d}{c[:2]}0000-3h-{t}-{k}.index", f"{E}{d}/{c}/ifs/0p10/{t}/{d}{c[:2]}0000-3h-{t}-fc.index"):
+                          r = requests.get(u, timeout=60)
+                          if not r.ok: continue
+                          L = [json.loads(q) for q in r.text.splitlines()]; print("RES IDX", u.split("/")[-1], len(L), "MB", sum(q["_length"] for q in L) // 1e6)
+                          g = collections.defaultdict(list)
+                          for q in L: g[q["param"], q["levtype"]].append(q.get("levelist"))
+                          print("RES   ", dict(g))
+                          for p in ("t", "2t", "sot", "vsw", "lsm", "skt", "z", "sp"):
+                              q = next((q for q in L if q["param"] == p), None)
+                              if q: print("RES   ", p, q.get("levelist"), val(u.replace(".index", ".grib2"), f"bytes={q['_offset']}-{q['_offset']+q['_length']-1}"))
+                          break
+          PY
