@@ -1,0 +1,92 @@
+{
+  "schema": "sideral-model-release-v1",
+  "publisherVersion": 2,
+  "productId": "sondagens-dwd-aicon",
+  "releaseTag": "sideral-data-sondagens-dwd-aicon-latest",
+  "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/tag/sideral-data-sondagens-dwd-aicon-latest",
+  "releaseApiUrl": "https://api.github.com/repos/sideralmeteorologia/sideral-web/releases/tags/sideral-data-sondagens-dwd-aicon-latest",
+  "rawBranch": "sideral-data-sondagens-dwd-aicon-latest",
+  "rawManifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-dwd-aicon-latest/manifest.json",
+  "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-dwd-aicon-latest/manifest.json",
+  "rawBaseUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-dwd-aicon-latest",
+  "storage": "raw.githubusercontent.com",
+  "releaseShards": [
+    {
+      "index": 1,
+      "tag": "sideral-data-sondagens-dwd-aicon-latest",
+      "url": "https://github.com/sideralmeteorologia/sideral-web/releases/tag/sideral-data-sondagens-dwd-aicon-latest",
+      "assetCount": 2
+    }
+  ],
+  "rawShards": [
+    {
+      "index": 1,
+      "branch": "sideral-data-sondagens-dwd-aicon-latest",
+      "manifestUrl": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-dwd-aicon-latest/manifest.json",
+      "assetCount": 2,
+      "bytes": 45388454
+    }
+  ],
+  "workflow": {
+    "name": "SIDERAL | Sondagens DWD AICON",
+    "path": ".github/workflows/sondagens-dwd-aicon.yml",
+    "runId": "52008308674",
+    "runUrl": "https://github.com/sideralmeteorologia/sideral-web/actions/runs/52008308674",
+    "branch": "main",
+    "commit": "ca0666b1bf6f3c3c9cb39e56b72e8d3d74fd0486",
+    "completedAt": "2026-12-26T21:04:57Z"
+  },
+  "publishedAt": "2026-12-26T21:04:57.160800+00:00",
+  "fileCount": 2,
+  "assetCount": 2,
+  "files": [
+    {
+      "path": "metadata.json",
+      "size": 568,
+      "sha256": "d115f856edcc226735df8b2a61ba3f6b9cc0bdec51a7a96bab1f1b81614c01b5",
+      "contentType": "application/json",
+      "parts": [
+        {
+          "name": "metadata-12e598daec.json",
+          "size": 568,
+          "sha256": "d115f856edcc226735df8b2a61ba3f6b9cc0bdec51a7a96bab1f1b81614c01b5",
+          "contentType": "application/json",
+          "part": 1,
+          "releaseTag": "sideral-data-sondagens-dwd-aicon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-sondagens-dwd-aicon-latest/metadata-12e598daec.json",
+          "rawBranch": "sideral-data-sondagens-dwd-aicon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-dwd-aicon-latest/assets/metadata-12e598daec.json"
+        }
+      ],
+      "asset": "metadata-12e598daec.json"
+    },
+    {
+      "path": "soundings.bin",
+      "size": 45387886,
+      "sha256": "bd07eeafbd01b73369835e59998abf79eb10f4b06a723dc8288be5705fb23e86",
+      "contentType": "application/octet-stream",
+      "parts": [
+        {
+          "name": "soundings-5e65b0a40f.bin",
+          "size": 45387886,
+          "sha256": "bd07eeafbd01b73369835e59998abf79eb10f4b06a723dc8288be5705fb23e86",
+          "contentType": "application/octet-stream",
+          "part": 1,
+          "releaseTag": "sideral-data-sondagens-dwd-aicon-latest",
+          "releaseUrl": "https://github.com/sideralmeteorologia/sideral-web/releases/download/sideral-data-sondagens-dwd-aicon-latest/soundings-5e65b0a40f.bin",
+          "rawBranch": "sideral-data-sondagens-dwd-aicon-latest",
+          "url": "https://raw.githubusercontent.com/sideralmeteorologia/sideral-web/sideral-data-sondagens-dwd-aicon-latest/assets/soundings-5e65b0a40f.bin"
+        }
+      ],
+      "asset": "soundings-5e65b0a40f.bin"
+    }
+  ],
+  "notes": [
+    "Cada arquivo final é listado individualmente com SHA-256, tamanho, MIME type e partes.",
+    "Arquivos .json.gz são publicados só comprimidos; descompacte no navegador com DecompressionStream('gzip').",
+    "Arquivos grandes são divididos em partes de até 45 MiB, descritas em parts.",
+    "Os ativos são distribuídos em várias Releases quando necessário; consulte releaseShards.",
+    "O espelho raw usa branches limitadas por volume; parts[].url aponta para a branch que contém cada parte.",
+    "O publicador preserva os outros arquivos de dados sem modificar o conteúdo meteorológico."
+  ]
+}
