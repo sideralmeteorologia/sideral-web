@@ -18,6 +18,7 @@ O executor real é próprio de cada diretório. `.github/workflows/wrf-pilot-seg
 |---|---:|---:|---|
 | CBR | 4 km | F000–F042 | `cbr4`, `cbr4-wrf2` |
 | TARC | 3 km | F000–F048 | `tarc3`, `tarc3-wrf2` |
+| TSA (NSSL 2-moment) | 3 km | F000–F042 | `tsa3`, `tsa3-wrf2` |
 | Sudeste | 4 km | F000–F048 | `sudeste4`, `sudeste4-wrf2` |
 | Sudeste | 5 km | F000–F048 | `sudeste5`, `sudeste5-wrf2` |
 | METBR | 4 km | F000–F042 | `metbr4`, `metbr4-wrf2` |
