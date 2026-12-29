@@ -36,7 +36,7 @@ if mp != "18":
     s = re.sub(r"(?m)^\s*nssl_\w+\s*=.*\n", "", s)
 open(dst, "w", encoding="utf-8").write(s)
 PY
-  bash "$HERE/resource_watch.sh" "$B.recursos" 5 & WATCH=$!
+  bash "$HERE/resource_watch.sh" "$B.recursos" 5 >/dev/null & WATCH=$!
   docker run --rm --entrypoint /bin/bash -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 \
     -v "$WORK:/src:ro" -v "$B:/bench" -v "$RUNTIME_HELPER:/ensure_runtime.sh:ro" "$IMG" -lc '
 set -u

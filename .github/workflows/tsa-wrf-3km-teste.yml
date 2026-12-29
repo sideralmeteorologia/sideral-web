@@ -15,10 +15,6 @@ permissions:
   actions: read
   packages: read
 
-concurrency:
-  group: tsa-wrf-3km-teste-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   custo:
     name: Thompson x NSSL na mesma máquina

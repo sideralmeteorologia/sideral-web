@@ -33,9 +33,10 @@ export WRF_FORECAST_HOURS WRF_APPROX_LON_MIN WRF_APPROX_LON_MAX WRF_APPROX_LAT_M
 export WRF_SCHEDULED_CYCLE
 export WRF_MP_PHYSICS WRF_MOIST_ADV_OPT WRF_SCALAR_ADV_OPT WRF_HAILCAST WRF_SOUNDING_TARGET_KM
 
+bash "$RUNNER_DIR/shared/ensure_swap.sh"
 # Memória e disco do segmento inteiro no fim do log: a grade do TSA fica perto do limite da máquina.
 WATCH_FILE="${RUNNER_TEMP:-/tmp}/$PRODUCT_ID-recursos.txt"
-bash "$RUNNER_DIR/shared/resource_watch.sh" "$WATCH_FILE" &
+bash "$RUNNER_DIR/shared/resource_watch.sh" "$WATCH_FILE" 5 &
 WATCH_PID=$!
 finish_watch() {
   kill "$WATCH_PID" 2>/dev/null || true

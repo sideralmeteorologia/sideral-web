@@ -11,7 +11,7 @@ REQUIRED=[
  "shared/ensure_wrf_runtime.sh","shared/fetch_gfs_land_support.py","shared/Vtable.GFS_SOIL",
  "shared/wrf_vertical_profile.py","shared/extract_wrf_severe_core.py","shared/severe_diagnostics_catalog.json",
  "shared/test_wrf_vertical_profile.py","shared/test_artifact_bundle.py","shared/test_wrf_postprocess.py","shared/test_merge_products.py",
- "shared/cells3d.py","shared/test_cells3d.py","shared/severe_parcel.py","shared/test_severe_parcel.py","shared/check_products.py","shared/resource_watch.sh","shared/bench_microphysics.sh",
+ "shared/cells3d.py","shared/test_cells3d.py","shared/severe_parcel.py","shared/test_severe_parcel.py","shared/check_products.py","shared/resource_watch.sh","shared/ensure_swap.sh","shared/bench_microphysics.sh",
  "catalogs/wrf.json","catalogs/wrf2.json"
 ]
 def read_env():
