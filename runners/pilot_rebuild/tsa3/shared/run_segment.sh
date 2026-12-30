@@ -33,6 +33,11 @@ export WRF_FORECAST_HOURS WRF_APPROX_LON_MIN WRF_APPROX_LON_MAX WRF_APPROX_LAT_M
 export WRF_SCHEDULED_CYCLE
 export WRF_MP_PHYSICS WRF_MOIST_ADV_OPT WRF_SCALAR_ADV_OPT WRF_HAILCAST WRF_SOUNDING_TARGET_KM
 export WRF_SEVERE_EDGE_POINTS WRF_UH_SIGNED
+# Só inverte o sinal da helicidade se a imagem guardar o valor com sinal; senão os números mentiriam.
+if [[ "${WRF_UH_SIGNED:-0}" == "1" ]] && [[ "$(docker run --rm --entrypoint printenv "${SIDERAL_WRF_IMAGE:-none}" WRF_UH_SIGNED 2>/dev/null)" != "1" ]]; then
+  echo "::warning::Imagem WRF sem UH_SIGNED=1: updraftHelicityMax fica como o WRF entrega (só valores positivos)."
+  export WRF_UH_SIGNED=0
+fi
 
 bash "$RUNNER_DIR/shared/ensure_swap.sh"
 # Memória e disco do segmento inteiro no fim do log: a grade do TSA fica perto do limite da máquina.

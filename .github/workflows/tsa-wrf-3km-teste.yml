@@ -1,12 +1,12 @@
 name: SIDERAL | Teste do TSA WRF 3 km
 
-# Mede o TSA antes de ele ir para o ar: custo de cada microfísica na mesma máquina e um
-# segmento real F000-F003 com a NSSL. Não publica nada no site nem em Release.
+# Segmento real F000-F003 do TSA e conferência dos produtos. Não publica nada no site nem em Release.
 on:
   push:
     branches: [tsa-wrf-3km, claude/nifty-hamilton-5dywz8]
     paths:
       - '.github/workflows/tsa-wrf-3km-teste.yml'
+      - '.github/scripts/tsa_mapas_teste.py'
       - 'runners/pilot_rebuild/tsa3/**'
   workflow_dispatch:
 
@@ -16,110 +16,6 @@ permissions:
   packages: read
 
 jobs:
-  custo:
-    name: Thompson x NSSL na mesma máquina
-    runs-on: ubuntu-22.04
-    timeout-minutes: 350
-    env:
-      GH_TOKEN: ${{ github.token }}
-      SOURCE_MODEL: icon
-      MODEL_VARIANT: wrf
-      WRF2_TOMORROW: '0'
-      WRF_PRODUCT_ID: tsa3
-      WRF_BENCH_ONLY: '1'
-      WRF_BENCH_MINUTES: '20'
-      CHECKPOINT_TAG: tsa3-teste
-      SIDERAL_WRF_IMAGE: ghcr.io/sideralmeteorologia/wrf-wps@sha256:aca94fdc9ced03d11defe4fdc905bf8856923d192b4653ff40343700d97d2bb3
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Install scientific dependencies
-        run: python -m pip install --disable-pip-version-check -r runners/requirements-wrf.txt
-
-      - name: Pull pinned WRF image
-        run: |
-          # Registro fora do ar derrubava o segmento na hora (Docker Hub, 16/12): tenta 5 vezes.
-          for attempt in 1 2 3 4 5; do
-            if echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin \
-               && docker pull "$SIDERAL_WRF_IMAGE"; then
-              exit 0
-            fi
-            echo "::warning::Pull da imagem WRF falhou (tentativa $attempt/5); nova tentativa em $((attempt * 30)) s"
-            sleep $((attempt * 30))
-          done
-          echo "::error::Não foi possível baixar $SIDERAL_WRF_IMAGE"
-          exit 1
-
-      - name: Ensure ecCodes
-        shell: bash
-        run: |
-          set -euo pipefail
-          source "runners/pilot_rebuild/$WRF_PRODUCT_ID/shared/ensure_eccodes_tools.sh"
-          for tool in grib_set grib_copy grib_count; do command -v "$tool" >/dev/null; done
-
-      # Every segment of every WRF used to download the same static WPS
-      # geography from UCAR; when that server was unreachable the segment
-      # died (07/12 and 09/12). Keep one copy in the Actions cache instead.
-      - name: Restore WPS static geography cache
-        id: geog_cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/wps-geog
-          key: wps-geog-low-res-mandatory-v1
-
-      - name: Download WPS static geography on cache miss
-        if: steps.geog_cache.outputs.cache-hit != 'true'
-        id: geog_download
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/wps-geog"
-          curl -fL --retry 6 --retry-all-errors --retry-delay 15 --connect-timeout 30 --max-time 1200 \
-            -o "$RUNNER_TEMP/wps-geog/geog_low_res_mandatory.tar.gz" \
-            https://www2.mmm.ucar.edu/wrf/src/wps_files/geog_low_res_mandatory.tar.gz
-          gzip -t "$RUNNER_TEMP/wps-geog/geog_low_res_mandatory.tar.gz"
-
-      - name: Save WPS static geography cache
-        if: steps.geog_cache.outputs.cache-hit != 'true' && steps.geog_download.outcome == 'success'
-        continue-on-error: true
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ runner.temp }}/wps-geog
-          key: wps-geog-low-res-mandatory-v1
-
-      # Relevo, uso do solo e tipo de solo de ~1 km, só da América do Sul (76 MB).
-      - name: Restore 30-second geography cache
-        id: geog30_cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/wps-geog30
-          key: wps-geog-30s-sa-v1
-
-      - name: Build 30-second geography on cache miss
-        if: steps.geog30_cache.outputs.cache-hit != 'true'
-        run: python3 .github/scripts/wps_geog_30s.py "$RUNNER_TEMP/wps-geog30/geog30.tar.gz"
-
-      - name: Save 30-second geography cache
-        if: steps.geog30_cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ runner.temp }}/wps-geog30
-          key: wps-geog-30s-sa-v1
-
-      - name: Medir o custo de cada microfísica
-        env:
-          WPS_GEOG_TARBALL: ${{ runner.temp }}/wps-geog/geog_low_res_mandatory.tar.gz
-          WPS_GEOG30_TARBALL: ${{ runner.temp }}/wps-geog30/geog30.tar.gz
-        run: bash runners/pilot_rebuild/tsa3/shared/run_segment.sh 0 3 0 1
-
   segmento:
     name: Segmento real
     uses: ./.github/workflows/wrf-pilot-segment.yml
@@ -138,7 +34,7 @@ jobs:
     name: Conferir granizo, sondagens e índices severos
     needs: segmento
     runs-on: ubuntu-22.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -159,3 +55,9 @@ jobs:
 
       - name: Conferir
         run: python3 runners/pilot_rebuild/tsa3/shared/check_products.py "$RUNNER_TEMP/tsa3"
+
+      - name: Mapas (base64 no log)
+        if: always()
+        run: |
+          python -m pip install --disable-pip-version-check cartopy matplotlib
+          python3 .github/scripts/tsa_mapas_teste.py "$RUNNER_TEMP/tsa3" "$RUNNER_TEMP/mapas"

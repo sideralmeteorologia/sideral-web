@@ -70,7 +70,8 @@ jobs:
       COLD_START_FLAG: ${{ inputs.cold_start && '1' || '0' }}
       WRF_SCHEDULED_CYCLE: ${{ inputs.scheduled_cycle }}
       WRF_BENCH_IMAGES: ${{ inputs.bench_images }}
-      SIDERAL_WRF_IMAGE: ghcr.io/sideralmeteorologia/wrf-wps@sha256:aca94fdc9ced03d11defe4fdc905bf8856923d192b4653ff40343700d97d2bb3
+      # O TSA usa a imagem com UP_HELI_MAX com sinal (UH_SIGNED=1); os demais seguem na de sempre.
+      SIDERAL_WRF_IMAGE: ${{ startsWith(inputs.product_id, 'tsa3') && 'ghcr.io/sideralmeteorologia/wrf-wps@sha256:a05badc35e99415b3ba5208fd8449b1261dbbaf2e527c8943ad2f4a27d11771b' || 'ghcr.io/sideralmeteorologia/wrf-wps@sha256:aca94fdc9ced03d11defe4fdc905bf8856923d192b4653ff40343700d97d2bb3' }}
     steps:
       - name: Restore preceding portable checkpoint
         if: ${{ !inputs.cold_start }}
