@@ -2,12 +2,6 @@ name: SIDERAL | Teste do TSA WRF 3 km
 
 # Segmento real F000-F003 do TSA e conferência dos produtos. Não publica nada no site nem em Release.
 on:
-  push:
-    branches: [tsa-wrf-3km, claude/nifty-hamilton-5dywz8]
-    paths:
-      - '.github/workflows/tsa-wrf-3km-teste.yml'
-      - '.github/scripts/tsa_mapas_teste.py'
-      - 'runners/pilot_rebuild/tsa3/**'
   workflow_dispatch:
 
 permissions:
