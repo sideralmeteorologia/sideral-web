@@ -771,11 +771,17 @@ jobs:
           if [[ "$MODEL_KEY" == "ecmwf_eps" ]]; then
             case "$COLLECT_CYCLE" in
               ""|auto)
+                # O arquivo EP de 240 h (média, espalhamento e probabilidades) sai ~8 h depois
+                # do ciclo. O GitHub tem atrasado este horário para 15-19 UTC, quando o 12Z ainda
+                # não existe: ele falhou em 8 de 9 rodadas desde 21/12. Usa o último ciclo pronto.
                 UTC_HOUR="$(date -u +%H)"
-                if (( 10#$UTC_HOUR >= 12 )); then
+                if (( 10#$UTC_HOUR >= 21 )); then
                   COLLECT_CYCLE="12"
-                else
+                elif (( 10#$UTC_HOUR >= 9 )); then
                   COLLECT_CYCLE="00"
+                else
+                  COLLECT_CYCLE="12"
+                  if [[ -z "${RUN_DATE:-}" ]]; then DATE_ARG=(--date "$(date -u -d yesterday +%Y%m%d)"); fi
                 fi
                 ;;
               "06") COLLECT_CYCLE="00" ;;
