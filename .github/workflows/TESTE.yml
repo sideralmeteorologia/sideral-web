@@ -66,10 +66,9 @@ jobs:
             "cim-wrf-4km-icon.yml","cim-wrf-4km-wrf2-icon.yml",
             "cim-wrf-5km-icon.yml","cim-wrf-5km-wrf2-icon.yml",
             "cim-wrf-8km-icon.yml","cim-wrf-8km-wrf2-icon.yml",
-            "sudeste-wrf-4km-06z-icon.yml","sudeste-wrf-4km-12z-icon.yml","sudeste-wrf-4km-18z-icon.yml",
-            "teste-wrf.yml"
+            "sudeste-wrf-4km-06z-icon.yml","sudeste-wrf-4km-12z-icon.yml","sudeste-wrf-4km-18z-icon.yml"
           }
-          actual={p.name for p in root.glob("*.yml") if "wrf" in p.name.lower() and p.name not in {"wrf-continuacao-icon.yml","wrf-continuacao-ponte.yml","wrf-pilot-segment.yml","wrf-pilot-smoke-test.yml","wrf-pilot-smoke-restart.yml","wrf-pilot-smoke-chain.yml","build-wrf-image.yml","tsa-wrf-3km-teste.yml"}}
+          actual={p.name for p in root.glob("*.yml") if "wrf" in p.name.lower() and p.name not in {"wrf-continuacao-icon.yml","wrf-continuacao-ponte.yml","wrf-pilot-segment.yml","build-wrf-image.yml","tsa-wrf-3km-teste.yml"}}
           assert actual==expected, (sorted(expected-actual),sorted(actual-expected))
 
           profiles={
@@ -86,7 +85,7 @@ jobs:
             "sudeste-wrf-4km-12z-icon.yml":("sudeste4",48),
             "sudeste-wrf-4km-18z-icon.yml":("sudeste4",48),
           }
-          for filename in sorted(expected-{"teste-wrf.yml"}):
+          for filename in sorted(expected):
               cfg=yaml.load((root/filename).read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
               env=cfg.get("env",{})
               variant="wrf2" if "wrf2-icon" in filename else "wrf"
@@ -101,9 +100,6 @@ jobs:
                   # O WRF2 continua o WRF1: só começa quando ele termina, nunca por horário.
                   base_name=yaml.load((root/base).read_text(encoding="utf-8"),Loader=yaml.BaseLoader)["name"]
                   assert "schedule" not in triggers and triggers["workflow_run"]=={"workflows":[base_name],"types":["completed"]},(filename,triggers)
-              elif base=="tsa-wrf-3km-icon.yml":
-                  # Fora da agenda até o custo da NSSL ser medido.
-                  assert "schedule" not in triggers,(filename,triggers)
               else:
                   sched=triggers.get("schedule") or []
                   assert len(sched)==1 and len(sched[0].get("cron","").split())==5 and sched[0]["cron"].split()[2:]==["*","*","*"],(filename,sched)
@@ -141,24 +137,15 @@ jobs:
           required={"product_id","model_variant","wrf2_tomorrow","start_hour","end_hour","segment_index","cold_start","previous_hour"}
           assert required.issubset(inputs)
           assert reusable["jobs"]["run_segment"]["timeout-minutes"]=="360"
-          smoke=yaml.load((root/"wrf-pilot-smoke-test.yml").read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
-          assert "push" in smoke["on"] and "workflow_dispatch" in smoke["on"]
-          smoke_job=smoke["jobs"]["pilot-cold-start"]
-          assert smoke_job["uses"]=="./.github/workflows/wrf-pilot-segment.yml"
-          assert smoke_job["with"]["product_id"]=="cbr4"
-          assert smoke_job["with"]["start_hour"]=="0" and smoke_job["with"]["end_hour"]=="3"
-          restart_smoke=yaml.load((root/"wrf-pilot-smoke-restart.yml").read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
-          assert "workflow_run" in restart_smoke["on"]
-          restart_job=restart_smoke["jobs"]["pilot-true-restart"]
-          assert restart_job["uses"]=="./.github/workflows/wrf-pilot-segment.yml"
-          assert restart_job["with"]["start_hour"]=="3" and restart_job["with"]["end_hour"]=="6"
-          assert restart_job["with"]["cold_start"]=="false"
-          assert restart_job["with"]["artifact_run_id"]=="$"+"{{ github.event.workflow_run.id }}"
           assert inputs["artifact_run_id"]["required"]=="false"
           assert inputs["artifact_run_id"]["type"]=="string"
           assert inputs["artifact_run_id"]["default"]=="0"
+          retired={"teste-wrf.yml"}  # piloto Sul 4 km aposentado em 30/12/2026 (só rodava em push)
           for record in inventory["workflows"]:
               filename=Path(record["path"]).name
+              if filename in retired:
+                  assert not (root/filename).is_file(),filename
+                  continue
               present=(root/filename).is_file()
               if str(record["decision"]).startswith("KEEP_ACTIVE_ICON"):
                   assert present,filename

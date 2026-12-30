@@ -1,8 +1,10 @@
 name: SIDERAL | TSA WRF 3 km | ICON | WRF
 
 on:
-  # Sem horário automático: a rodada com a NSSL pode passar de um dia. Só entra na agenda
-  # depois de medido o custo em tsa-wrf-3km-teste.yml.
+  # Uma rodada leva cerca de 32-35 h: a do dia seguinte espera a anterior terminar (concurrency),
+  # e cada segmento já publica no site ao terminar, sem esperar o F042.
+  schedule:
+    - cron: "13 4 * * *"
   workflow_dispatch:
 
 permissions:
