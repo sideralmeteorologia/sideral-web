@@ -4,7 +4,7 @@ name: SIDERAL | Teste do TSA WRF 3 km
 # segmento real F000-F003 com a NSSL. Não publica nada no site nem em Release.
 on:
   push:
-    branches: [tsa-wrf-3km]
+    branches: [tsa-wrf-3km, claude/nifty-hamilton-5dywz8]
     paths:
       - '.github/workflows/tsa-wrf-3km-teste.yml'
       - 'runners/pilot_rebuild/tsa3/**'
