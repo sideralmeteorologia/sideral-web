@@ -35,8 +35,20 @@ METHODS={
 "updraftHelicity03":"instantaneous 0-3 km AGL updraft helicity; positive is cyclonic in both hemispheres (m2 s-2)",
 "updraftHelicity25":"instantaneous 2-5 km AGL updraft helicity; positive is cyclonic in both hemispheres (m2 s-2)",
 "hailColumnMass":"vertical integral of QHAIL dp/g (kg m-2); only with a hail-predicting microphysics scheme",
-"hailcastDiameterMax":"HAILCAST_DIAM_MAX: maximum hail diameter from the WRF-HAILCAST growth model (mm)"}
+"hailcastDiameterMax":"HAILCAST_DIAM_MAX: maximum hail diameter from the WRF-HAILCAST growth model (mm)",
+"windGust10mUpp":"derived when the WRF emits no gust: NCEP UPP method, 10 m wind plus (PBL-top wind - 10 m wind) x (1 - min(0.5, PBLH/2000 m)), never below the 10 m wind",
+"columnMeanVerticalVelocityDerived":"derived when W_COLMEAN is not written: mean W over the full eta levels 0.5-0.8, the WRF W_COLMEAN definition (m s-1)",
+"graupelColumnIntegralDerived":"derived when GRPL_COLINT is not written: vertical integral of QGRAUP dp/g, the WRF GRPL_COLINT definition (kg m-2)",
+"updraftHelicityMaxSigned":"with WRF_UH_SIGNED=1 the WRF image keeps the 2-5 km updraft helicity of largest magnitude in the history interval; stored with positive = cyclonic in both hemispheres (m2 s-2)",
+"edgeMask":"WRF_SEVERE_EDGE_POINTS grid points next to each lateral boundary are null: the specified/relaxation zone forced by the driving model produces spurious profiles there"}
 
+def upp_gust(zagl,u,v,u10,v10,pblh):
+    """Rajada a 10 m pelo método do UPP (NCEP): vento no topo da camada limite misturado ao de 10 m."""
+    spd=np.hypot(u,v);zp=np.maximum(np.asarray(pblh,float),0.);nz=spd.shape[0]
+    k=np.clip((zagl<=zp[None]).sum(axis=0)-1,0,nz-2);z0=np.take_along_axis(zagl,k[None],0)[0];z1=np.take_along_axis(zagl,(k+1)[None],0)[0]
+    s0=np.take_along_axis(spd,k[None],0)[0];s1=np.take_along_axis(spd,(k+1)[None],0)[0]
+    w=np.clip((zp-z0)/np.where(z1>z0,z1-z0,1.),0,1);top=s0+w*(s1-s0);w10=np.hypot(u10,v10)
+    return np.maximum(w10,w10+(top-w10)*(1-np.minimum(.5,zp/2000.)))
 def now(): return dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00","Z")
 def runenv(path):
     out={}
@@ -206,6 +218,12 @@ def compute(ds,r,c):
         else: note(["updraftHelicity03","updraftHelicity25"],"W/HGT ausentes no wrfout.")
         if "QHAIL" in ds:out["hailColumnMass"]=np.maximum(-np.trapezoid(s3(np.asarray(ds["QHAIL"].isel(Time=0)),r,c),p,axis=0)/G,0)
         else: note(["hailColumnMass"],"QHAIL ausente: a microfísica desta rodada não prevê granizo separado.")
+        # GRPL_COLINT e W_COLMEAN são calculados pelo WRF, mas não vão para o wrfout (Registry sem "h").
+        if nsrc["graupelColumnIntegral"] is None and "QGRAUP" in ds:
+            out["graupelColumnIntegral"]=np.maximum(-np.trapezoid(s3(np.asarray(ds["QGRAUP"].isel(Time=0)),r,c),p,axis=0)/G,0);klass["graupelColumnIntegral"]="derived";why["graupelColumnIntegral"]=[]
+        if nsrc["columnMeanVerticalVelocity"] is None and "W" in ds and "ZNW" in ds:
+            znw=np.asarray(ds["ZNW"].isel(Time=0),float);sel=(znw>=0.5)&(znw<=0.8)
+            if sel.any():out["columnMeanVerticalVelocity"]=s3(np.asarray(ds["W"].isel(Time=0)),r,c)[sel].mean(axis=0);klass["columnMeanVerticalVelocity"]="derived";why["columnMeanVerticalVelocity"]=[]
         d850,d700=td(q850,np.full_like(q850,85000)),td(q700,np.full_like(q700,70000));out["kIndex"]=(t850-273.15)-(t500-273.15)+(d850-273.15)-((t700-273.15)-(d700-273.15));out["totalTotals"]=(t850-273.15)+(d850-273.15)-2*(t500-273.15)
         if all(x is not None for x in (hgt,t2,q2,psfc)):
             tv=t2*(1+.61*q2);z1000=hgt+RD*tv/G*np.log(psfc/100000);out["thickness"]=(z500-z1000)/10
@@ -213,6 +231,9 @@ def compute(ds,r,c):
         if hgt is not None and u10 is not None and v10 is not None:
             hs=[0.]+[float(x) for x in range(250,6001,250)];up,vp=profile(zagl,u,v,u10,v10,hs);su,sv=bunkers(lat,up,vp,hs);out["srh01"]=srh(up,vp,hs,su,sv,1000);out["srh03"]=srh(up,vp,hs,su,sv,3000);out["srh500m"]=srh(up,vp,hs,su,sv,500);out["bulkShear06"]=np.hypot(up[-1]-u10,vp[-1]-v10)
         else: note(["srh01","srh03","bulkShear06","effectiveBulkShear","stp","scp"],"HGT/U10/V10 incompletos; perfil AGL indisponível.")
+        pblh=two("PBLH")
+        if nsrc["windGust10m"] is None and pblh is not None and hgt is not None and u10 is not None and v10 is not None:
+            out["windGust10m"]=upp_gust(zagl,u,v,u10,v10,pblh);klass["windGust10m"]="derived";why["windGust10m"]=[]
         if all(x is not None for x in (psfc,t2,q2,hgt)):
             z0=hgt+2; sb,sbcin=cape_cin(p,t,q,z,psfc,t2,q2,z0)
             if nsrc["sbcape"] is None:out["sbcape"]=sb
@@ -228,6 +249,14 @@ def compute(ds,r,c):
             cand=np.clip(np.clip(out["mlcape"]/1500,0,4)*np.clip((2000-out["lclHeight"])/1000,0,1)*np.clip(sr1/150,0,3)*np.where(sh<12.5,0,np.where(sh>30,1.5,sh/20))*np.where(mlcin>=-50,1,np.where(mlcin<=-200,0,(200+mlcin)/150)),0,10);out["stp"]=np.where(ok,cand,np.nan)
             sr3=np.where(lat<0,np.maximum(0,-out["srh03"]),np.maximum(0,out["srh03"]));es=np.nan_to_num(out["effectiveBulkShear"],nan=0.);ok=np.isfinite(out["mucapeWrf2"])&np.isfinite(out["srh03"])&np.isfinite(out["bulkShear06"]);cand=np.clip(out["mucapeWrf2"]/1000*np.clip(sr3/50,0,6)*np.clip(es/20,0,2.5),0,50);out["scp"]=np.where(ok,cand,np.nan)
         else: note(["sbcape","cin","mlcape","mucapeWrf2","stp","scp"],"PSFC/T2/Q2/HGT incompletos para parcelas.")
+    if nsrc["updraftHelicityMax"] and os.environ.get("WRF_UH_SIGNED")=="1":
+        out["updraftHelicityMax"]=np.where(lat<0,-out["updraftHelicityMax"],out["updraftHelicityMax"])
+    edge=int(os.environ.get("WRF_SEVERE_EDGE_POINTS") or 0)
+    if edge>0:
+        ny,nx=int(ds.sizes["south_north"]),int(ds.sizes["west_east"]);r_,c_=np.asarray(r),np.asarray(c)
+        band=((r_<edge)|(r_>=ny-edge))[:,None]|((c_<edge)|(c_>=nx-edge))[None,:]
+        for f in FIELDS:
+            if out[f] is not None:a=np.array(out[f],dtype=float);a[band]=np.nan;out[f]=a
     variables={}
     for f in FIELDS:
         n=count(out[f]); k=klass[f] if n else "unavailable"; variables[f]={"classification":k,"status":"available" if n else "unavailable","finiteValueCount":n}

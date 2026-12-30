@@ -44,6 +44,17 @@ RUN git ls-remote --exit-code --tags https://github.com/wrf-model/WRF.git "refs/
  && git ls-remote --exit-code --tags https://github.com/wrf-model/WPS.git "refs/tags/${WPS_TAG}" \
  && git clone --depth 1 --branch "${WPS_TAG}" https://github.com/wrf-model/WPS.git WPS
 
+# UH_SIGNED=1: UP_HELI_MAX guarda a helicidade 2-5 km de maior MÓDULO no intervalo, com o sinal.
+# O original só guarda o maior valor positivo, e no Hemisfério Sul a rotação ciclônica é negativa:
+# as supercélulas daqui nunca apareciam. Só muda o diagnóstico; a dinâmica do modelo não é tocada.
+ARG UH_SIGNED=0
+RUN if [ "${UH_SIGNED}" = "1" ]; then \
+      f=WRF/dyn_em/module_diffusion_em.F; old='IF ( uh_smth .GT. up_heli_max(i,j) ) THEN'; \
+      test "$(grep -cF "${old}" "$f")" = 1 || { echo "Trecho de UP_HELI_MAX não encontrado em $f"; exit 1; }; \
+      sed -i 's/IF ( uh_smth \.GT\. up_heli_max(i,j) ) THEN/IF ( ABS(uh_smth) .GT. ABS(up_heli_max(i,j)) ) THEN/' "$f"; \
+      grep -nF 'ABS(uh_smth) .GT. ABS(up_heli_max(i,j))' "$f"; \
+    fi
+
 # Escolhe a opção gfortran dmpar pelo texto do menu (a numeração muda entre versões).
 RUN cd WRF \
  && opt="$( (./configure </dev/null 2>&1 || true) | grep 'GNU (gfortran/gcc)' | grep -oE '[0-9]+\.[[:space:]]+\(dmpar\)' | grep -oE '^[0-9]+' | head -n1 )" \
@@ -89,6 +100,7 @@ LABEL org.opencontainers.image.source="https://github.com/sideralmeteorologia/si
       org.opencontainers.image.description="WRF 4.8 + WPS 4.7 (gfortran dmpar, AVX2) para os runners Sideral"
 ARG WRF_TAG=v4.8.0
 ARG WPS_TAG=v4.7.0
+ARG UH_SIGNED=0
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       openmpi-bin libopenmpi3 libnetcdf19 libnetcdff7 libgfortran5 libgomp1 \
@@ -100,7 +112,7 @@ COPY --from=build /comsoftware/wrf/WPS /comsoftware/wrf/WPS
 COPY --from=build /usr/local/lib/libjasper* /usr/local/lib/
 RUN ldconfig
 # Docker não libera ptrace/CMA: sem isto o OpenMPI 4.1 falha em mensagens grandes.
-ENV WRF_VERSION_TAG=${WRF_TAG} WPS_VERSION_TAG=${WPS_TAG} \
+ENV WRF_UH_SIGNED=${UH_SIGNED} WRF_VERSION_TAG=${WRF_TAG} WPS_VERSION_TAG=${WPS_TAG} \
     OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 \
     OMPI_MCA_btl_vader_single_copy_mechanism=none
 # Falha o build se faltar biblioteca em tempo de execução.

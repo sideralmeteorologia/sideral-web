@@ -10,7 +10,9 @@ import numpy as np
 
 # Precisam ter valor em qualquer situação; os outros podem faltar sem instabilidade.
 ALWAYS = ("srh500m", "dcape", "lapseRate03", "lapseRate700500", "updraftHelicity03", "updraftHelicity25",
-          "hailColumnMass", "hailcastDiameterMax", "ship", "stpEffective")
+          "hailColumnMass", "hailcastDiameterMax", "ship", "stpEffective",
+          "windGust10m", "graupelColumnIntegral", "columnMeanVerticalVelocity", "updraftHelicityMax")
+EDGE = int(os.environ.get("WRF_SEVERE_EDGE_POINTS") or 10)
 
 
 def main() -> None:
@@ -30,6 +32,13 @@ def main() -> None:
                          else f"| {name} | 0% | | |")
             if name in ALWAYS and not ok.any():
                 problems.append(f"{name} sem nenhum valor")
+        band = np.ones(severe["stp"].shape, bool); band[EDGE:-EDGE, EDGE:-EDGE] = False
+        leaked = sorted(n for n, a in severe.items() if np.isfinite(a[band]).any())
+        if leaked:
+            problems.append("valores na faixa da borda: " + ", ".join(leaked))
+        uh = severe.get("updraftHelicityMax")
+        if uh is not None and np.isfinite(uh).any():
+            lines.append(f"\nHelicidade máx. (positivo = ciclônico): {np.nanmin(uh):.0f} a {np.nanmax(uh):.0f} m²/s²")
     else:
         problems.append("nenhum quadro com índices severos")
     sounding = [p for p in npz if "sounding" in p.as_posix().lower()]

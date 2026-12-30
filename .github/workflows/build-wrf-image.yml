@@ -16,6 +16,9 @@ on:
       wps_tag:
         description: 'Tag do WPS, por exemplo v4.7.0'
         default: v4.7.0
+      uh_signed:
+        description: 'UP_HELI_MAX com sinal (1 para o TSA); vira o sufixo -uhsigned na tag'
+        default: '0'
 
 permissions:
   contents: read
@@ -32,6 +35,8 @@ jobs:
     env:
       WRF_TAG: ${{ inputs.wrf_tag || 'v4.8.0' }}
       WPS_TAG: ${{ inputs.wps_tag || 'v4.7.0' }}
+      UH_SIGNED: ${{ inputs.uh_signed || '0' }}
+      TAG_SUFFIX: ${{ inputs.uh_signed == '1' && '-uhsigned' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -52,16 +57,17 @@ jobs:
           build-args: |
             WRF_TAG=${{ env.WRF_TAG }}
             WPS_TAG=${{ env.WPS_TAG }}
+            UH_SIGNED=${{ env.UH_SIGNED }}
           tags: |
-            ${{ steps.img.outputs.name }}:${{ env.WRF_TAG }}-wps${{ env.WPS_TAG }}
-            ${{ steps.img.outputs.name }}:${{ github.ref_name == 'main' && 'latest' || 'test' }}
+            ${{ steps.img.outputs.name }}:${{ env.WRF_TAG }}-wps${{ env.WPS_TAG }}${{ env.TAG_SUFFIX }}
+            ${{ steps.img.outputs.name }}:${{ github.ref_name == 'main' && 'latest' || 'test' }}${{ env.TAG_SUFFIX }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Check the pushed image
         run: |
           IMG="${{ steps.img.outputs.name }}@${{ steps.build.outputs.digest }}"
           docker pull "$IMG"
-          docker run --rm "$IMG" bash -c 'echo "WRF=$WRF_VERSION_TAG WPS=$WPS_VERSION_TAG"; ls /comsoftware/wrf/WRF/run | wc -l; ls /comsoftware/wrf/WRF/run/CAMtr* 2>/dev/null | head -3; nproc'
+          docker run --rm "$IMG" bash -c 'echo "WRF=$WRF_VERSION_TAG WPS=$WPS_VERSION_TAG UH_SIGNED=$WRF_UH_SIGNED"; ls /comsoftware/wrf/WRF/run | wc -l; ls /comsoftware/wrf/WRF/run/CAMtr* 2>/dev/null | head -3; nproc'
           {
             echo "### Imagem WRF publicada"
             echo
