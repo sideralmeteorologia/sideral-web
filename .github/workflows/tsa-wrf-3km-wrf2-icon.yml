@@ -1,0 +1,240 @@
+name: SIDERAL | TSA WRF 3 km | ICON | WRF2
+
+# Continuação do WRF1: quando ele termina, este workflow pega o estado final (F042) e segue
+# por mais 24 h, em vez de partir do zero do ICON. O WRF2 começa 24 h depois do WRF1; as horas
+# que os dois têm em comum (F000-F018 daqui, F024-F042 de lá) são os quadros do próprio WRF1.
+on:
+  workflow_run:
+    workflows:
+      - "SIDERAL | TSA WRF 3 km | ICON | WRF"
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      wrf1_run_id:
+        description: "Rodada do WRF1 a continuar (vazio = a última concluída)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+  packages: read
+
+# WRF1 que falhou não entra na fila: não pode tirar da espera a continuação de uma rodada boa.
+concurrency:
+  group: wrf-pilot-tsa3-wrf2-${{ github.ref }}${{ github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_branch != 'main') && format('-ignorada-{0}', github.run_id) || '' }}
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  SOURCE_MODEL: icon
+  MODEL_VARIANT: wrf2
+  WRF2_TOMORROW: '1'
+  WRF_PRODUCT_ID: tsa3-wrf2
+
+jobs:
+  ponte:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    uses: ./.github/workflows/wrf-continuacao-ponte.yml
+    with:
+      product_id: tsa3-wrf2
+      base_workflow: tsa-wrf-3km-icon.yml
+      base_run_id: "${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.wrf1_run_id }}"
+      base_last_hour: 42
+      first_new_hour: 18
+  seg06:
+    needs: ponte
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with:
+      product_id: tsa3-wrf2
+      model_variant: wrf2
+      wrf2_tomorrow: '1'
+      start_hour: 18
+      end_hour: 21
+      segment_index: 6
+      cold_start: false
+      previous_hour: 18
+      publish_partial: true
+  seg07:
+    needs: seg06
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with:
+      product_id: tsa3-wrf2
+      model_variant: wrf2
+      wrf2_tomorrow: '1'
+      start_hour: 21
+      end_hour: 24
+      segment_index: 7
+      cold_start: false
+      previous_hour: 21
+      publish_partial: true
+  seg08:
+    needs: seg07
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with:
+      product_id: tsa3-wrf2
+      model_variant: wrf2
+      wrf2_tomorrow: '1'
+      start_hour: 24
+      end_hour: 27
+      segment_index: 8
+      cold_start: false
+      previous_hour: 24
+      publish_partial: true
+  seg09:
+    needs: seg08
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with:
+      product_id: tsa3-wrf2
+      model_variant: wrf2
+      wrf2_tomorrow: '1'
+      start_hour: 27
+      end_hour: 30
+      segment_index: 9
+      cold_start: false
+      previous_hour: 27
+      publish_partial: true
+  seg10:
+    needs: seg09
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with:
+      product_id: tsa3-wrf2
+      model_variant: wrf2
+      wrf2_tomorrow: '1'
+      start_hour: 30
+      end_hour: 33
+      segment_index: 10
+      cold_start: false
+      previous_hour: 30
+      publish_partial: true
+  seg11:
+    needs: seg10
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with:
+      product_id: tsa3-wrf2
+      model_variant: wrf2
+      wrf2_tomorrow: '1'
+      start_hour: 33
+      end_hour: 36
+      segment_index: 11
+      cold_start: false
+      previous_hour: 33
+      publish_partial: true
+  seg12:
+    needs: seg11
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with:
+      product_id: tsa3-wrf2
+      model_variant: wrf2
+      wrf2_tomorrow: '1'
+      start_hour: 36
+      end_hour: 39
+      segment_index: 12
+      cold_start: false
+      previous_hour: 36
+      publish_partial: true
+  seg13:
+    needs: seg12
+    uses: ./.github/workflows/wrf-pilot-segment.yml
+    with:
+      product_id: tsa3-wrf2
+      model_variant: wrf2
+      wrf2_tomorrow: '1'
+      start_hour: 39
+      end_hour: 42
+      segment_index: 13
+      cold_start: false
+      previous_hour: 39
+      publish_partial: true
+  publish:
+    name: Merge F000-F042 and publish JSON Release
+    runs-on: ubuntu-22.04
+    needs: [ponte, seg06, seg07, seg08, seg09, seg10, seg11, seg12, seg13]
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_MODEL: icon
+      MODEL_VARIANT: wrf2
+      WRF_PRODUCT_ID: tsa3-wrf2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install scientific dependencies
+        run: python -m pip install --disable-pip-version-check -r runners/requirements-wrf.txt
+
+      - name: Download all segment products
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wrf-tsa3-wrf2-products-*-${{ github.run_id }}
+          path: ${{ runner.temp }}/pilot-products
+          merge-multiple: false
+
+      - name: Merge, validate grid, vertical profile and severe diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          RUNNER_DIR="$GITHUB_WORKSPACE/runners/pilot_rebuild/tsa3-wrf2"
+          python3 "$RUNNER_DIR/shared/merge_products.py" \
+            --artifacts-root "$RUNNER_TEMP/pilot-products" \
+            --output-dir "$RUNNER_TEMP/model-products"
+          for asset in metadata.json variable_catalog.json grid.json vertical-f000.npz; do
+            test -s "$RUNNER_TEMP/model-products/$asset" || { echo "Produto obrigatório ausente: $asset" >&2; exit 1; }
+          done
+          python3 -m json.tool "$RUNNER_TEMP/model-products/metadata.json" >/dev/null
+          python3 -m json.tool "$RUNNER_TEMP/model-products/variable_catalog.json" >/dev/null
+          test -n "$(find "$RUNNER_TEMP/model-products/frames" -type f -name '*.npz' -size +0c -print -quit)"
+
+      - name: Prepare final Release payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          product_dir="$RUNNER_TEMP/model-artifacts/wrf-final-tsa3-wrf2-wrf2-${{ github.run_id }}"
+          rm -rf "$product_dir"
+          mkdir -p "$product_dir"
+          cp -a "$RUNNER_TEMP/model-products/." "$product_dir/"
+          test -s "$product_dir/metadata.json"
+
+      - name: Publish JSON and NPZ in GitHub Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          SOURCE_WORKFLOW_PATH: .github/workflows/tsa-wrf-3km-wrf2-icon.yml
+          SOURCE_WORKFLOW_NAME: ${{ github.workflow }}
+          SOURCE_COMMIT_SHA: ${{ github.sha }}
+          SOURCE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          SOURCE_ARTIFACTS_DIR: ${{ runner.temp }}/model-artifacts
+          RELEASE_ASSETS_DIR: ${{ runner.temp }}/release-assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SOURCE_COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python3 .github/scripts/publish_model_release.py publish
+
+      - name: Verify public Release manifest and raw URL
+        if: github.ref == 'refs/heads/main'
+        env:
+          SOURCE_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-verify"
+          gh release download "sideral-data-tsa-wrf-3km-wrf2-icon-latest" --repo "$SOURCE_REPOSITORY" \
+            --pattern manifest.json --dir "$RUNNER_TEMP/release-verify"
+          python3 - "$RUNNER_TEMP/release-verify/manifest.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          m=json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          assert m.get("productId")=="tsa-wrf-3km-wrf2-icon",m.get("productId")
+          assert int(m.get("fileCount",0))>0,m
+          assert int(m.get("assetCount",0))>0,m
+          assert m.get("rawManifestUrl"),"rawManifestUrl ausente"
+          print("Release validada:",m["productId"],m["fileCount"],"arquivos")
+          PY

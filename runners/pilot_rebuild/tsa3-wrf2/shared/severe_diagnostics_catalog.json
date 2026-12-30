@@ -1,0 +1,312 @@
+{
+  "schema": "sideral-wrf-severe-catalog-v1",
+  "sigmaReferenceBaseline": [
+    "T2 (temperature 2 m)",
+    "RAINC + RAINNC (accumulated precipitation)",
+    "SLP (sea-level pressure, when emitted)",
+    "U10/V10 (10 m wind speed/direction)",
+    "REFL_10CM (native radar reflectivity and column maximum)",
+    "MUCAPE"
+  ],
+  "groups": {
+    "instability": [
+      "sbcape",
+      "mlcape",
+      "mucapeWrf2",
+      "cin",
+      "lclHeight",
+      "dcape",
+      "lapseRate03",
+      "lapseRate700500"
+    ],
+    "storm_composites": [
+      "stp",
+      "scp",
+      "stpEffective",
+      "ship"
+    ],
+    "kinematics": [
+      "srh01",
+      "srh03",
+      "bulkShear06",
+      "effectiveBulkShear",
+      "srh500m",
+      "effectiveSrh"
+    ],
+    "moisture_thermodynamics": [
+      "pwat",
+      "thetaE850",
+      "thetaEAdvection",
+      "dewpoint2m",
+      "kIndex",
+      "totalTotals"
+    ],
+    "dynamics": [
+      "wind850",
+      "wind500",
+      "vorticity500",
+      "omega700",
+      "mslp",
+      "thickness"
+    ],
+    "convective_hazards": [
+      "updraftHelicityMax",
+      "updraftVelocityMax",
+      "downdraftVelocityMax",
+      "columnMeanVerticalVelocity",
+      "hourlyMeanVerticalVelocity",
+      "graupelColumnMax",
+      "graupelColumnIntegral",
+      "hailDiameterLowestLevelMax",
+      "hailDiameterColumnMax",
+      "reflectivityColumnMax",
+      "updraftHelicity03",
+      "updraftHelicity25",
+      "hailColumnMass",
+      "hailcastDiameterMax"
+    ],
+    "wind": [
+      "wind10mMax",
+      "windGust10m"
+    ]
+  },
+  "fields": [
+    {
+      "id": "stp",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "scp",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "srh01",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "srh03",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "bulkShear06",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "effectiveBulkShear",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "lclHeight",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "cin",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "sbcape",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "mlcape",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "mucapeWrf2",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "pwat",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "thetaE850",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "thetaEAdvection",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "wind850",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "wind500",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "vorticity500",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "omega700",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "mslp",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "thickness",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "dewpoint2m",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "kIndex",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "totalTotals",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "wind10mMax",
+      "status": "runtime-dependent",
+      "note": "WSPD10MAX é máximo do vento no intervalo de histórico, não rajada instantânea."
+    },
+    {
+      "id": "windGust10m",
+      "status": "derived",
+      "note": "Sem GUST no WRF 4.8: estimada pelo método do UPP (NCEP) a partir do vento no topo da camada limite (PBLH). Não é WSPD10MAX."
+    },
+    {
+      "id": "updraftHelicityMax",
+      "status": "native",
+      "note": "Imagem WRF com WRF_UH_SIGNED=1: guarda o valor de maior módulo no intervalo; publicado com positivo = ciclônico nos dois hemisférios."
+    },
+    {
+      "id": "updraftVelocityMax",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "downdraftVelocityMax",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "columnMeanVerticalVelocity",
+      "status": "derived",
+      "note": "W_COLMEAN não vai para o wrfout; calculada com a mesma definição do WRF (média de W entre eta 0,5 e 0,8)."
+    },
+    {
+      "id": "hourlyMeanVerticalVelocity",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "graupelColumnMax",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "graupelColumnIntegral",
+      "status": "derived",
+      "note": "GRPL_COLINT não vai para o wrfout; calculada com a mesma definição do WRF (integral de QGRAUP)."
+    },
+    {
+      "id": "hailDiameterLowestLevelMax",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "hailDiameterColumnMax",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "reflectivityColumnMax",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "srh500m",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "effectiveSrh",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "stpEffective",
+      "status": "runtime-dependent",
+      "note": "Zero por definição quando não há camada efetiva junto ao chão."
+    },
+    {
+      "id": "ship",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "dcape",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "lapseRate03",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "lapseRate700500",
+      "status": "runtime-dependent",
+      "note": "Disponibilidade reportada por quadro no metadata.json; ausência não é preenchida com zero."
+    },
+    {
+      "id": "updraftHelicity03",
+      "status": "runtime-dependent",
+      "note": "Instantânea; positiva = ciclônica nos dois hemisférios (UP_HELI_MAX do WRF só guarda a anticiclônica no Sul)."
+    },
+    {
+      "id": "updraftHelicity25",
+      "status": "runtime-dependent",
+      "note": "Instantânea; positiva = ciclônica nos dois hemisférios (UP_HELI_MAX do WRF só guarda a anticiclônica no Sul)."
+    },
+    {
+      "id": "hailColumnMass",
+      "status": "runtime-dependent",
+      "note": "Massa de granizo da microfísica NSSL (QHAIL) integrada na coluna."
+    },
+    {
+      "id": "hailcastDiameterMax",
+      "status": "runtime-dependent",
+      "note": "Diâmetro máximo do WRF-HAILCAST, em mm."
+    }
+  ],
+  "rules": [
+    "Os campos deriváveis exigem perfis 3D nativos válidos no wrfout.",
+    "Cada produto deve publicar status e quantidade de quadros disponíveis.",
+    "Nunca criar CAPE, SRH, helicidade, granizo ou rajada por preenchimento com zero.",
+    "O máximo de refletividade e o valor de superfície REFL_10CM são produtos distintos.",
+    "Índices severos ficam nulos nos WRF_SEVERE_EDGE_POINTS pontos junto às bordas laterais, onde o WRF é forçado pelo ICON."
+  ]
+}

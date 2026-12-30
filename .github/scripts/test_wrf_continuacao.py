@@ -19,7 +19,7 @@ sys.path.insert(0, str(HERE))
 import wrf_continuacao as W
 
 ROOT = HERE.parents[1]
-PRODUCTS = ("cbr4", "cim4", "cim5", "cim8", "metbr4", "sudeste4", "sudeste5", "tarc3")
+PRODUCTS = ("cbr4", "cim4", "cim5", "cim8", "metbr4", "sudeste4", "sudeste5", "tarc3", "tsa3")
 INIT = dt.datetime(2026, 12, 22, 6)
 NY, NX = 5, 7
 
