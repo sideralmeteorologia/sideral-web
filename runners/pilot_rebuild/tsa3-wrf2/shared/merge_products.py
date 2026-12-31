@@ -20,6 +20,8 @@ def main():
     ap.add_argument("--output-dir",default="model-products")
     ap.add_argument("--partial",action="store_true",
                     help="Aceita só os segmentos já prontos (0..k, contíguos) para publicação parcial")
+    ap.add_argument("--allow-incomplete-last",action="store_true",
+                    help="Com --partial: o último segmento pode estar no meio (publicação hora a hora)")
     args=ap.parse_args()
     root,p,c,runner=cfg()
     artifacts=Path(args.artifacts_root).resolve()
@@ -108,6 +110,14 @@ def main():
                 shutil.copy2(src,out/asset)
             vertical_copied=True
     frames.sort(key=lambda x:x["time"])
+    if args.partial and args.allow_incomplete_last:
+        # Segmento em andamento: exige só horários de hora em hora, sem buraco, desde o F000.
+        from datetime import datetime, timedelta
+        stamps=[datetime.strptime(f["time"][:19],"%Y-%m-%d_%H:%M:%S") for f in frames]
+        gaps=[a for a,b in zip(stamps,stamps[1:]) if b-a!=timedelta(hours=1)]
+        if not frames or gaps or len(frames)>expected_count or len(frames)<=3*(expected_segments-1):
+            raise SystemExit(f"{p}: horários parciais inválidos ({len(frames)}; buracos após {gaps[:3]})")
+        expected_count=len(frames)
     if len(frames)!=expected_count: raise SystemExit(f"{p}: esperados {expected_count} horários únicos; encontrados {len(frames)}")
     # Sondagens por ponto (Skew-T click-to-point no navegador). Opcional: qualquer falha
     # só deixa a rodada sem soundings.bin, nunca impede a publicação.
@@ -152,7 +162,7 @@ def main():
            "verticalProfile":{"file":"vertical-f000.npz","grid":"grid.json","forecastHour":0,"levels":"all native WRF mass levels"}}
     if cells3d: final["cells3d"]={"format":"C3D1","frames":sorted(cells3d,key=lambda x:x["time"])}
     if soundings: final["soundings"]=soundings
-    if args.partial and expected_segments<total_segments:
+    if args.partial and (expected_segments<total_segments or args.allow_incomplete_last):
         final["partial"]=True
         final["availableForecastHours"]=expected_count-1
         final["segmentsAvailable"]=expected_segments

@@ -177,7 +177,8 @@ def main():
                 "inputs": diagnostics,
             })
 
-            if write_sounding_hour is not None:
+            # Publicação hora a hora (live_publish.py): sondagens só saem no fim do segmento.
+            if write_sounding_hour is not None and os.environ.get("WRF_POST_SKIP_SOUNDINGS") != "1":
                 try:
                     write_sounding_hour(path, out)
                 except Exception as exc:  # opcional: o quadro sai sem sondagem, nunca falha
@@ -204,7 +205,7 @@ def main():
 
     variant = os.environ.get("MODEL_VARIANT", "wrf")
     resolution = int(os.environ["WRF_TARGET_RESOLUTION_KM"])
-    if args.files:
+    if args.files and os.environ.get("WRF_POST_SKIP_VERTICAL") != "1":
         write_profile_outputs(sorted(args.files)[0], out, os.environ["WRF_PRODUCT_MODEL"], os.environ["WRF_PRODUCT_KEY"], variant, resolution)
     manifest = out / "metadata.json"
     manifest.write_text(json.dumps({

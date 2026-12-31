@@ -90,6 +90,9 @@ def main() -> int:
     run_id = pmr.get("SOURCE_RUN_ID")
     path, name = pmr.get("SOURCE_WORKFLOW_PATH"), pmr.get("SOURCE_WORKFLOW_NAME")
     segment = int(pmr.get("SEGMENT_INDEX", "0"))
+    # Cada publicação precisa de branches live próprias: o push é forçado e apagaria os
+    # arquivos que o manifesto anterior ainda aponta. Hora a hora usa sNN-hHH.
+    label = pmr.get("PARTIAL_LIVE_LABEL", "") or f"s{segment:02d}"
     if not repo or not run_id or not path:
         raise RuntimeError("SOURCE_REPOSITORY, SOURCE_RUN_ID e SOURCE_WORKFLOW_PATH são obrigatórios.")
     if pmr.get("SOURCE_BRANCH", pmr.get("GITHUB_REF_NAME")) != "main":
@@ -159,7 +162,7 @@ def main() -> int:
     live_names = []
     branch_of: dict[str, str] = {}
     for index, group in enumerate(groups):
-        live = f"{branch}{LIVE_MARK}{run_id}-s{segment:02d}" + (f"-{index + 1}" if index else "")
+        live = f"{branch}{LIVE_MARK}{run_id}-{label}" + (f"-{index + 1}" if index else "")
         live_names.append(live)
         for asset in group:
             branch_of[asset.name] = live
@@ -204,7 +207,7 @@ def main() -> int:
         "assetCount": sum(len(record["parts"]) for record in records),
         "files": records,
         "notes": [
-            "Publicação PARCIAL: rodada ainda em andamento; os horários crescem a cada segmento de 3 h.",
+            "Publicação PARCIAL: rodada ainda em andamento; os horários crescem durante a integração.",
             "Os dados ficam só nas branches raw (parts[].url). A Release recebe a rodada completa ao final.",
         ],
     }

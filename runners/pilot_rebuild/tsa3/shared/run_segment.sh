@@ -51,7 +51,35 @@ finish_watch() {
     { echo "**$PRODUCT_ID F$START_HOUR-F$END_HOUR**: $(cat "$WATCH_FILE")"; echo; } >> "$GITHUB_STEP_SUMMARY"
   fi
 }
-trap finish_watch EXIT
+# Publicação hora a hora (live_publish.py): extrai e publica cada horário enquanto o WRF
+# integra. LIVE_HOURLY_PUBLISH=1 publica (main); LIVE_HOURLY_PUBLISH=dry só ensaia.
+LIVE_PID=""
+LIVE_WORK="${RUNNER_TEMP:-/tmp}/$PRODUCT_ID-ao-vivo"
+start_live() {  # $1 = pasta onde o WRF grava os wrfout; $2 = 1 para incluir o horário inicial
+  [[ "${LIVE_HOURLY_PUBLISH:-0}" == "1" || "${LIVE_HOURLY_PUBLISH:-0}" == "dry" ]] || return 0
+  local label="$WRF_PRODUCT_MODEL" key="$WRF_PRODUCT_KEY" extra=()
+  if [[ "$MODEL_VARIANT" == "wrf2" ]]; then label="$WRF_PRODUCT_MODEL_WRF2"; key="$WRF_PRODUCT_KEY_WRF2"; fi
+  [[ "$2" == "1" ]] && extra+=(--include-start)
+  [[ "$LIVE_HOURLY_PUBLISH" == "dry" ]] && extra+=(--dry-run)
+  [[ -n "${LIVE_PREV_ARTIFACTS:-}" ]] && extra+=(--prev-artifacts "$LIVE_PREV_ARTIFACTS")
+  rm -rf "$LIVE_WORK"; mkdir -p "$LIVE_WORK"
+  WRF_PRODUCT_MODEL="$label" WRF_PRODUCT_KEY="$key" SEGMENT_INDEX="$SEGMENT_INDEX" \
+    python3 "$RUNNER_DIR/shared/live_publish.py" --watch-dir "$1" --init "$RUN_DATE$RUN_CYCLE" \
+      --start-hour "$START_HOUR" --end-hour "$END_HOUR" --segment-index "$SEGMENT_INDEX" \
+      --work "$LIVE_WORK" "${extra[@]}" &
+  LIVE_PID=$!
+}
+stop_live() {  # espera o vigia terminar o que estiver fazendo (até 8 min), sem nunca falhar
+  [[ -n "$LIVE_PID" ]] || return 0
+  touch "$LIVE_WORK/stop"
+  local waited=0
+  while kill -0 "$LIVE_PID" 2>/dev/null && (( waited < 480 )); do sleep 5; waited=$((waited + 5)); done
+  kill "$LIVE_PID" 2>/dev/null || true
+  wait "$LIVE_PID" 2>/dev/null || true
+  LIVE_PID=""
+  rm -rf "$LIVE_WORK"
+}
+trap 'stop_live; finish_watch' EXIT
 
 INPUT="$ROOT/$PRODUCT_ID"_restart_input
 RUN_ENV="$ROOT/$PRODUCT_ID-run.env"
@@ -122,7 +150,9 @@ PY
     bash "$RUNNER_DIR/shared/bench_microphysics.sh" "$ROOT/wrf_work" "$RUNNER_DIR/shared/ensure_wrf_runtime.sh"
     exit $?
   fi
+  start_live "$ROOT/wrf_work/run" 1
   prepare_source 0
+  stop_live
   POST_INPUT="$ROOT/wrf_work/run"
   test -s "$POST_INPUT/wrfinput_d01" || { echo "wrfinput_d01 ausente após REAL.EXE" >&2; exit 28; }
   test -s "$POST_INPUT/wrfbdy_d01" || { echo "wrfbdy_d01 ausente após REAL.EXE" >&2; exit 27; }
@@ -158,7 +188,9 @@ else
   test -s "$ROOT/wrf_work/run/wrfinput_d01" || { echo "ICON/WPS não gerou wrfinput_d01" >&2; exit 28; }
   cp -f "$ROOT/wrf_work/run/wrfbdy_d01" "$INPUT/normalized/wrfbdy_d01"
   export WRF_RESTART_DIR="$INPUT/normalized"
+  start_live "$ROOT/$PRODUCT_ID"_restart_work/run 0
   bash "$RUNNER_DIR/shared/run_restart_segment.sh" "$START_HOUR" "$END_HOUR" "$WRF_RESTART_DIR"
+  stop_live
   POST_INPUT="$ROOT/$PRODUCT_ID"_segment_output
   test -s "$POST_INPUT/namelist.restart.input" || { echo "Namelist de restart não foi preservado" >&2; exit 29; }
   cp -f "$POST_INPUT/namelist.restart.input" "$ROOT/$NAMELIST_NAME"
