@@ -1,0 +1,31 @@
+{
+  "schema": "sideral-global-nwp-model-status-v1",
+  "model_key": "gfs_ai",
+  "status": "partial",
+  "run_utc": "2027-01-01T06:00:00+00:00",
+  "message": "2 regiões preparadas; 1976 campos GRIB convertidos para JSON; 22 ocorrências de coleta/regrade registradas.",
+  "errors": [
+    "F024 aigfs/pres: RuntimeError: aigfs/pres F024 falhou após 1 tentativa(s): ValueError: 🦨 GRIB2 file not found: self.model='aigfs' self.date=Timestamp('2027-01-01 06:00:00') self.fxx=24",
+    "F066 aigfs/sfc: RuntimeError: aigfs/sfc F066 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F066.",
+    "F060 aigfs/sfc: RuntimeError: aigfs/sfc F060 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F060.",
+    "F072 aigfs/sfc: RuntimeError: aigfs/sfc F072 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F072.",
+    "F240 aigfs/sfc: RuntimeError: aigfs/sfc F240 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F240.",
+    "F252 aigfs/pres: RuntimeError: aigfs/pres F252 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/pres F252.",
+    "F246 aigfs/sfc: RuntimeError: aigfs/sfc F246 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F246.",
+    "F246 aigfs/pres: RuntimeError: aigfs/pres F246 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/pres F246.",
+    "F258 aigfs/pres: RuntimeError: aigfs/pres F258 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/pres F258.",
+    "F264 aigfs/sfc: RuntimeError: aigfs/sfc F264 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F264.",
+    "F270 aigfs/sfc: RuntimeError: aigfs/sfc F270 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F270.",
+    "F288 aigfs/pres: RuntimeError: aigfs/pres F288 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/pres F288.",
+    "F282 aigfs/sfc: RuntimeError: aigfs/sfc F282 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F282.",
+    "F294 aigfs/sfc: RuntimeError: aigfs/sfc F294 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F294.",
+    "F300 aigfs/pres: RuntimeError: aigfs/pres F300 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/pres F300.",
+    "F306 aigfs/sfc: RuntimeError: aigfs/sfc F306 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F306.",
+    "F318 aigfs/sfc: RuntimeError: aigfs/sfc F318 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F318.",
+    "F330 aigfs/sfc: RuntimeError: aigfs/sfc F330 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F330.",
+    "F324 aigfs/sfc: RuntimeError: aigfs/sfc F324 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F324.",
+    "F378 aigfs/pres: RuntimeError: aigfs/pres F378 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/pres F378.",
+    "F384 aigfs/sfc: RuntimeError: aigfs/sfc F384 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/sfc F384.",
+    "F384 aigfs/pres: RuntimeError: aigfs/pres F384 falhou após 4 tentativa(s): RuntimeError: Herbie terminou sem retornar GRIB2 válido para aigfs/pres F384."
+  ]
+}
