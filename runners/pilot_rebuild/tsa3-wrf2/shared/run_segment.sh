@@ -147,7 +147,7 @@ PY
   if [[ "${WRF_BENCH_ONLY:-0}" == "1" ]]; then
     # Teste de custo: prepara os met_em e compara as microfísicas; não faz a previsão.
     prepare_source 1
-    bash "$RUNNER_DIR/shared/bench_microphysics.sh" "$ROOT/wrf_work" "$RUNNER_DIR/shared/ensure_wrf_runtime.sh"
+    bash "${WRF_BENCH_SCRIPT:-$RUNNER_DIR/shared/bench_microphysics.sh}" "$ROOT/wrf_work" "$RUNNER_DIR/shared/ensure_wrf_runtime.sh"
     exit $?
   fi
   start_live "$ROOT/wrf_work/run" 1

@@ -1,0 +1,150 @@
+name: TESTE | TSA WRF em vários runners (Tailscale)
+
+# Mede o TSA WRF (mesma grade e física) com 4 processos num runner, 8 em dois e 16 em quatro,
+# ligados pela rede do Tailscale (segredo TS_AUTHKEY). Só mede; não publica nada.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nifty-hamilton-5dywz8]
+    paths: [.github/workflows/mpi-multi-wrf-test.yml, .github/scripts/mpi_multi/bench_multinode.sh]
+
+permissions:
+  contents: write
+  packages: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  RDV_BRANCH: mpi-rendezvous-${{ github.run_id }}-${{ github.run_attempt }}
+  SIDERAL_WRF_IMAGE: ghcr.io/sideralmeteorologia/wrf-wps@sha256:a05badc35e99415b3ba5208fd8449b1261dbbaf2e527c8943ad2f4a27d11771b
+
+jobs:
+  preparar:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Conferir segredo e criar branch de encontro
+        env:
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+        run: |
+          [[ -n "$TS_AUTHKEY" ]] || { echo "::error::Segredo TS_AUTHKEY ausente"; exit 1; }
+          sha=$(gh api repos/${{ github.repository }}/git/ref/heads/main --jq .object.sha)
+          gh api -X POST repos/${{ github.repository }}/git/refs -f ref="refs/heads/$RDV_BRANCH" -f sha="$sha" >/dev/null
+
+  no:
+    needs: preparar
+    name: nó ${{ matrix.node }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [0, 1, 2, 3]
+    env:
+      NODE: ${{ matrix.node }}
+      MPI_BENCH_DIR: ${{ github.workspace }}/../mpibench
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Entrar na rede do Tailscale
+        env:
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+        run: |
+          curl -fsSL https://tailscale.com/install.sh | sh
+          sudo tailscale up --authkey "$TS_AUTHKEY" --hostname "sideral-wrf-${{ github.run_id }}-$NODE" --accept-dns=false
+          echo "MY_TAILNET_IP=$(tailscale ip -4 | head -1)" >> "$GITHUB_ENV"
+
+      - name: Baixar a imagem do WRF
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull "$SIDERAL_WRF_IMAGE"
+
+      - name: Subir o contêiner com sshd
+        run: |
+          set -euo pipefail
+          D="$(realpath -m "$MPI_BENCH_DIR")"; echo "MPI_BENCH_DIR=$D" >> "$GITHUB_ENV"; mkdir -p "$D"
+          docker run -d --name mpinode --network host --shm-size=4g --ulimit memlock=-1 \
+            -v "$D:$D" -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" "$SIDERAL_WRF_IMAGE" sleep infinity
+          docker exec mpinode bash -lc '
+            set -e
+            apt-get update -qq && apt-get install -y -qq --no-install-recommends openssh-server openssh-client >/dev/null
+            mkdir -p /run/sshd /root/.ssh && chmod 700 /root/.ssh && ssh-keygen -A >/dev/null
+            printf "Port 2222\nPermitRootLogin prohibit-password\nPasswordAuthentication no\nPermitUserEnvironment yes\nUseDNS no\n" > /etc/ssh/sshd_config.d/mpi.conf
+            printf "Host *\n  Port 2222\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n  LogLevel ERROR\n" > /root/.ssh/config
+            printf "PATH=/usr/local/bin:/usr/bin:/bin\nOMPI_ALLOW_RUN_AS_ROOT=1\nOMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1\nOMPI_MCA_btl_vader_single_copy_mechanism=none\n" > /root/.ssh/environment
+            /usr/sbin/sshd'
+
+      - name: Trocar chave SSH
+        run: |
+          set -euo pipefail
+          R="python3 .github/scripts/mpi_multi/rdv.py"
+          if [[ "$NODE" == 0 ]]; then
+            docker exec mpinode bash -lc "ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/id_ed25519 && cat /root/.ssh/id_ed25519.pub > /root/.ssh/authorized_keys"
+            docker exec mpinode cat /root/.ssh/id_ed25519.pub > "$RUNNER_TEMP/key.pub"
+            $R put key.pub "$RUNNER_TEMP/key.pub"
+          else
+            $R wait key.pub --timeout 1800
+            $R get key.pub "$RUNNER_TEMP/key.pub"
+            docker exec -i mpinode bash -lc "cat > /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys" < "$RUNNER_TEMP/key.pub"
+            echo "{\"ip\": \"$MY_TAILNET_IP\", \"node\": $NODE}" > "$RUNNER_TEMP/ready.json"
+            $R put "ready$NODE.json" "$RUNNER_TEMP/ready.json"
+          fi
+
+      # ---- só o nó 0: dados de entrada e medição ----
+      - name: Set up Python 3.12
+        if: matrix.node == 0
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install scientific dependencies
+        if: matrix.node == 0
+        run: python -m pip install --disable-pip-version-check -r runners/requirements-wrf.txt
+      - name: Restore WPS static geography cache
+        if: matrix.node == 0
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wps-geog
+          key: wps-geog-low-res-mandatory-v1
+          fail-on-cache-miss: true
+      - name: Restore 30-second geography cache
+        if: matrix.node == 0
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wps-geog30
+          key: wps-geog-30s-sa-v1
+          fail-on-cache-miss: true
+      - name: Preparar o caso e medir
+        if: matrix.node == 0
+        env:
+          SOURCE_MODEL: icon
+          MODEL_VARIANT: wrf
+          WRF2_TOMORROW: '0'
+          WRF_PRODUCT_ID: tsa3
+          WRF_SCHEDULED_CYCLE: ''
+          WRF_NO_FALLBACK: '1'
+          WRF_BENCH_ONLY: '1'
+          WRF_BENCH_MINUTES: '15'
+          WRF_BENCH_SCRIPT: ${{ github.workspace }}/.github/scripts/mpi_multi/bench_multinode.sh
+          CHECKPOINT_TAG: mpi-bench-${{ github.run_id }}
+          WPS_GEOG_TARBALL: ${{ runner.temp }}/wps-geog/geog_low_res_mandatory.tar.gz
+          WPS_GEOG30_TARBALL: ${{ runner.temp }}/wps-geog30/geog30.tar.gz
+        run: bash runners/pilot_rebuild/tsa3/shared/run_segment.sh 0 3 0 1
+
+      - name: Avisar os outros nós que acabou
+        if: always() && matrix.node == 0
+        run: |
+          echo done > "$RUNNER_TEMP/done.txt"
+          python3 .github/scripts/mpi_multi/rdv.py put done.txt "$RUNNER_TEMP/done.txt" || true
+
+      - name: Esperar o nó 0
+        if: matrix.node != 0
+        run: python3 .github/scripts/mpi_multi/rdv.py wait done.txt --timeout 9000
+
+      - name: Sair da rede do Tailscale
+        if: always()
+        run: sudo tailscale logout || true
+
+  limpar:
+    needs: [preparar, no]
+    if: always() && needs.preparar.result == 'success'
+    runs-on: ubuntu-22.04
+    steps:
+      - run: gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/$RDV_BRANCH" || true
