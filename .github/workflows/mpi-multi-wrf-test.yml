@@ -131,7 +131,7 @@ jobs:
       - name: Avisar os outros nós que acabou
         if: always() && matrix.node == 0
         run: |
-          echo done > "$RUNNER_TEMP/done.txt"
+          echo fim > "$RUNNER_TEMP/done.txt"
           python3 .github/scripts/mpi_multi/rdv.py put done.txt "$RUNNER_TEMP/done.txt" || true
 
       - name: Esperar o nó 0
