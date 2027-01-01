@@ -106,7 +106,7 @@ jobs:
           TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
         run: |
           set -euo pipefail
-          for attempt in 1 2 3; do curl -fsSL https://tailscale.com/install.sh | sh && break; sleep 15; done
+          for _ in 1 2 3; do curl -fsSL https://tailscale.com/install.sh | sh && break; sleep 15; done
           sudo tailscale up --authkey "$TS_AUTHKEY" --hostname "tsa-${{ github.run_id }}-s${SEGMENT_INDEX}-n${NODE}" --accept-dns=false
           echo "MY_TAILNET_IP=$(tailscale ip -4 | head -1)" >> "$GITHUB_ENV"
 
