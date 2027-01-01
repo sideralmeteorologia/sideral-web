@@ -16,7 +16,8 @@ import rdv
 N = int(os.environ["NODES"])
 MAX_GROUP = int(os.environ.get("MAX_GROUP", "6"))
 MAX_LINK_MS = float(os.environ.get("MAX_LINK_MS", "15"))
-READY_WAIT_S = int(os.environ.get("READY_WAIT_S", "420"))
+READY_WAIT_S = int(os.environ.get("READY_WAIT_S", "300"))
+GRACE_S = int(os.environ.get("GRACE_S", "300"))
 # fração do ganho ideal (medida até 4 nós; 5 e 6 extrapolados)
 EFF = {1: 1.0, 2: 0.84, 3: 0.80, 4: 0.73, 5: 0.68, 6: 0.63}
 
@@ -30,20 +31,25 @@ def load(prefix):
     return out
 
 
-t0 = time.time()
+t0 = time.time(); first = None
 while True:
     ready = load("ready")
-    waited = time.time() - t0
-    # todos presentes; ou o prazo venceu e já há alguém; ou a fila do GitHub segurou todos demais
-    if len(ready) == N or (waited > READY_WAIT_S and ready) or waited > 1500:
+    now = time.time()
+    if ready and first is None:
+        first = now
+    # todos presentes; ou o prazo mínimo passou e já deu 5 min de tolerância desde a primeira
+    # chegada (a fila do GitHub solta os runners aos poucos); ou 25 min sem ninguém
+    if len(ready) == N or (first is not None and now - t0 > READY_WAIT_S and now - first > GRACE_S) or now - t0 > 1500:
         break
     time.sleep(10)
 if not ready:
     sys.exit("nenhum runner se apresentou em 25 min")
+present = sorted(ready)
+rdv.put("presentes.json", json.dumps(present).encode())   # os runners medem latência só entre estes
 t1 = time.time()
 while True:
     lat = load("lat")
-    if set(ready) <= set(lat) or time.time() - t1 > 240 or len(ready) == 1:
+    if set(present) <= set(lat) or time.time() - t1 > 240 or len(present) == 1:
         break
     time.sleep(10)
 

@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""Mede a latência (tailscale ping) deste nó até os outros presentes e publica lat<NODE>.json.
-
-Espera os ready<i>.json de todos os NODES nós por até LAT_WAIT_S segundos (padrão 420) e mede
-os que apareceram: runner que ficou na fila do GitHub não segura o segmento."""
+"""Mede a latência (tailscale ping) deste nó até os outros presentes e publica lat<NODE>.json."""
 import json, os, re, statistics, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rdv
 
 node, n = int(os.environ["NODE"]), int(os.environ["NODES"])
-wait_s = int(os.environ.get("LAT_WAIT_S", "420"))
-t0 = time.time()
-while True:
-    got = {i: rdv.get(f"ready{i}.json") for i in range(n)}
-    if all(got.values()) or time.time() - t0 > wait_s:
-        break
+wait_s = int(os.environ.get("LAT_WAIT_S", "1800"))
+# Com coordenador (segmento operacional): espera a lista de presentes que ele publica.
+# Sem coordenador (teste): espera todos os NODES nós.
+t0 = time.time(); present = None
+while time.time() - t0 < wait_s:
+    raw = rdv.get("presentes.json")
+    if raw:
+        present = json.loads(raw); break
+    if os.environ.get("LAT_NO_COORD") == "1" and all(rdv.get(f"ready{i}.json") for i in range(n)):
+        present = list(range(n)); break
     time.sleep(10)
-ips = {i: json.loads(v)["ip"] for i, v in got.items() if v}
+if present is None:
+    present = [i for i in range(n) if rdv.get(f"ready{i}.json")]
+if node not in present:
+    print("este runner chegou depois da lista de presentes; não mede latência")
+    sys.exit(0)
+ips = {i: json.loads(rdv.get(f"ready{i}.json"))["ip"] for i in present}
 out = {}
 for j, ip in ips.items():
     if j == node:
