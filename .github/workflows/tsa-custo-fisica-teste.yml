@@ -1,0 +1,55 @@
+name: TESTE | Custo da física do TSA (um runner)
+
+# Mede, na mesma máquina e no mesmo caso do TSA, s/passo de Thompson, NSSL com advecção padrão
+# e NSSL com WENO (configuração atual). Usa bench_microphysics.sh. Só mede; não publica nada.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nifty-hamilton-5dywz8]
+    paths: [.github/workflows/tsa-custo-fisica-teste.yml]
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  custo:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SIDERAL_WRF_IMAGE: ghcr.io/sideralmeteorologia/wrf-wps@sha256:a05badc35e99415b3ba5208fd8449b1261dbbaf2e527c8943ad2f4a27d11771b
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check -r runners/requirements-wrf.txt
+      - name: Baixar a imagem do WRF
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull "$SIDERAL_WRF_IMAGE"
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wps-geog
+          key: wps-geog-low-res-mandatory-v1
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wps-geog30
+          key: wps-geog-30s-sa-v1
+          fail-on-cache-miss: true
+      - name: Medir
+        env:
+          SOURCE_MODEL: icon
+          MODEL_VARIANT: wrf
+          WRF2_TOMORROW: '0'
+          WRF_PRODUCT_ID: tsa3
+          WRF_SCHEDULED_CYCLE: ''
+          WRF_NO_FALLBACK: '1'
+          WRF_BENCH_ONLY: '1'
+          WRF_BENCH_MINUTES: '15'
+          CHECKPOINT_TAG: custo-${{ github.run_id }}
+          WPS_GEOG_TARBALL: ${{ runner.temp }}/wps-geog/geog_low_res_mandatory.tar.gz
+          WPS_GEOG30_TARBALL: ${{ runner.temp }}/wps-geog30/geog30.tar.gz
+        run: bash runners/pilot_rebuild/tsa3/shared/run_segment.sh 0 3 0 1
