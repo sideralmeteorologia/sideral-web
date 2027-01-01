@@ -1,0 +1,59 @@
+name: SIDERAL | TSA granizo do ensaio (temporário)
+
+# TEMPORÁRIO: confere o HAILCAST depois do restart no ensaio multi-runner. Sai antes do merge.
+on:
+  push:
+    branches: [claude/nifty-hamilton-5dywz8]
+    paths:
+      - '.github/workflows/tsa-granizo-teste.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  granizo:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install --disable-pip-version-check numpy netCDF4
+          sudo apt-get install -y -qq netcdf-bin >/dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          name: wrf-tsa3-products-0-53179932239
+          run-id: 53179932239
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/p0
+      - uses: actions/download-artifact@v4
+        with:
+          name: wrf-tsa3-products-1-53179932239
+          run-id: 53179932239
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/p1
+      - uses: actions/download-artifact@v4
+        with:
+          name: wrf-tsa3-checkpoint-6-53179932239
+          run-id: 53179932239
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/ck
+      - name: HAILCAST por hora e variáveis do wrfrst
+        run: |
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import sys, numpy as np
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          for d in ("p0", "p1"):
+              for f in sorted(p for p in (root / d).rglob("*.npz") if "sounding" not in p.as_posix() and not p.name.startswith("vertical")):
+                  z = np.load(f)
+                  g = lambda k: float(np.nanmax(z[k])) if k in z.files else float("nan")
+                  print(d, f.stem, "hailcast_mm %.2f" % g("severe_hailcastDiameterMax"), "hailDcol_m %.4f" % g("hail_diameter_column_max_m"),
+                        "Wmax %.1f" % g("updraft_velocity_max_ms"), "refl %.0f" % g("reflectivity_composite_dbz"))
+          PY
+          cd "$RUNNER_TEMP/ck" && ls -la
+          tar -tf ./*.tar | head -30
+          f=$(tar -tf ./*.tar | grep wrfrst | head -1); tar -xf ./*.tar "$f"
+          ncdump -h "$f" | grep -i -E "hail|dtact" || echo "nenhuma variável de granizo no wrfrst"
