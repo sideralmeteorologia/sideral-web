@@ -98,6 +98,12 @@ WRFEXE="$(docker run --rm --entrypoint /bin/bash "$IMAGE" -lc "find / -type f -p
 test -n "$WRFEXE"
 
 set +e
+if [[ "${WRF_EXTERNAL_MPI:-0}" == "1" ]]; then
+  echo "WRF $WRF_PRODUCT_ID restart F$START_H-F$END_H em vários runners; restart=$EXPECTED_RST"
+  bash "$RUNNER_DIR/shared/mpi_multi_run.sh" "$WORK/run" 2>&1 | tee "$WORK/run/rsl.out.restart"
+  STATUS=${PIPESTATUS[0]}
+  echo "WRF_MPI_EXIT_CODE=$STATUS" >> "$WORK/run/rsl.out.restart"
+else
 docker run --rm --entrypoint /bin/bash   -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1   -e WRF_MPI_PROCS="$MPI_PROCS" -e WRF_PRODUCT_ID="$WRF_PRODUCT_ID" -e WRFEXE="$WRFEXE"   -e START_H="$START_H" -e END_H="$END_H"   -v "$WORK/run:/run" "$IMAGE" -lc '
     set -u
     cd /run
@@ -109,6 +115,7 @@ docker run --rm --entrypoint /bin/bash   -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALL
     exit "$rc"
   '
 STATUS=$?
+fi
 set -e
 
 cp -f "$WORK/run/rsl.out.restart" "$OUTPUT/" 2>/dev/null || true

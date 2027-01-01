@@ -287,7 +287,7 @@ chmod -R a+rwX "$WORK"
 RUNTIME_HELPER="$RUNNER_DIR/shared/ensure_wrf_runtime.sh"
 test -s "$RUNTIME_HELPER" || { echo "Runtime helper ausente: $RUNTIME_HELPER" >&2; exit 12; }
 
-docker run --rm --entrypoint /bin/bash -e LOCAL_USER_ID="$HOST_UID" -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 -e WRF_BOUNDARY_ONLY="${WRF_BOUNDARY_ONLY:-0}" -e WRF_PRODUCT_ID="$WRF_PRODUCT_ID" -e ICON_READY="$ICON_READY" -v "$WORK:/work" -v "$RUNTIME_HELPER:/ensure_runtime.sh:ro" "$IMAGE" -lc '
+docker run --rm --entrypoint /bin/bash -e LOCAL_USER_ID="$HOST_UID" -e OMPI_ALLOW_RUN_AS_ROOT=1 -e OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 -e WRF_BOUNDARY_ONLY="${WRF_BOUNDARY_ONLY:-0}" -e WRF_EXTERNAL_MPI="${WRF_EXTERNAL_MPI:-0}" -e WRF_PRODUCT_ID="$WRF_PRODUCT_ID" -e ICON_READY="$ICON_READY" -v "$WORK:/work" -v "$RUNTIME_HELPER:/ensure_runtime.sh:ro" "$IMAGE" -lc '
 set -euo pipefail
 cd /work
 echo "$WRF_PRODUCT_ID: WRF_BOUNDARY_ONLY=${WRF_BOUNDARY_ONLY:-0}"
@@ -358,12 +358,30 @@ if [[ "${WRF_BOUNDARY_ONLY:-0}" == "1" ]]; then
   exit 0
 fi
 
+if [[ "${WRF_EXTERNAL_MPI:-0}" == "1" ]]; then
+  echo "=== $WRF_PRODUCT_ID: wrf.exe roda em vários runners (fora deste contêiner) ==="
+  exit 0
+fi
+
 echo "=== WRF $WRF_PRODUCT_ID / REFL_10CM NATIVO ==="
 report_rsl() { for f in rsl.error.*; do echo "===== $f: $(grep -ci cfl "$f" || true) linhas com CFL ====="; grep -iE "cfl|fatal|error|nan|sigsegv|forrtl" "$f" | head -n 40 || true; tail -n 40 "$f" || true; done; }
 mpirun --allow-run-as-root --oversubscribe --bind-to none -np 4 /comsoftware/wrf/WRF/main/wrf.exe 2>&1 | tee wrf.stdout || { STATUS=$?; report_rsl; exit "$STATUS"; }
 grep -q "SUCCESS COMPLETE WRF" rsl.error.0000 || { report_rsl; exit 51; }
 ls -lh wrfout_d01_* wrfrst_d01_* wrfbdy_d01 | tee /work/wrf-files.txt
 '
+
+if [[ "${WRF_EXTERNAL_MPI:-0}" == "1" && "${WRF_BOUNDARY_ONLY:-0}" != "1" ]]; then
+  set +e
+  bash "$RUNNER_DIR/shared/mpi_multi_run.sh" "$WORK/run" 2>&1 | tee "$WORK/wrf-multi.stdout"
+  MPI_RC=${PIPESTATUS[0]}
+  set -e
+  if ! grep -q "SUCCESS COMPLETE WRF" "$WORK/run/rsl.error.0000" 2>/dev/null; then
+    for f in "$WORK/run"/rsl.error.0000; do grep -iE "cfl|fatal|error|nan|sigsegv|forrtl" "$f" | head -n 40; tail -n 40 "$f"; done || true
+    echo "WRF $WRF_PRODUCT_ID em vários runners falhou (mpirun=$MPI_RC)" >&2
+    exit 51
+  fi
+  ls -lh "$WORK/run"/wrfout_d01_* "$WORK/run"/wrfrst_d01_* "$WORK/run/wrfbdy_d01" | tee "$WORK/wrf-files.txt"
+fi
 
 if [[ "${WRF_BOUNDARY_ONLY:-0}" != "1" ]]; then
   EXPECTED_RESTART_TIME="$(date -u -d "$RUN_DATE $RUN_CYCLE:00 UTC +$WRF_END_HOUR hours" +%Y-%m-%d_%H:%M:%S)"

@@ -1,0 +1,393 @@
+name: SIDERAL | TSA | segmento em vários runners
+
+# Um segmento do TSA WRF 3 km espalhado por vários runners ligados pela rede do Tailscale
+# (segredo TS_AUTHKEY). Abre até 8 runners; "coordenar" mede a latência entre eles e escolhe a
+# cadeia que mais acelera o WRF (até 6 runners, ligações diretas de até 15 ms). O primeiro da
+# cadeia é o líder: prepara os dados, roda o segmento (run_segment.sh) com o wrf.exe espalhado
+# pelo grupo (mpi_multi_run.sh), grava checkpoint e produtos e publica no site. Os outros do
+# grupo só emprestam os processadores; os que ficaram de fora saem na hora. Sem grupo (todos
+# longe uns dos outros), o líder roda sozinho, como antes.
+on:
+  workflow_call:
+    inputs:
+      start_hour:
+        required: true
+        type: number
+      end_hour:
+        required: true
+        type: number
+      segment_index:
+        required: true
+        type: number
+      cold_start:
+        required: true
+        type: boolean
+      previous_hour:
+        required: true
+        type: number
+      publish_partial:
+        required: false
+        default: true
+        type: boolean
+      scheduled_cycle:
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+  packages: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  RDV_BRANCH: tsa-mpi-${{ github.run_id }}-${{ inputs.segment_index }}-${{ github.run_attempt }}
+  NODES: '8'
+  SIDERAL_WRF_IMAGE: ghcr.io/sideralmeteorologia/wrf-wps@sha256:a05badc35e99415b3ba5208fd8449b1261dbbaf2e527c8943ad2f4a27d11771b
+
+jobs:
+  preparar:
+    name: F${{ inputs.start_hour }}-F${{ inputs.end_hour }} · encontro
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Conferir segredo e criar a branch de encontro
+        env:
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+        run: |
+          [[ -n "$TS_AUTHKEY" ]] || { echo "::error::Segredo TS_AUTHKEY ausente"; exit 1; }
+          sha=$(gh api "repos/${{ github.repository }}/git/ref/heads/main" --jq .object.sha)
+          gh api -X POST "repos/${{ github.repository }}/git/refs" -f ref="refs/heads/$RDV_BRANCH" -f sha="$sha" >/dev/null
+
+  coordenar:
+    name: F${{ inputs.start_hour }}-F${{ inputs.end_hour }} · escolher grupo
+    needs: preparar
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts/mpi_multi
+      - name: Escolher o grupo
+        run: python3 .github/scripts/mpi_multi/coord.py
+
+  no:
+    name: F${{ inputs.start_hour }}-F${{ inputs.end_hour }} · runner ${{ matrix.node }}
+    needs: preparar
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    # Runner que falha fora do papel de líder não derruba o segmento; "limpar" confere se o
+    # líder entregou o checkpoint.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      NODE: ${{ matrix.node }}
+      SOURCE_MODEL: icon
+      MODEL_VARIANT: wrf
+      WRF2_TOMORROW: '0'
+      WRF_PRODUCT_ID: tsa3
+      SEGMENT_START_HOUR: ${{ inputs.start_hour }}
+      SEGMENT_END_HOUR: ${{ inputs.end_hour }}
+      SEGMENT_INDEX: ${{ inputs.segment_index }}
+      PREVIOUS_HOUR: ${{ inputs.previous_hour }}
+      COLD_START_FLAG: ${{ inputs.cold_start && '1' || '0' }}
+      WRF_SCHEDULED_CYCLE: ${{ inputs.scheduled_cycle }}
+      RDV: python3 .github/scripts/mpi_multi/rdv.py
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Entrar na rede do Tailscale
+        env:
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+        run: |
+          set -euo pipefail
+          for _ in 1 2 3; do curl -fsSL https://tailscale.com/install.sh | sh && break; sleep 15; done
+          sudo tailscale up --authkey "$TS_AUTHKEY" --hostname "tsa-${{ github.run_id }}-s${SEGMENT_INDEX}-n${NODE}" --accept-dns=false
+          echo "MY_TAILNET_IP=$(tailscale ip -4 | head -1)" >> "$GITHUB_ENV"
+
+      - name: Baixar a imagem do WRF
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin \
+               && docker pull "$SIDERAL_WRF_IMAGE"; then exit 0; fi
+            sleep $((attempt * 30))
+          done
+          exit 1
+
+      - name: Subir o contêiner do MPI (sshd na porta 2222)
+        run: |
+          set -euo pipefail
+          docker run -d --name mpinode --network host --shm-size=4g --ulimit memlock=-1 \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" "$SIDERAL_WRF_IMAGE" sleep infinity
+          docker exec mpinode bash -lc '
+            set -e
+            for attempt in 1 2 3; do
+              apt-get update -qq && apt-get install -y -qq --no-install-recommends openssh-server openssh-client >/dev/null && break
+              sleep 10
+            done
+            mkdir -p /run/sshd /root/.ssh && chmod 700 /root/.ssh && ssh-keygen -A >/dev/null
+            printf "Port 2222\nPermitRootLogin prohibit-password\nPasswordAuthentication no\nPermitUserEnvironment yes\nUseDNS no\n" > /etc/ssh/sshd_config.d/mpi.conf
+            printf "Host *\n  Port 2222\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n  LogLevel ERROR\n" > /root/.ssh/config
+            printf "PATH=/usr/local/bin:/usr/bin:/bin\nOMPI_ALLOW_RUN_AS_ROOT=1\nOMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1\nOMPI_MCA_btl_vader_single_copy_mechanism=none\n" > /root/.ssh/environment
+            ssh-keygen -q -t ed25519 -N "" -f /root/.ssh/id_ed25519
+            /usr/sbin/sshd'
+
+      - name: Apresentar este runner
+        run: |
+          set -euo pipefail
+          docker exec mpinode cat /root/.ssh/id_ed25519.pub > "$RUNNER_TEMP/key.pub"
+          $RDV put "key$NODE.pub" "$RUNNER_TEMP/key.pub"
+          REGION="$(curl -s -m 3 -H Metadata:true 'http://169.254.169.254/metadata/instance/compute/location?api-version=2021-02-01&format=text' || true)"
+          echo "{\"ip\": \"$MY_TAILNET_IP\", \"node\": $NODE, \"region\": \"${REGION:-?}\"}" > "$RUNNER_TEMP/ready.json"
+          $RDV put "ready$NODE.json" "$RUNNER_TEMP/ready.json"
+
+      - name: Medir latência até os outros runners
+        run: python3 .github/scripts/mpi_multi/latency.py
+
+      - name: Receber o grupo e o papel deste runner
+        run: |
+          set -euo pipefail
+          $RDV wait grupo.json --timeout 2400
+          $RDV get grupo.json "$RUNNER_TEMP/grupo.json"
+          cat "$RUNNER_TEMP/grupo.json"
+          read -r ROLE HOSTS <<<"$(python3 - "$RUNNER_TEMP/grupo.json" <<'PY'
+          import json, os, sys
+          g = json.load(open(sys.argv[1])); me = int(os.environ["NODE"])
+          role = "lider" if g["nodes"][0] == me else ("membro" if me in g["nodes"] else "fora")
+          print(role, ",".join(f"{ip}:4" for ip in g["ips"]) if len(g["nodes"]) > 1 else "-")
+          PY
+          )"
+          echo "Papel deste runner: $ROLE; grupo: $HOSTS"
+          echo "ROLE=$ROLE" >> "$GITHUB_ENV"
+          if [[ "$ROLE" != fora ]]; then
+            # aceita a chave de todos os runners do grupo (o líder entra por ssh nos outros)
+            for i in $(python3 -c "import json;print(' '.join(map(str,json.load(open('$RUNNER_TEMP/grupo.json'))['nodes'])))"); do
+              $RDV get "key$i.pub" "$RUNNER_TEMP/k$i.pub" && cat "$RUNNER_TEMP/k$i.pub"
+            done > "$RUNNER_TEMP/authorized_keys"
+            docker exec -i mpinode bash -lc "cat > /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys" < "$RUNNER_TEMP/authorized_keys"
+          fi
+          if [[ "$ROLE" == lider && "$HOSTS" != "-" ]]; then
+            echo "WRF_EXTERNAL_MPI=1" >> "$GITHUB_ENV"
+            echo "MPI_HOSTS=$HOSTS" >> "$GITHUB_ENV"
+          fi
+
+      - name: Emprestar os processadores até o líder terminar
+        if: env.ROLE == 'membro'
+        run: $RDV wait fim.txt --timeout 20400
+
+      # ---------------- líder: o mesmo trabalho de wrf-pilot-segment.yml ----------------
+      - name: Restore preceding portable checkpoint
+        if: env.ROLE == 'lider' && !inputs.cold_start
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-tsa3-checkpoint-${{ inputs.previous_hour }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/pilot-checkpoint
+
+      - name: Restore cold-start ICON regional cache
+        if: env.ROLE == 'lider' && !inputs.cold_start
+        id: icon_cache
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: wrf-tsa3-icon-cache-${{ github.run_id }}
+          path: ${{ runner.temp }}/icon-cache
+
+      - name: Set up Python 3.12
+        if: env.ROLE == 'lider'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install scientific dependencies
+        if: env.ROLE == 'lider'
+        run: python -m pip install --disable-pip-version-check -r runners/requirements-wrf.txt
+
+      - name: Extract preceding checkpoint
+        if: env.ROLE == 'lider' && !inputs.cold_start
+        run: |
+          set -euo pipefail
+          python3 runners/pilot_rebuild/tsa3/shared/artifact_bundle.py extract-checkpoint \
+            --end-hour "$PREVIOUS_HOUR" --archive "$RUNNER_TEMP/pilot-checkpoint/tsa3-checkpoint-f$PREVIOUS_HOUR.tar"
+
+      - name: Validate isolated runner
+        if: env.ROLE == 'lider'
+        run: |
+          set -euo pipefail
+          python3 runners/pilot_rebuild/tsa3/shared/validate_runner.py
+          python3 -m unittest discover -s runners/pilot_rebuild/tsa3/shared -p 'test_*.py'
+
+      - name: Restore WPS static geography cache
+        if: env.ROLE == 'lider'
+        id: geog_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wps-geog
+          key: wps-geog-low-res-mandatory-v1
+
+      - name: Download WPS static geography on cache miss
+        if: env.ROLE == 'lider' && steps.geog_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/wps-geog"
+          curl -fL --retry 6 --retry-all-errors --retry-delay 15 --connect-timeout 30 --max-time 1200 \
+            -o "$RUNNER_TEMP/wps-geog/geog_low_res_mandatory.tar.gz" \
+            https://www2.mmm.ucar.edu/wrf/src/wps_files/geog_low_res_mandatory.tar.gz
+
+      - name: Restore 30-second geography cache
+        if: env.ROLE == 'lider'
+        id: geog30_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wps-geog30
+          key: wps-geog-30s-sa-v1
+
+      - name: Build 30-second geography on cache miss
+        if: env.ROLE == 'lider' && steps.geog30_cache.outputs.cache-hit != 'true'
+        run: python3 .github/scripts/wps_geog_30s.py "$RUNNER_TEMP/wps-geog30/geog30.tar.gz"
+
+      - name: Download earlier segments for hourly publication
+        id: live_prev
+        if: env.ROLE == 'lider' && inputs.publish_partial && github.ref == 'refs/heads/main' && inputs.segment_index > 0
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wrf-tsa3-products-*-${{ github.run_id }}
+          path: ${{ runner.temp }}/live-previous
+          merge-multiple: false
+
+      - name: Run cold start or true restart
+        if: env.ROLE == 'lider'
+        env:
+          LIVE_HOURLY_PUBLISH: ${{ (inputs.publish_partial && github.ref == 'refs/heads/main' && (inputs.segment_index == 0 || steps.live_prev.outcome == 'success')) && '1' || '0' }}
+          LIVE_PREV_ARTIFACTS: ${{ steps.live_prev.outcome == 'success' && format('{0}/live-previous', runner.temp) || '' }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_WORKFLOW_NAME: ${{ github.workflow }}
+          SOURCE_WORKFLOW_REF: ${{ github.workflow_ref }}
+          SOURCE_COMMIT_SHA: ${{ github.sha }}
+          SOURCE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          CHECKPOINT_TAG: wrf-tsa3-checkpoint-${{ inputs.end_hour }}-${{ github.run_id }}
+          WRF_NO_FALLBACK: '1'
+          WPS_GEOG_TARBALL: ${{ runner.temp }}/wps-geog/geog_low_res_mandatory.tar.gz
+          WPS_GEOG30_TARBALL: ${{ runner.temp }}/wps-geog30/geog30.tar.gz
+        run: |
+          set -euo pipefail
+          if [[ "$COLD_START_FLAG" == "0" && "${{ steps.icon_cache.outcome }}" == "success" ]]; then
+            export ICON_CACHE_DIR="$RUNNER_TEMP/icon-cache"
+          fi
+          echo "Grupo do WRF: ${MPI_HOSTS:-só este runner}"
+          bash runners/pilot_rebuild/tsa3/shared/run_segment.sh \
+            "$SEGMENT_START_HOUR" "$SEGMENT_END_HOUR" "$SEGMENT_INDEX" "$COLD_START_FLAG"
+
+      - name: Liberar os outros runners do grupo
+        if: always() && env.ROLE == 'lider'
+        run: |
+          echo fim > "$RUNNER_TEMP/fim.txt"
+          $RDV put fim.txt "$RUNNER_TEMP/fim.txt" || true
+
+      - name: Build portable checkpoint
+        if: env.ROLE == 'lider'
+        run: |
+          python3 runners/pilot_rebuild/tsa3/shared/artifact_bundle.py checkpoint --end-hour "$SEGMENT_END_HOUR"
+          tar -tf "tsa3-checkpoint-f$SEGMENT_END_HOUR.tar" >/dev/null
+
+      - name: Upload exact restart checkpoint
+        if: env.ROLE == 'lider'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-tsa3-checkpoint-${{ inputs.end_hour }}-${{ github.run_id }}
+          path: tsa3-checkpoint-f${{ inputs.end_hour }}.tar
+          if-no-files-found: error
+          retention-days: 2
+
+      - name: Upload cold-start ICON regional cache
+        if: env.ROLE == 'lider' && inputs.cold_start
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-tsa3-icon-cache-${{ github.run_id }}
+          path: tsa3_icon_cache/
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload segment JSON and grids
+        if: env.ROLE == 'lider'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-tsa3-products-${{ inputs.segment_index }}-${{ github.run_id }}
+          path: |
+            tsa3-products-${{ inputs.segment_index }}.json
+            tsa3_products_${{ inputs.segment_index }}/
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Download this run's segment products for partial publication
+        id: partial_download
+        if: env.ROLE == 'lider' && inputs.publish_partial && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wrf-tsa3-products-*-${{ github.run_id }}
+          path: ${{ runner.temp }}/partial-products
+          merge-multiple: false
+
+      - name: Publish partial forecast to the site
+        if: env.ROLE == 'lider' && inputs.publish_partial && github.ref == 'refs/heads/main' && steps.partial_download.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 20
+        env:
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_WORKFLOW_NAME: ${{ github.workflow }}
+          SOURCE_WORKFLOW_REF: ${{ github.workflow_ref }}
+          SOURCE_COMMIT_SHA: ${{ github.sha }}
+          SOURCE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          FH="$(sed -n 's/^WRF_FORECAST_HOURS=//p' runners/pilot_rebuild/tsa3/profile.env | tr -d "'\"")"
+          if (( SEGMENT_END_HOUR >= FH )); then
+            echo "Último segmento: a publicação final da rodada cuida do site."
+            exit 0
+          fi
+          ref="${SOURCE_WORKFLOW_REF#*/*/}"
+          export SOURCE_WORKFLOW_PATH="${ref%@*}"
+          python3 runners/pilot_rebuild/tsa3/shared/merge_products.py --partial \
+            --artifacts-root "$RUNNER_TEMP/partial-products" --output-dir "$RUNNER_TEMP/partial-merged"
+          python3 .github/scripts/publish_partial_release.py "$RUNNER_TEMP/partial-merged"
+
+      - name: Package diagnostics on failure
+        if: failure() && env.ROLE == 'lider'
+        run: python3 runners/pilot_rebuild/tsa3/shared/artifact_bundle.py diagnostics
+
+      - name: Keep failure diagnostics
+        if: failure() && env.ROLE == 'lider'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-tsa3-diagnostics-${{ inputs.segment_index }}-${{ github.run_id }}
+          path: tsa3-diagnostics-failure.tar
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Sair da rede do Tailscale
+        if: always()
+        run: sudo tailscale logout || true
+
+  limpar:
+    name: F${{ inputs.start_hour }}-F${{ inputs.end_hour }} · limpar
+    needs: [preparar, coordenar, no]
+    if: always() && needs.preparar.result == 'success'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - run: gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/$RDV_BRANCH" || true
+      # O segmento só vale se o líder terminou: confere o checkpoint deste segmento.
+      - name: Conferir o checkpoint do segmento
+        run: |
+          n=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?name=wrf-tsa3-checkpoint-${{ inputs.end_hour }}-${{ github.run_id }}" --jq .total_count)
+          [[ "$n" -ge 1 ]] || { echo "::error::Nenhum runner terminou o segmento F${{ inputs.start_hour }}-F${{ inputs.end_hour }}"; exit 1; }

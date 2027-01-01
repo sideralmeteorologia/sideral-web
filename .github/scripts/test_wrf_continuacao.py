@@ -19,7 +19,8 @@ sys.path.insert(0, str(HERE))
 import wrf_continuacao as W
 
 ROOT = HERE.parents[1]
-PRODUCTS = ("cbr4", "cim4", "cim5", "cim8", "metbr4", "sudeste4", "sudeste5", "tarc3", "tsa3")
+# tsa3 fora: o WRF1 do TSA vai só até F024 e o WRF2 dele está desligado (01/01/2027).
+PRODUCTS = ("cbr4", "cim4", "cim5", "cim8", "metbr4", "sudeste4", "sudeste5", "tarc3")
 INIT = dt.datetime(2026, 12, 22, 6)
 NY, NX = 5, 7
 

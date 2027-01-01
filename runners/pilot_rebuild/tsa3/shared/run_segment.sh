@@ -120,7 +120,7 @@ prepare_source() {
     "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET_HOURS" > "$RUN_ENV"
 }
 
-BOUNDARY_GROUP_END=$((START_HOUR + 3))
+BOUNDARY_GROUP_END=$END_HOUR   # contorno do ICON até o fim do segmento (3 ou 6 h)
 (( BOUNDARY_GROUP_END > WRF_FORECAST_HOURS )) && BOUNDARY_GROUP_END="$WRF_FORECAST_HOURS"
 export WRF_START_HOUR="$START_HOUR" WRF_END_HOUR="$END_HOUR"
 export WRF_BOUNDARY_END_HOUR="$BOUNDARY_GROUP_END"
@@ -147,7 +147,7 @@ PY
   if [[ "${WRF_BENCH_ONLY:-0}" == "1" ]]; then
     # Teste de custo: prepara os met_em e compara as microfísicas; não faz a previsão.
     prepare_source 1
-    bash "$RUNNER_DIR/shared/bench_microphysics.sh" "$ROOT/wrf_work" "$RUNNER_DIR/shared/ensure_wrf_runtime.sh"
+    bash "${WRF_BENCH_SCRIPT:-$RUNNER_DIR/shared/bench_microphysics.sh}" "$ROOT/wrf_work" "$RUNNER_DIR/shared/ensure_wrf_runtime.sh"
     exit $?
   fi
   start_live "$ROOT/wrf_work/run" 1

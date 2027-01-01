@@ -85,7 +85,31 @@ jobs:
             "sudeste-wrf-4km-12z-icon.yml":("sudeste4",48),
             "sudeste-wrf-4km-18z-icon.yml":("sudeste4",48),
           }
-          for filename in sorted(expected):
+          # TSA: F024 em 4 segmentos de 6 h, cada um num grupo de runners (tsa-segmento-multi.yml),
+          # duas rodadas por dia; o WRF2 do TSA está desligado (só manual).
+          tsa=yaml.load((root/"tsa-wrf-3km-icon.yml").read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
+          tsa_env=tsa.get("env",{})
+          assert (tsa_env.get("WRF_PRODUCT_ID"),tsa_env.get("MODEL_VARIANT"),tsa_env.get("WRF2_TOMORROW"))==("tsa3","wrf","0")
+          assert "workflow_dispatch" in tsa["on"] and len(tsa["on"]["schedule"])==2
+          tsa_jobs=tsa["jobs"]
+          assert {j for j in tsa_jobs if j.startswith("seg")}=={"seg00","seg01","seg02","seg03"}
+          for i in range(4):
+              job=tsa_jobs["seg"+str(i).zfill(2)]
+              assert job["uses"]=="./.github/workflows/tsa-segmento-multi.yml" and job["secrets"]=="inherit"
+              arg=job["with"]
+              assert (int(arg["start_hour"]),int(arg["end_hour"]),int(arg["segment_index"]),int(arg["previous_hour"]))==(i*6,i*6+6,i,i*6)
+              assert arg["cold_start"]==("true" if i==0 else "false")
+              if i: assert job["needs"]=="seg"+str(i-1).zfill(2)
+          assert set(tsa_jobs["publish"]["needs"])=={"seg00","seg01","seg02","seg03"}
+          tsa_profile=dict(l.split("=",1) for l in Path("runners/pilot_rebuild/tsa3/profile.env").read_text(encoding="utf-8").splitlines() if "=" in l and not l.startswith("#"))
+          assert tsa_profile["WRF_FORECAST_HOURS"].strip("'")=="24" and tsa_profile["WRF_SEGMENT_HOURS"].strip("'")=="6"
+          tsa2=yaml.load((root/"tsa-wrf-3km-wrf2-icon.yml").read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
+          assert set(tsa2["on"])=={"workflow_dispatch"},tsa2["on"]
+          multi=yaml.load((root/"tsa-segmento-multi.yml").read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
+          assert multi["jobs"]["no"]["timeout-minutes"]=="360"
+          expected_generic=expected-{"tsa-wrf-3km-icon.yml","tsa-wrf-3km-wrf2-icon.yml"}
+
+          for filename in sorted(expected_generic):
               cfg=yaml.load((root/filename).read_text(encoding="utf-8"),Loader=yaml.BaseLoader)
               env=cfg.get("env",{})
               variant="wrf2" if "wrf2-icon" in filename else "wrf"
@@ -151,7 +175,7 @@ jobs:
                   assert present,filename
               else:
                   assert not present,filename
-          print("Validated 8 independent regional products, WRF1/WRF2, all 3-hour sequential segments.")
+          print("Validated 8 independent regional products: WRF1/WRF2 in 3-hour segments; TSA in 6-hour multi-runner segments.")
           PY
       - name: Testar a continuação WRF1 -> WRF2
         run: |

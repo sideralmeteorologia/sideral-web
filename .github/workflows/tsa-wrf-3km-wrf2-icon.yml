@@ -3,11 +3,10 @@ name: SIDERAL | TSA WRF 3 km | ICON | WRF2
 # Continuação do WRF1: quando ele termina, este workflow pega o estado final (F042) e segue
 # por mais 24 h, em vez de partir do zero do ICON. O WRF2 começa 24 h depois do WRF1; as horas
 # que os dois têm em comum (F000-F018 daqui, F024-F042 de lá) são os quadros do próprio WRF1.
+#
+# DESLIGADO desde 01/01/2027: o WRF1 passou a ir só até F024, duas vezes por dia, e esta
+# continuação (que parte do F042 do WRF1) deixou de fazer sentido. Fica só manual.
 on:
-  workflow_run:
-    workflows:
-      - "SIDERAL | TSA WRF 3 km | ICON | WRF"
-    types: [completed]
   workflow_dispatch:
     inputs:
       wrf1_run_id:
