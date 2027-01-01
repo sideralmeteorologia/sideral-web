@@ -1,0 +1,16 @@
+{
+  "schema": "sideral-global-nwp-model-status-v1",
+  "model_key": "icon_dwd",
+  "status": "partial",
+  "run_utc": "2027-01-01T06:00:00+00:00",
+  "message": "1 regiões preparadas; 2681 campos GRIB convertidos para JSON; 7 ocorrências de coleta/regrade registradas.",
+  "errors": [
+    "VMAX_10M/single/f000-f011: 1 combinações ausentes.",
+    "single-set06-TD_2M/f060-f071: DownloadError: could not download weather/nwp/v1/m/icon/p/TD_2M/r/2027-01-01T12:00/s/PT060H00M.grib2: ",
+    "single-set05-RELHUM_2M/f060-f071: DownloadError: could not download weather/nwp/v1/m/icon/p/RELHUM_2M/r/2027-01-01T12:00/s/PT067H00M.grib2: ",
+    "pressure-set01-FI/f132-f165: DownloadError: could not download weather/nwp/v1/m/icon/p/FI/lvt1/100/lv1/25000/r/2027-01-01T12:00/s/PT132H00M.grib2: ",
+    "single-set11-V_10M/f132-f165: DownloadError: could not download weather/nwp/v1/m/icon/p/V_10M/r/2027-01-01T12:00/s/PT144H00M.grib2: ",
+    "pressure-set03-T/f132-f165: DownloadError: could not download weather/nwp/v1/m/icon/p/T/lvt1/100/lv1/85000/r/2027-01-01T12:00/s/PT138H00M.grib2: ",
+    "pressure-set05-V/f132-f165: DownloadError: could not download weather/nwp/v1/m/icon/p/V/lvt1/100/lv1/25000/r/2027-01-01T12:00/s/PT141H00M.grib2: peer closed connection without sending complete message body (received 3407545 bytes, expected 3729072)"
+  ]
+}
