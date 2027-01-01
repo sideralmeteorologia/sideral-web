@@ -1,0 +1,71 @@
+name: TESTE | Rede entre runners (MPI em várias máquinas)
+
+# Teste isolado da ideia de dividir um segmento do WRF entre vários runners, pela rede do
+# Tailscale (segredo TS_AUTHKEY: chave reutilizável e efêmera). Mede latência, vazão e se a
+# ligação é direta ou pelo relé (DERP). Não publica nada.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nifty-hamilton-5dywz8]
+    paths: [.github/workflows/mpi-multi-runner-probe.yml, .github/scripts/mpi_multi/probe.py]
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  RDV_BRANCH: mpi-rendezvous-${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  preparar:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Conferir segredo do Tailscale
+        env:
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+        run: |
+          [[ -n "$TS_AUTHKEY" ]] || { echo "::error::Segredo TS_AUTHKEY ausente (Settings > Secrets and variables > Actions)"; exit 1; }
+      - name: Criar branch de encontro
+        run: |
+          sha=$(gh api repos/${{ github.repository }}/git/ref/heads/main --jq .object.sha)
+          gh api -X POST repos/${{ github.repository }}/git/refs -f ref="refs/heads/$RDV_BRANCH" -f sha="$sha" >/dev/null
+
+  sonda:
+    needs: preparar
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Entrar na rede do Tailscale
+        env:
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+        run: |
+          curl -fsSL https://tailscale.com/install.sh | sh
+          sudo tailscale up --authkey "$TS_AUTHKEY" --hostname "sideral-${{ github.run_id }}-${{ matrix.node }}" --accept-dns=false
+          tailscale ip -4
+      - name: Sondar rede
+        env:
+          NODE: ${{ matrix.node }}
+          NODES: "4"
+        run: python3 .github/scripts/mpi_multi/probe.py
+      - name: Sair da rede do Tailscale
+        if: always()
+        run: sudo tailscale logout || true
+
+  resumo:
+    needs: [preparar, sonda]
+    if: always() && needs.preparar.result == 'success'
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Resumo e limpeza
+        run: |
+          for i in 0 1 2 3; do
+            for k in info result; do
+              echo "=== $k$i"; gh api "repos/${{ github.repository }}/contents/$k$i.json?ref=$RDV_BRANCH" --jq .content 2>/dev/null | base64 -d || echo ausente
+            done
+          done
+          gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/$RDV_BRANCH" || true
