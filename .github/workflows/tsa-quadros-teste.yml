@@ -1,0 +1,40 @@
+name: SIDERAL | TSA quadros do ensaio (temporário)
+
+# TEMPORÁRIO: tira a refletividade composta do 1º segmento do ensaio multi-runner e anexa a um
+# rascunho de Release (não público). Sai do PR antes do merge.
+on:
+  push:
+    branches: [claude/nifty-hamilton-5dywz8]
+    paths:
+      - '.github/workflows/tsa-quadros-teste.yml'
+      - '.github/scripts/tsa_quadros_teste.py'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  quadros:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check numpy
+      - uses: actions/download-artifact@v4
+        with:
+          name: wrf-tsa3-products-0-53179932239
+          run-id: 53179932239
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/tsa3
+      - run: python3 .github/scripts/tsa_quadros_teste.py "$RUNNER_TEMP/tsa3" "$RUNNER_TEMP/quadros"
+      - name: Rascunho de Release com os quadros
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tar -C "$RUNNER_TEMP/quadros" -cf "$RUNNER_TEMP/quadros.tar" .
+          gh release create "tsa-quadros-teste-${{ github.run_id }}" --draft --target "${{ github.sha }}" \
+            --title "TSA quadros do ensaio (temporário)" --notes "Rascunho temporário; pode apagar." \
+            "$RUNNER_TEMP/quadros.tar"
