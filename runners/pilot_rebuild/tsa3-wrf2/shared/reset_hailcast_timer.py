@@ -17,9 +17,11 @@ import netCDF4
 
 def reset(path: str) -> float | None:
     with netCDF4.Dataset(path, "r+") as ds:
-        if "haildtacttime" not in ds.variables:
+        # No wrfrst o WRF grava o campo em maiúsculas (HAILDTACTTIME); aceita qualquer grafia.
+        name = next((n for n in ds.variables if n.lower() == "haildtacttime"), None)
+        if name is None:
             return None
-        var = ds.variables["haildtacttime"]
+        var = ds.variables[name]
         before = float(var[:].max())
         var[:] = 0.0
         return before

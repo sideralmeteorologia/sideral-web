@@ -25,7 +25,8 @@ permissions:
   packages: read
 
 concurrency:
-  group: wrf-pilot-tsa3-${{ github.ref }}-${{ inputs.fonte || 'icon' }}
+  # O ICON mantém o grupo de sempre (uma rodada por vez); o teste do ECMWF tem grupo próprio.
+  group: wrf-pilot-tsa3-${{ github.ref }}${{ inputs.fonte == 'ecmwf' && '-ecmwf' || '' }}
   cancel-in-progress: false
 
 env:
