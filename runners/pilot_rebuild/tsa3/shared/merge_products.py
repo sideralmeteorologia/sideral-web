@@ -31,7 +31,8 @@ def main():
     res=int(c["WRF_TARGET_RESOLUTION_KM"]); e_we=int(c["WRF_E_WE"]); e_sn=int(c["WRF_E_SN"])
     dx=int(c["WRF_DX_METERS"]); dy=int(c["WRF_DY_METERS"])
     expected_count=int(c["WRF_FORECAST_HOURS"])+1
-    expected_segments=(int(c["WRF_FORECAST_HOURS"])+2)//3
+    seg_h=int(c.get("WRF_SEGMENT_HOURS") or 3)
+    expected_segments=(int(c["WRF_FORECAST_HOURS"])+seg_h-1)//seg_h
     metas=sorted(artifacts.rglob(f"{p}-products-*.json"))
     total_segments=expected_segments
     if args.partial:
@@ -39,7 +40,7 @@ def main():
         if not indices or indices!=list(range(len(indices))):
             raise SystemExit(f"{p}: segmentos parciais devem ser contíguos a partir do 0; encontrados {indices}")
         expected_segments=len(indices)
-        expected_count=min(3*expected_segments,int(c["WRF_FORECAST_HOURS"]))+1
+        expected_count=min(seg_h*expected_segments,int(c["WRF_FORECAST_HOURS"]))+1
     if len(metas)!=expected_segments:
         raise SystemExit(f"{p}: esperados {expected_segments} JSONs de segmento; encontrados {len(metas)}")
     frames=[]; seen=set(); severe_methods={}; severe_frames_by_time={}; severe_available_times={}; severe_field_names=set(); products={}; cells3d=[]
@@ -115,7 +116,7 @@ def main():
         from datetime import datetime, timedelta
         stamps=[datetime.strptime(f["time"][:19],"%Y-%m-%d_%H:%M:%S") for f in frames]
         gaps=[a for a,b in zip(stamps,stamps[1:]) if b-a!=timedelta(hours=1)]
-        if not frames or gaps or len(frames)>expected_count or len(frames)<=3*(expected_segments-1):
+        if not frames or gaps or len(frames)>expected_count or len(frames)<=seg_h*(expected_segments-1):
             raise SystemExit(f"{p}: horários parciais inválidos ({len(frames)}; buracos após {gaps[:3]})")
         expected_count=len(frames)
     if len(frames)!=expected_count: raise SystemExit(f"{p}: esperados {expected_count} horários únicos; encontrados {len(frames)}")

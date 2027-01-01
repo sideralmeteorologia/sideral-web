@@ -1,10 +1,12 @@
 name: SIDERAL | TSA WRF 3 km | ICON | WRF
 
 on:
-  # Uma rodada leva cerca de 32-35 h: a do dia seguinte espera a anterior terminar (concurrency),
-  # e cada segmento já publica no site ao terminar, sem esperar o F042.
+  # Duas rodadas por dia (ICON 00Z e 12Z), até F024, em 4 segmentos de 6 h. Cada segmento roda
+  # num grupo de runners escolhido por latência (tsa-segmento-multi.yml) e publica no site hora
+  # a hora. Meta: rodada inteira em até ~8 h. O ICON de cada ciclo fica pronto ~2h40 depois.
   schedule:
-    - cron: "13 4 * * *"
+    - cron: "53 2 * * *"
+    - cron: "53 14 * * *"
   workflow_dispatch:
 
 permissions:
@@ -25,196 +27,52 @@ env:
 
 jobs:
   seg00:
-    uses: ./.github/workflows/wrf-pilot-segment.yml
+    uses: ./.github/workflows/tsa-segmento-multi.yml
+    secrets: inherit
     with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
       start_hour: 0
-      end_hour: 3
+      end_hour: 6
       segment_index: 0
       cold_start: true
       previous_hour: 0
       publish_partial: true
-  # Horas do ICON depois de F042, para o WRF2 continuar esta rodada (não atrasa nem derruba o WRF1).
-  icon_wrf2:
-    needs: seg00
-    uses: ./.github/workflows/wrf-continuacao-icon.yml
-    with:
-      product_id: tsa3-wrf2
   seg01:
     needs: seg00
-    uses: ./.github/workflows/wrf-pilot-segment.yml
+    uses: ./.github/workflows/tsa-segmento-multi.yml
+    secrets: inherit
     with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
-      start_hour: 3
-      end_hour: 6
-      segment_index: 1
-      cold_start: false
-      previous_hour: 3
-      publish_partial: true
-  seg02:
-    needs: seg01
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
       start_hour: 6
-      end_hour: 9
-      segment_index: 2
+      end_hour: 12
+      segment_index: 1
       cold_start: false
       previous_hour: 6
       publish_partial: true
-  seg03:
-    needs: seg02
-    uses: ./.github/workflows/wrf-pilot-segment.yml
+  seg02:
+    needs: seg01
+    uses: ./.github/workflows/tsa-segmento-multi.yml
+    secrets: inherit
     with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
-      start_hour: 9
-      end_hour: 12
-      segment_index: 3
-      cold_start: false
-      previous_hour: 9
-      publish_partial: true
-  seg04:
-    needs: seg03
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
       start_hour: 12
-      end_hour: 15
-      segment_index: 4
+      end_hour: 18
+      segment_index: 2
       cold_start: false
       previous_hour: 12
       publish_partial: true
-  seg05:
-    needs: seg04
-    uses: ./.github/workflows/wrf-pilot-segment.yml
+  seg03:
+    needs: seg02
+    uses: ./.github/workflows/tsa-segmento-multi.yml
+    secrets: inherit
     with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
-      start_hour: 15
-      end_hour: 18
-      segment_index: 5
-      cold_start: false
-      previous_hour: 15
-      publish_partial: true
-  seg06:
-    needs: seg05
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
       start_hour: 18
-      end_hour: 21
-      segment_index: 6
+      end_hour: 24
+      segment_index: 3
       cold_start: false
       previous_hour: 18
       publish_partial: true
-  seg07:
-    needs: seg06
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
-      start_hour: 21
-      end_hour: 24
-      segment_index: 7
-      cold_start: false
-      previous_hour: 21
-      publish_partial: true
-  seg08:
-    needs: seg07
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
-      start_hour: 24
-      end_hour: 27
-      segment_index: 8
-      cold_start: false
-      previous_hour: 24
-      publish_partial: true
-  seg09:
-    needs: seg08
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
-      start_hour: 27
-      end_hour: 30
-      segment_index: 9
-      cold_start: false
-      previous_hour: 27
-      publish_partial: true
-  seg10:
-    needs: seg09
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
-      start_hour: 30
-      end_hour: 33
-      segment_index: 10
-      cold_start: false
-      previous_hour: 30
-      publish_partial: true
-  seg11:
-    needs: seg10
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
-      start_hour: 33
-      end_hour: 36
-      segment_index: 11
-      cold_start: false
-      previous_hour: 33
-      publish_partial: true
-  seg12:
-    needs: seg11
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
-      start_hour: 36
-      end_hour: 39
-      segment_index: 12
-      cold_start: false
-      previous_hour: 36
-      publish_partial: true
-  seg13:
-    needs: seg12
-    uses: ./.github/workflows/wrf-pilot-segment.yml
-    with:
-      product_id: tsa3
-      model_variant: wrf
-      wrf2_tomorrow: '0'
-      start_hour: 39
-      end_hour: 42
-      segment_index: 13
-      cold_start: false
-      previous_hour: 39
-      publish_partial: true
   publish:
-    name: Merge F000-F042 and publish JSON Release
+    name: Merge F000-F024 and publish JSON Release
     runs-on: ubuntu-22.04
-    needs: [seg00, seg01, seg02, seg03, seg04, seg05, seg06, seg07, seg08, seg09, seg10, seg11, seg12, seg13]
+    needs: [seg00, seg01, seg02, seg03]
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}

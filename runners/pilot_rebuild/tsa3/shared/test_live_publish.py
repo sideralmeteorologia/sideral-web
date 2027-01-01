@@ -40,6 +40,7 @@ class LivePublishTest(unittest.TestCase):
         self.product = self.runner.name
         self.variant = "wrf2" if self.product.endswith("-wrf2") else "wrf"
         self.cfg = profile(self.runner)
+        self.seg = int(self.cfg.get("WRF_SEGMENT_HOURS") or 3)
         self.tmp = Path(tempfile.mkdtemp(prefix="live-test-"))
         ws_runner = self.tmp / "ws" / "runners" / "pilot_rebuild" / self.product
         (ws_runner / "catalogs").mkdir(parents=True)
@@ -89,11 +90,11 @@ class LivePublishTest(unittest.TestCase):
         folder.mkdir(parents=True)
         (folder / "grid.json").write_text("{}")
         np.savez_compressed(folder / "vertical-f000.npz", x=np.zeros(1))
-        (prev / f"{self.product}-products-0.json").write_text(json.dumps(self.meta([0, 1, 2, 3], folder, True)))
+        (prev / f"{self.product}-products-0.json").write_text(json.dumps(self.meta(list(range(self.seg + 1)), folder, True)))
         return prev.parent
 
     def watcher(self, hours: list[int], prev: Path | None) -> live_publish.Watcher:
-        args = argparse.Namespace(watch_dir=str(self.tmp / "run"), init=f"{BASE:%Y%m%d%H}", start_hour=3, end_hour=6,
+        args = argparse.Namespace(watch_dir=str(self.tmp / "run"), init=f"{BASE:%Y%m%d%H}", start_hour=self.seg, end_hour=2 * self.seg,
                                   segment_index=1, work=str(self.tmp / "work"), prev_artifacts=str(prev or ""),
                                   include_start=False, dry_run=True)
         w = live_publish.Watcher(args)
@@ -113,23 +114,25 @@ class LivePublishTest(unittest.TestCase):
 
     def test_window_skips_first_and_last_hour_of_restart(self) -> None:
         w = self.watcher([], None)
-        self.assertFalse(w.wanted(BASE + dt.timedelta(hours=3)))
-        self.assertTrue(w.wanted(BASE + dt.timedelta(hours=4)))
-        self.assertTrue(w.wanted(BASE + dt.timedelta(hours=5)))
-        self.assertFalse(w.wanted(BASE + dt.timedelta(hours=6)))
+        s = self.seg
+        self.assertFalse(w.wanted(BASE + dt.timedelta(hours=s)))
+        for h in range(s + 1, 2 * s):
+            self.assertTrue(w.wanted(BASE + dt.timedelta(hours=h)))
+        self.assertFalse(w.wanted(BASE + dt.timedelta(hours=2 * s)))
 
     def test_partial_with_half_segment(self) -> None:
-        meta = self.merged_meta(self.watcher([4, 5], self.previous_segment()))
+        s = self.seg
+        meta = self.merged_meta(self.watcher([s + 1, s + 2], self.previous_segment()))
         self.assertIsNotNone(meta)
-        self.assertEqual(meta["frameCount"], 6)
+        self.assertEqual(meta["frameCount"], s + 3)
         self.assertTrue(meta["partial"])
-        self.assertEqual(meta["availableForecastHours"], 5)
+        self.assertEqual(meta["availableForecastHours"], s + 2)
         # Sondagens só dos segmentos fechados: o arquivo sai igual ao já publicado.
-        self.assertEqual(len(meta["soundings"]["hours"]), 4)
-        self.assertEqual(len(meta["cells3d"]["frames"]), 6)
+        self.assertEqual(len(meta["soundings"]["hours"]), s + 1)
+        self.assertEqual(len(meta["cells3d"]["frames"]), s + 3)
 
     def test_gap_is_refused(self) -> None:
-        w = self.watcher([5], self.previous_segment())
+        w = self.watcher([self.seg + 2], self.previous_segment())
         out = io.StringIO()
         with redirect_stdout(out):
             w.publish()

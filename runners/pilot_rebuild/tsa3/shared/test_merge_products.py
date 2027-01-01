@@ -41,7 +41,8 @@ class WRFSegmentMergeIntegrationTest(unittest.TestCase):
 
         helper = json.loads((source_runner / "shared" / "severe_diagnostics_catalog.json").read_text(encoding="utf-8"))
         severe_ids = [item["id"] for item in helper["fields"]]
-        expected_segments = (forecast_hours + 2) // 3
+        seg_h = int(profile.get("WRF_SEGMENT_HOURS") or 3)
+        expected_segments = (forecast_hours + seg_h - 1) // seg_h
         expected_frames = forecast_hours + 1
         base_time = dt.datetime(2026, 11, 30, 0, 0, 0, tzinfo=dt.timezone.utc)
 
@@ -55,8 +56,8 @@ class WRFSegmentMergeIntegrationTest(unittest.TestCase):
             artifacts = root / "artifacts"
             artifacts.mkdir()
             for segment in range(expected_segments):
-                start_hour = segment * 3
-                end_hour = min(start_hour + 3, forecast_hours)
+                start_hour = segment * seg_h
+                end_hour = min(start_hour + seg_h, forecast_hours)
                 segment_root = artifacts / f"segment-{segment:02d}"
                 products_dir = segment_root / f"{product}_products_{segment}"
                 products_dir.mkdir(parents=True)
