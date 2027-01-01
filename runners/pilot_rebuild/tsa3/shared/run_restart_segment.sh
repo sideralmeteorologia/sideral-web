@@ -78,6 +78,12 @@ PY
 EXPECTED_RST="$(cat "$WORK/run/.expected_restart")"
 test -s "$WORK/run/$EXPECTED_RST" || { echo "Restart exato nao encontrado: $EXPECTED_RST" >&2; exit 8; }
 find "$WORK/run" -maxdepth 1 -type f -name 'wrfrst_d01_*' ! -name "$EXPECTED_RST" -delete
+# HAILCAST: com passo adaptativo o relógio do esquema fica no wrfrst e não volta a zero no restart,
+# e o HAILCAST nunca roda depois do primeiro segmento (detalhes em reset_hailcast_timer.py).
+if [[ "${WRF_HAILCAST:-0}" == "1" ]]; then
+  python3 "$RUNNER_DIR/shared/reset_hailcast_timer.py" "$WORK/run/$EXPECTED_RST" \
+    || echo "::warning::Não deu para zerar o relógio do HAILCAST; o granizo HAILCAST sai zerado neste segmento"
+fi
 
 RUNTIME_HELPER="$RUNNER_DIR/shared/ensure_wrf_runtime.sh"
 test -s "$RUNTIME_HELPER" || { echo "Runtime helper local ausente: $RUNTIME_HELPER" >&2; exit 12; }
