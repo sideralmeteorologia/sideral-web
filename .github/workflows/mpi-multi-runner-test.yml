@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/nifty-hamilton-5dywz8]
-    paths: [.github/workflows/mpi-multi-wrf-test.yml, .github/scripts/mpi_multi/bench_multinode.sh]
+    paths: [.github/workflows/mpi-multi-runner-test.yml, .github/scripts/mpi_multi/bench_multinode.sh]
 
 permissions:
   contents: write

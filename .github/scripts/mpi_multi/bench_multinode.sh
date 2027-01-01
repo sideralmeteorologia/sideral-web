@@ -45,8 +45,8 @@ echo "=== preparando o caso (real.exe, 4 processos locais) ==="
 dx "cp -a /comsoftware/wrf/WRF/run/. . && chmod a+rwx $B && rm -f *.exe namelist.input && ln -sf $WORK/met_em.d01.*.nc . && bash $D/ensure_runtime.sh $B >/dev/null" \
   || { echo "::error::tabelas do WRF ausentes"; exit 1; }
 set_decomp -1 -1
-dx "mpirun --allow-run-as-root --bind-to none -np 4 /comsoftware/wrf/WRF/main/real.exe >/dev/null 2>&1; grep -c 'SUCCESS COMPLETE REAL' rsl.error.0000" \
-  || { echo "::error::real.exe falhou"; tail -n 40 "$B/rsl.error.0000"; exit 1; }
+dx "mpirun --allow-run-as-root --oversubscribe --bind-to none -np 4 /comsoftware/wrf/WRF/main/real.exe > $D/real.log 2>&1; grep -c 'SUCCESS COMPLETE REAL' rsl.error.0000" \
+  || { echo "::error::real.exe falhou"; tail -n 40 "$D/real.log"; tail -n 40 "$B/rsl.error.0000"; exit 1; }
 rm -f "$B"/met_em.d01.*.nc "$B"/rsl.*
 
 run_case() {  # nome | processos | nproc_x | nproc_y | hosts
@@ -56,13 +56,13 @@ run_case() {  # nome | processos | nproc_x | nproc_y | hosts
   echo "=== $name: $np processos, nproc_x=$nx nproc_y=$ny, hosts=$hosts ==="
   local t0=$(date +%s)
   if [[ "$hosts" == local ]]; then
-    dx "mpirun --allow-run-as-root --bind-to none -np $np /comsoftware/wrf/WRF/main/wrf.exe >/dev/null 2>&1"
+    dx "mpirun --allow-run-as-root --oversubscribe --bind-to none -np $np /comsoftware/wrf/WRF/main/wrf.exe > $D/mpirun-$np.log 2>&1"
   else
     # envia o caso para os outros nós (mesmo caminho em todos)
     for ip in $(echo "$hosts" | tr ',' '\n' | cut -d: -f1 | tail -n +2); do
       dx "tar -C $B -cf - --exclude='rsl.*' . | ssh $ip 'mkdir -p $B && rm -f $B/rsl.* && tar -C $B -xf -'" || echo "::warning::cópia para $ip falhou"
     done
-    dx "mpirun --allow-run-as-root --bind-to none -np $np --host $hosts --map-by slot \
+    dx "mpirun --allow-run-as-root --oversubscribe --bind-to none -np $np --host $hosts --map-by slot \
         --mca plm_rsh_agent ssh --mca btl self,vader,tcp \
         --mca btl_tcp_if_include tailscale0 --mca oob_tcp_if_include tailscale0 \
         -x OMPI_MCA_btl_vader_single_copy_mechanism -x PATH -x LD_LIBRARY_PATH \
