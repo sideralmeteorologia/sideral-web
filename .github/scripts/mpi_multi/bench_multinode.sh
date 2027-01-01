@@ -42,7 +42,7 @@ PY
 timing() { awk '/Timing for main/ {n++; for(i=1;i<=NF;i++) if($i=="elapsed") s+=$(i-1)} END {if(n) printf "%d passos, %.2f s/passo", n, s/n; else printf "sem passos"}' "$B/rsl.error.0000"; }
 
 echo "=== preparando o caso (real.exe, 4 processos locais) ==="
-dx "cp -a /comsoftware/wrf/WRF/run/. . && rm -f *.exe namelist.input && ln -sf $WORK/met_em.d01.*.nc . && bash $D/ensure_runtime.sh $B >/dev/null" \
+dx "cp -a /comsoftware/wrf/WRF/run/. . && chmod a+rwx $B && rm -f *.exe namelist.input && ln -sf $WORK/met_em.d01.*.nc . && bash $D/ensure_runtime.sh $B >/dev/null" \
   || { echo "::error::tabelas do WRF ausentes"; exit 1; }
 set_decomp -1 -1
 dx "mpirun --allow-run-as-root --bind-to none -np 4 /comsoftware/wrf/WRF/main/real.exe >/dev/null 2>&1; grep -c 'SUCCESS COMPLETE REAL' rsl.error.0000" \
