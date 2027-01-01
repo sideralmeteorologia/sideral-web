@@ -1,12 +1,13 @@
 name: TESTE | TSA WRF em vários runners (Tailscale)
 
-# Mede o TSA WRF (mesma grade e física) com 4 processos num runner, 8 em dois e 16 em quatro,
-# ligados pela rede do Tailscale (segredo TS_AUTHKEY). Só mede; não publica nada.
+# Mede o TSA WRF (mesma grade e física) com 4 processos num runner e em 2, 3 e 4 runners ligados
+# pela rede do Tailscale (segredo TS_AUTHKEY). Abre 6 runners, mede a latência entre todos e usa
+# os grupos mais próximos entre si. Só mede; não publica nada.
 on:
   workflow_dispatch:
   push:
     branches: [claude/nifty-hamilton-5dywz8]
-    paths: [.github/workflows/mpi-multi-runner-test.yml, .github/scripts/mpi_multi/bench_multinode.sh]
+    paths: [.github/workflows/mpi-multi-runner-test.yml, .github/scripts/mpi_multi/bench_multinode.sh, .github/scripts/mpi_multi/latency.py, .github/scripts/mpi_multi/choose.py]
 
 permissions:
   contents: write
@@ -37,9 +38,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [0, 1, 2, 3]
+        node: [0, 1, 2, 3, 4, 5]
     env:
       NODE: ${{ matrix.node }}
+      NODES: '6'
       MPI_BENCH_DIR: ${{ github.workspace }}/../mpibench
     steps:
       - uses: actions/checkout@v4
@@ -84,9 +86,14 @@ jobs:
             $R wait key.pub --timeout 1800
             $R get key.pub "$RUNNER_TEMP/key.pub"
             docker exec -i mpinode bash -lc "cat > /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys" < "$RUNNER_TEMP/key.pub"
-            echo "{\"ip\": \"$MY_TAILNET_IP\", \"node\": $NODE}" > "$RUNNER_TEMP/ready.json"
-            $R put "ready$NODE.json" "$RUNNER_TEMP/ready.json"
           fi
+          REGION="$(curl -s -m 3 -H Metadata:true 'http://169.254.169.254/metadata/instance/compute/location?api-version=2021-02-01&format=text' || true)"
+          echo "{\"ip\": \"$MY_TAILNET_IP\", \"node\": $NODE, \"region\": \"${REGION:-?}\"}" > "$RUNNER_TEMP/ready.json"
+          $R put "ready$NODE.json" "$RUNNER_TEMP/ready.json"
+
+      - name: Medir latência até os outros nós
+        if: matrix.node != 0
+        run: python3 .github/scripts/mpi_multi/latency.py
 
       # ---- só o nó 0: dados de entrada e medição ----
       - name: Set up Python 3.12

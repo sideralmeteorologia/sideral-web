@@ -59,7 +59,7 @@ run_case() {  # nome | processos | nproc_x | nproc_y | hosts
     dx "mpirun --allow-run-as-root --oversubscribe --bind-to none -np $np /comsoftware/wrf/WRF/main/wrf.exe > $D/mpirun-$np.log 2>&1"
   else
     # envia o caso para os outros nós (mesmo caminho em todos)
-    for ip in $(echo "$hosts" | tr ',' '\n' | cut -d: -f1 | tail -n +2); do
+    for ip in $(echo "$hosts" | tr ',' '\n' | cut -d: -f1 | grep -vx "$MY_TAILNET_IP"); do
       dx "tar -C $B -cf - --exclude='rsl.*' . | ssh $ip 'mkdir -p $B && rm -f $B/rsl.* && tar -C $B -xf -'" || echo "::warning::cópia para $ip falhou"
     done
     dx "mpirun --allow-run-as-root --oversubscribe --bind-to none -np $np --host $hosts --map-by slot \
@@ -69,6 +69,10 @@ run_case() {  # nome | processos | nproc_x | nproc_y | hosts
         -wdir $B /comsoftware/wrf/WRF/main/wrf.exe > $D/mpirun-$np.log 2>&1" || true
   fi
   local wall=$(( $(date +%s) - t0 ))
+  local first="${hosts%%:*}"
+  if [[ "$hosts" != local && "$first" != "$MY_TAILNET_IP" ]]; then   # o processo 0 rodou em outro nó
+    dx "ssh $first cat $B/rsl.error.0000" > "$B/rsl.error.0000" 2>/dev/null || true
+  fi
   local ok="falhou"; grep -q "SUCCESS COMPLETE WRF" "$B/rsl.error.0000" 2>/dev/null && ok="ok"
   local line="$name: $(timing) ($ok; ${wall} s de relógio)"
   echo "RESULTADO $line" | tee -a "$RESULTS"
@@ -77,19 +81,18 @@ run_case() {  # nome | processos | nproc_x | nproc_y | hosts
 
 run_case "1 runner (4 processos, como hoje)" 4 -1 -1 local
 
-echo "=== esperando os outros runners ==="
-$RDV wait ready1.json ready2.json ready3.json --timeout 3600 || { echo "::error::nós não ficaram prontos"; exit 1; }
-IPS=("$MY_TAILNET_IP")
-for i in 1 2 3; do $RDV get "ready$i.json" "$D/ready$i.json"; IPS+=("$(python3 -c "import json;print(json.load(open('$D/ready$i.json'))['ip'])")"); done
-echo "nós: ${IPS[*]}"
-# latência de cada nó até o nó 0, para ordenar a cadeia (cada nó conversa só com os vizinhos de faixa)
-for ip in "${IPS[@]:1}"; do echo "$ip $(tailscale ping -c 3 --until-direct=false "$ip" 2>/dev/null | grep -o 'in [0-9.]*ms' | tail -1)"; done | tee "$D/lat.txt"
-ORDER=("${IPS[0]}" $(sort -t' ' -k3 -n "$D/lat.txt" 2>/dev/null | awk '{print $1}'))
-[[ ${#ORDER[@]} -eq 4 ]] || ORDER=("${IPS[@]}")
+echo "=== medindo latências entre todos os nós ==="
+python3 "$HERE/latency.py" || true
+WAITS=(); for ((i=0; i<NODES; i++)); do WAITS+=("ready$i.json" "lat$i.json"); done
+$RDV wait "${WAITS[@]}" --timeout 2400 || echo "::warning::nem todos os nós mediram latência; sigo com o que tenho"
+python3 "$HERE/choose.py" > "$D/grupos.txt" 2> "$D/lat.txt"; cat "$D/lat.txt" "$D/grupos.txt"
+PAR="$(awk '$1=="par"{print $2}' "$D/grupos.txt")"; C3="$(awk '$1=="cadeia3"{print $2}' "$D/grupos.txt")"; C4="$(awk '$1=="cadeia4"{print $2}' "$D/grupos.txt")"
+hostlist() { echo "$1" | tr ',' '\n' | sed 's/$/:4/' | paste -sd, -; }
 
-run_case "2 runners (8 processos)" 8 4 2 "${ORDER[0]}:4,${ORDER[1]}:4"
-run_case "4 runners (16 processos)" 16 4 4 "${ORDER[0]}:4,${ORDER[1]}:4,${ORDER[2]}:4,${ORDER[3]}:4"
+run_case "2 runners, melhor par ($(awk '$1=="par"{print $3" ms, "$4}' "$D/grupos.txt"))" 8 4 2 "$(hostlist "$PAR")"
+run_case "3 runners, melhor cadeia ($(awk '$1=="cadeia3"{print $3" ms, "$4}' "$D/grupos.txt"))" 12 4 3 "$(hostlist "$C3")"
+run_case "4 runners, melhor cadeia ($(awk '$1=="cadeia4"{print $3" ms, "$4}' "$D/grupos.txt"))" 16 4 4 "$(hostlist "$C4")"
 
 { echo "### TSA WRF em vários runners (${WRF_E_WE}x${WRF_E_SN}, ${MINUTES} min, dt ${WRF_TIME_STEP}s fixo, NSSL+WENO+HAILCAST)"; echo
-  sed 's/^/- /' "$RESULTS"; echo; echo "Latência até o nó 0:"; sed 's/^/- /' "$D/lat.txt"; } >> "$SUMMARY"
+  sed 's/^/- /' "$RESULTS"; echo; echo '```'; cat "$D/lat.txt" "$D/grupos.txt"; echo '```'; } >> "$SUMMARY"
 cat "$RESULTS"
