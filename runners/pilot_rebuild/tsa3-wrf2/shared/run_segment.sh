@@ -131,7 +131,12 @@ if [[ "$COLD_START" == "1" ]]; then
 import datetime as dt, os
 now = dt.datetime.now(dt.timezone.utc)
 scheduled = os.environ.get("WRF_SCHEDULED_CYCLE", "")
-if scheduled in {"00", "06", "12", "18"}:
+forced = os.environ.get("WRF_FORCE_CYCLE", "").strip()   # AAAAMMDDHH: repete um caso passado (testes)
+if forced:
+    run = dt.datetime.strptime(forced, "%Y%m%d%H").replace(tzinfo=dt.timezone.utc)
+    if run.hour % 6:
+        raise SystemExit(f"Ciclo forçado inválido: {forced}")
+elif scheduled in {"00", "06", "12", "18"}:
     run = now.replace(hour=int(scheduled), minute=0, second=0, microsecond=0)
 else:
     run = now.replace(hour=(now.hour // 6) * 6, minute=0, second=0, microsecond=0)

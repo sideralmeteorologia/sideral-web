@@ -33,6 +33,16 @@ on:
         required: false
         default: ''
         type: string
+      fonte:
+        description: Fonte atmosférica (icon ou ecmwf)
+        required: false
+        default: icon
+        type: string
+      ciclo:
+        description: Ciclo forçado AAAAMMDDHH (vazio = o da hora)
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -95,6 +105,8 @@ jobs:
       PREVIOUS_HOUR: ${{ inputs.previous_hour }}
       COLD_START_FLAG: ${{ inputs.cold_start && '1' || '0' }}
       WRF_SCHEDULED_CYCLE: ${{ inputs.scheduled_cycle }}
+      TSA_ATMOS_SOURCE: ${{ inputs.fonte }}
+      WRF_FORCE_CYCLE: ${{ inputs.ciclo }}
       RDV: python3 .github/scripts/mpi_multi/rdv.py
     steps:
       - uses: actions/checkout@v4

@@ -23,6 +23,20 @@ ICON_SOURCE_XINC="${ICON_SOURCE_XINC:-0.125}"
 ICON_SOURCE_YINC="${ICON_SOURCE_YINC:-0.125}"
 SOURCE_END_HOUR="${WRF_BOUNDARY_END_HOUR:-$WRF_END_HOUR}"
 
+# Fonte atmosférica: ICON (padrão) ou ECMWF IFS (dados abertos, 0,25 grau). O IFS grava os mesmos
+# icon_fNNN.wps.gz, então cache, checkpoint, restart e WPS seguem iguais. Solo continua do GFS.
+ATMOS_SOURCE="${TSA_ATMOS_SOURCE:-icon}"
+[[ "$ATMOS_SOURCE" == "icon" || "$ATMOS_SOURCE" == "ecmwf" ]] || { echo "Fonte atmosférica desconhecida: $ATMOS_SOURCE" >&2; exit 2; }
+if [[ "$ATMOS_SOURCE" == "ecmwf" ]]; then
+  [[ "${WRF2_TOMORROW:-0}" == "0" ]] || { echo "ECMWF só está ligado no WRF1 do $WRF_PRODUCT_ID" >&2; exit 2; }
+  # Mesma janela do ICON, nos pontos da grade de 0,25 grau do IFS (recorte exato, sem interpolar).
+  ECMWF_GRID="$(python3 -c "
+x,y,x0,y0,dx,dy=map(float,'$ICON_SOURCE_XSIZE $ICON_SOURCE_YSIZE $ICON_SOURCE_XFIRST $ICON_SOURCE_YFIRST $ICON_SOURCE_XINC $ICON_SOURCE_YINC'.split())
+import math
+print(f'{math.ceil((x-1)*dx/0.25)+1},{math.ceil((y-1)*dy/0.25)+1},{math.floor(x0*4)/4},{math.floor(y0*4)/4},0.25')")"
+  echo "Fonte atmosférica do $WRF_PRODUCT_ID: ECMWF IFS 0,25 grau; janela $ECMWF_GRID"
+fi
+
 (( WRF_START_HOUR >= 0 && WRF_END_HOUR > WRF_START_HOUR && WRF_START_HOUR % 3 == 0 && WRF_END_HOUR % 3 == 0 && WRF_END_HOUR <= WRF_FORECAST_HOURS && SOURCE_END_HOUR >= WRF_END_HOUR && SOURCE_END_HOUR % 3 == 0 && SOURCE_END_HOUR <= WRF_FORECAST_HOURS )) || {
   echo "Segmento ICON inválido: F$WRF_START_HOUR-F$WRF_END_HOUR" >&2
   exit 2
@@ -50,7 +64,8 @@ if [[ "${WRF_BOUNDARY_ONLY:-0}" == "1" && -n "$ICON_CACHE_DIR" && -s "${ICON_CAC
   CACHE_SOURCE_DATE="$(sed -n 's/^ICON_SOURCE_DATE=//p' "$ICON_CACHE_MANIFEST")"
   CACHE_SOURCE_CYCLE="$(sed -n 's/^ICON_SOURCE_CYCLE=//p' "$ICON_CACHE_MANIFEST")"
   CACHE_OFFSET_HOURS="$(sed -n 's/^ICON_OFFSET_HOURS=//p' "$ICON_CACHE_MANIFEST")"
-  if [[ "$CACHE_SOURCE_DATE" == "$ICON_SOURCE_DATE" && "$CACHE_SOURCE_CYCLE" == "$ICON_SOURCE_CYCLE" && "$CACHE_OFFSET_HOURS" == "${ICON_OFFSET_HOURS:-}" ]]; then
+  CACHE_ATMOS="$(sed -n 's/^ATMOS_SOURCE=//p' "$ICON_CACHE_MANIFEST")"
+  if [[ "${CACHE_ATMOS:-icon}" == "$ATMOS_SOURCE" && "$CACHE_SOURCE_DATE" == "$ICON_SOURCE_DATE" && "$CACHE_SOURCE_CYCLE" == "$ICON_SOURCE_CYCLE" && "$CACHE_OFFSET_HOURS" == "${ICON_OFFSET_HOURS:-}" ]]; then
     CACHE_HIT=1
     for H in $(seq "$WRF_START_HOUR" 3 "$SOURCE_END_HOUR"); do
       printf -v FH "%03d" "$H"
@@ -173,9 +188,15 @@ else
     SELECTION_ARGS+=(--date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE")
   elif [[ -n "${FORCE_RUN_DATE:-}" && -n "${FORCE_RUN_CYCLE:-}" ]]; then
     # Only the cold start may fall back, before its selected cycle is checkpointed.
-    SELECTION_ARGS+=(--date "$FORCE_RUN_DATE" --cycle "$FORCE_RUN_CYCLE" --allow-fallback)
+    SELECTION_ARGS+=(--date "$FORCE_RUN_DATE" --cycle "$FORCE_RUN_CYCLE")
+    # Um ciclo pedido explicitamente (WRF_FORCE_CYCLE) nunca é trocado por outro.
+    [[ -n "${WRF_FORCE_CYCLE:-}" ]] || SELECTION_ARGS+=(--allow-fallback)
   fi
-  python3 "$RUNNER_DIR/icon/select_icon_run.py" "${SELECTION_ARGS[@]}"
+  if [[ "$ATMOS_SOURCE" == "ecmwf" ]]; then
+    python3 "$RUNNER_DIR/ecmwf/ecmwf_levels.py" select "${SELECTION_ARGS[@]}"
+  else
+    python3 "$RUNNER_DIR/icon/select_icon_run.py" "${SELECTION_ARGS[@]}"
+  fi
   source "$SELECTION_ENV"
   ICON_SOURCE_DATE="$RUN_DATE"
   ICON_SOURCE_CYCLE="$RUN_CYCLE"
@@ -198,6 +219,11 @@ fi
 fetch_and_regrid_step() {
   local H="$1" FH
   printf -v FH "%03d" "$H"
+  if [[ "$ATMOS_SOURCE" == "ecmwf" ]]; then
+    python3 "$RUNNER_DIR/ecmwf/ecmwf_levels.py" step --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --step "$H" \
+      --grid "$ECMWF_GRID" --terrain-cache "$REGRID_DIR/ifs_terrain.npy" --output "$REG_DIR/icon_f${FH}.wps.gz"
+    return
+  fi
   python3 "$RUNNER_DIR/icon/icon_model_levels.py" --date "$ICON_SOURCE_DATE" --cycle "$ICON_SOURCE_CYCLE" --step "$((H+ICON_OFFSET))" \
     --weights "$REGRID_DIR/icon_weights.nc" --hhl-cache "$REGRID_DIR/hhl.npy" \
     --grid "$ICON_SOURCE_XSIZE,$ICON_SOURCE_YSIZE,$ICON_SOURCE_XFIRST,$ICON_SOURCE_YFIRST,$ICON_SOURCE_XINC,$ICON_SOURCE_YINC" \
@@ -221,11 +247,11 @@ yfirst = $ICON_SOURCE_YFIRST
 yinc = $ICON_SOURCE_YINC
 EOF
 
-  docker pull "$ICON_REGRID_IMAGE"
-  docker run --rm --user "$HOST_UID:$HOST_UID" -v "$REGRID_DIR:/work" "$ICON_REGRID_IMAGE" cdo gencon,/work/target_grid.txt /data/grids/icon/icon_grid.nc /work/icon_weights.nc
+  [[ "$ATMOS_SOURCE" == "ecmwf" ]] || docker pull "$ICON_REGRID_IMAGE"
+  [[ "$ATMOS_SOURCE" == "ecmwf" ]] || docker run --rm --user "$HOST_UID:$HOST_UID" -v "$REGRID_DIR:/work" "$ICON_REGRID_IMAGE" cdo gencon,/work/target_grid.txt /data/grids/icon/icon_grid.nc /work/icon_weights.nc
 
   # Nothing reaches WPS until every step of FETCH_END_HOUR is present and valid.
-  echo "ICON $WRF_PRODUCT_ID: baixando e regradeando F$WRF_START_HOUR-F$FETCH_END_HOUR antes do WPS"
+  echo "$ATMOS_SOURCE $WRF_PRODUCT_ID: baixando e regradeando F$WRF_START_HOUR-F$FETCH_END_HOUR antes do WPS"
   for H in $(seq "$WRF_START_HOUR" 3 "$FETCH_END_HOUR"); do
     fetch_and_regrid_step "$H"
   done
@@ -234,7 +260,7 @@ EOF
     rm -rf "$ICON_CACHE_DIR"
     mkdir -p "$ICON_CACHE_DIR"
     {
-      printf 'ICON_SOURCE_DATE=%s\nICON_SOURCE_CYCLE=%s\nICON_OFFSET_HOURS=%s\n' "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET"
+      printf 'ICON_SOURCE_DATE=%s\nICON_SOURCE_CYCLE=%s\nICON_OFFSET_HOURS=%s\nATMOS_SOURCE=%s\n' "$ICON_SOURCE_DATE" "$ICON_SOURCE_CYCLE" "$ICON_OFFSET" "$ATMOS_SOURCE"
       for H in $(seq "$WRF_START_HOUR" 3 "$FETCH_END_HOUR"); do
         printf -v FH "%03d" "$H"
         cp -f "$REG_DIR/icon_f${FH}.wps.gz" "$ICON_CACHE_DIR/icon_f${FH}.wps.gz"
