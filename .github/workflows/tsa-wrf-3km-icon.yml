@@ -8,6 +8,16 @@ on:
     - cron: "53 2 * * *"
     - cron: "53 14 * * *"
   workflow_dispatch:
+    inputs:
+      fonte:
+        description: Fonte atmosférica. ECMWF é teste e não publica no site.
+        type: choice
+        options: [icon, ecmwf]
+        default: icon
+      ciclo:
+        description: Ciclo AAAAMMDDHH para repetir um caso (vazio = o mais recente)
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -15,7 +25,8 @@ permissions:
   packages: read
 
 concurrency:
-  group: wrf-pilot-tsa3-${{ github.ref }}
+  # O ICON mantém o grupo de sempre (uma rodada por vez); o teste do ECMWF tem grupo próprio.
+  group: wrf-pilot-tsa3-${{ github.ref }}${{ inputs.fonte == 'ecmwf' && '-ecmwf' || '' }}
   cancel-in-progress: false
 
 env:
@@ -35,7 +46,9 @@ jobs:
       segment_index: 0
       cold_start: true
       previous_hour: 0
-      publish_partial: true
+      publish_partial: ${{ (inputs.fonte || 'icon') == 'icon' }}
+      fonte: ${{ inputs.fonte || 'icon' }}
+      ciclo: ${{ inputs.ciclo || '' }}
   seg01:
     needs: seg00
     uses: ./.github/workflows/tsa-segmento-multi.yml
@@ -46,7 +59,9 @@ jobs:
       segment_index: 1
       cold_start: false
       previous_hour: 6
-      publish_partial: true
+      publish_partial: ${{ (inputs.fonte || 'icon') == 'icon' }}
+      fonte: ${{ inputs.fonte || 'icon' }}
+      ciclo: ${{ inputs.ciclo || '' }}
   seg02:
     needs: seg01
     uses: ./.github/workflows/tsa-segmento-multi.yml
@@ -57,7 +72,9 @@ jobs:
       segment_index: 2
       cold_start: false
       previous_hour: 12
-      publish_partial: true
+      publish_partial: ${{ (inputs.fonte || 'icon') == 'icon' }}
+      fonte: ${{ inputs.fonte || 'icon' }}
+      ciclo: ${{ inputs.ciclo || '' }}
   seg03:
     needs: seg02
     uses: ./.github/workflows/tsa-segmento-multi.yml
@@ -68,7 +85,9 @@ jobs:
       segment_index: 3
       cold_start: false
       previous_hour: 18
-      publish_partial: true
+      publish_partial: ${{ (inputs.fonte || 'icon') == 'icon' }}
+      fonte: ${{ inputs.fonte || 'icon' }}
+      ciclo: ${{ inputs.ciclo || '' }}
   publish:
     name: Merge F000-F024 and publish JSON Release
     runs-on: ubuntu-22.04
@@ -124,7 +143,7 @@ jobs:
           test -s "$product_dir/metadata.json"
 
       - name: Publish JSON and NPZ in GitHub Release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (inputs.fonte || 'icon') == 'icon'
         env:
           SOURCE_RUN_ID: ${{ github.run_id }}
           SOURCE_REPOSITORY: ${{ github.repository }}
@@ -142,7 +161,7 @@ jobs:
           python3 .github/scripts/publish_model_release.py publish
 
       - name: Verify public Release manifest and raw URL
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (inputs.fonte || 'icon') == 'icon'
         env:
           SOURCE_REPOSITORY: ${{ github.repository }}
         shell: bash
